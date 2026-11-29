@@ -48,3 +48,24 @@ Legge inn en proffsving og en tredje ren sving i testsettet, og kjøre `bmad-cor
 ### Åpne punkter
 - Sjekk over the top på de 2 tuningvideoene innen 2026-12-01 (Story 2.12); finnes den i 0 av 2, omarbeid håndbanemålingen på tuningsettet.
 - Proffreferansen kan kjøres uformelt gjennom motoren når den finnes (falske feil på en teknisk god sving?); teller ikke i rapporten.
+
+## 2026-11-29 kl. 20:35 — Christian Naalsund
+
+### Oppgave
+Merke testvideoene i `eval/labels.yaml` (Story 2.3): feiltype og bildenummer for address, top og impact. Brukeren valgte bort egen sikkerhetskopi (originalene ligger på mobilen) og ba om å vente med byggingen.
+
+### Plan
+- Feiltype fra serie-mappen; annen feil som frie nøkler `short_backswing` og `under_plane`; face-on og utenfor bildet som `expect: rejection`.
+- Hendelser fra bildene (PyAV), aldri med motorens håndleddsheuristikk: impact = siste bilde med ballen i ro og køllehodet ved ballen; top = minst bevegelse i overkroppen/hendene 15–60 bilder før impact; address = siste bilde før køllehodet forlater ballen.
+- Forkastet underveis: ballposisjon-ROI (feilet på 3 klipp), hudfarge for hendenes høyeste punkt (fanget kølleskaftet / traff vinduskanten).
+
+### Resultat
+- **`eval/labels.yaml`** (ny, ikke committet): 27 klipp, tuning 9 og evaluering 18 (3 EE, 3 LoP, 3 OTT, 2 sway, 3 rene, 2 andre feil, 2 avvisning). Validert: antall per split/feil, address < top < impact for alle, alle filer finnes i `EVAL_DATA_DIR`.
+- Impact kontrollert bilde for bilde for alle 25 svingklipp. Nedsving 33–44 bilder (~0,3 s), baksving 63–107 bilder.
+- Top og address er bildebaserte forslag med stikkprøver (±3 bilder for top); 5 klipp har address ved klippstart (0–5) fordi takeaway starter nesten med en gang.
+- Kontrollstriper per klipp (address/top/impact, merket bilde i gult): `D:\IBE160 Prog m KI\AIcoach-eval-data\_merking\`.
+
+### Åpne punkter
+- Verifiser top (og helst address) i `eval/labels.yaml` mot stripene i `AIcoach-eval-data\_merking\` før Story 2.11 måler toleransene (top ±2 bilder); særlig sway-klippene og klippene med address ved klippstart.
+- `backend/tests/engine/test_labels.py` (Story 2.3) skrives når byggingen starter.
+

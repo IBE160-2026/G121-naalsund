@@ -47,6 +47,7 @@
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — lang demovideo har øvingsbevegelse ved ~3,2 s: sjekk i Story 8.1 at den ikke avvises som flere svinger, ellers film ny
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — motor (Story 2.1/2.4): bruk videoens rotasjon (−90) og nominell fps (120), ikke snitt-fps
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — Story 8.1: fjern GPS/metadata fra sample-klipp før commit i det offentlige repoet
-- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — merk videoene (feil + address/top/impact-bilder) i eval/labels.yaml etter fordeling.md (Story 2.3)
+- [x] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — merk videoene (feil + address/top/impact-bilder) i eval/labels.yaml etter fordeling.md (Story 2.3) (løst 2026-11-29: eval/labels.yaml skrevet; top/address må verifiseres, se nytt punkt)
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — sjekk over the top på de 2 tuningvideoene innen 2026-12-01 (Story 2.12); 0 av 2 → omarbeid håndbanemålingen på tuningsettet
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — kjør proffreferansen (ekstra/pro-referanse) uformelt gjennom motoren når den finnes; teller ikke i rapporten
+- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — verifiser top (og address) i eval/labels.yaml mot stripene i AIcoach-eval-data/_merking/ før Story 2.11 (top ±2 bilder)
