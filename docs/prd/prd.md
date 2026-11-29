@@ -17,6 +17,8 @@ It builds on the revised product brief (`docs/product-brief/brief.md`, 2026-11-0
 
 **Revision 2026-11-25 (architecture).** Aligned with the architecture spine (`docs/_bmad-output/planning-artifacts/architecture/architecture-AIcoach-2026-11-25/`): the MVP reads right-handed swings only (§2.2, FR-4, §9).
 
+**Revision 2026-11-29 (test set).** The labelled test set is the set filmed on 2026-11-27 (`docs/_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-29.md`): 27 labelled clips, tuning 9 and evaluation 18. SM-1, SM-3 and the over the top checkpoint are sized to it (§4.4 Notes, §10). Over the top stays a verified fault: sway is not swapped in (author decision), and stays an extra measurement only.
+
 Terms in §3 Glossary are used verbatim throughout. Each feature in §4 contains its FRs, which are numbered globally. Inferred points are tagged `[ASSUMPTION]` inline and indexed in §12. Implementation detail (pose models, filters, threshold sources, licences) lives in `addendum.md`.
 
 ## 1. Vision
@@ -95,10 +97,10 @@ The coach voice matters as much as the numbers: AIcoach tells the player what th
 - **Confidence band** — one of **high / medium / low**, attached to every measurement and every verified fault.
 - **Rule table** — the fixed, configurable set of rules that decide whether a verified fault is present, plus each fault's cause, drill and mobility exercise.
 - **Potential threshold / fault threshold** — the two configurable limits per rule-table fault. A measurement past the fault threshold makes a verified fault; one between the potential and fault threshold makes a possible fault; one short of the potential threshold means the fault is absent.
-- **Active rule table** — the three verified faults in use at a given time: early extension, loss of posture and over the top, or sway in place of over the top after a swap (§4.4).
-- **Verified fault** — a fault decided by the rule table. MVP set: **early extension, loss of posture, over the top**; **sway** is the reserve (§4.4).
+- **Active rule table** — the three verified faults: early extension, loss of posture and over the top (§4.4).
+- **Verified fault** — a fault decided by the rule table. MVP set: **early extension, loss of posture, over the top**; **sway** is a reserve row used only as an extra measurement (§4.4).
 - **Possible fault** — a fault from the rule table whose measurement lies between the potential threshold and the fault threshold. Shown with its measurement, confidence band and the label "possible", but no drill or mobility exercise. A possible fault is not a verified fault and does not count as a reported fault.
-- **Extra measurement** — a measurement on a fixed, configurable list that is not a verified fault (initially sway while it is the reserve, §4.5). Each has its own threshold and text template, and is the only input an unverified observation may use.
+- **Extra measurement** — a measurement on a fixed, configurable list that is not a verified fault (initially sway, §4.5). Each has its own threshold and text template, and is the only input an unverified observation may use.
 - **Unverified observation** — a remark about the swing built from one extra measurement that passed its threshold. Always labelled unverified; never has a drill or mobility exercise.
 - **Fault chain** — the cause → mechanism → fault sequence for a verified fault. Each link shows the measurement, key frame and confidence band that support it.
 - **Feel cue** — one sentence contrasting what the player probably feels with what the key frame shows, e.g. "It may feel like you stay down, but at impact your hips have moved toward the ball."
@@ -223,7 +225,7 @@ The system can decide, using the rule table, whether early extension, loss of po
 - A possible fault gets no fault chain, drill or mobility exercise, and is not counted as a reported fault in SM-1–SM-3.
 - Rule thresholds can be changed in configuration without code changes, and are adjusted only on the tuning set.
 - Starting thresholds come from a single source (a 2026 Acushnet patent, see addendum §B) and are treated as starting values, not norms.
-- Sway is defined in the rule table from the start, so the swap in the §4.4 Notes needs configuration, not new rule work.
+- Sway is defined in the rule table from the start as a reserve row, so it could become a verified fault later by configuration alone; in the MVP it is used only as an extra measurement (§4.4 Notes).
 
 #### FR-10: Show fault chain with evidence
 For each verified fault found, a player can see the fault chain, the measurement value with its confidence band, and at least one key frame with the relevant body lines drawn. Realizes UJ-1.
@@ -246,7 +248,7 @@ When no verified fault is present, the result says "No verified fault found" and
 - For a test clip where every rule-table measurement is short of its potential threshold, the result shows "No verified fault found" and lists the faults checked, with no fault chain, drill or mobility exercise, and the explanation names none of the faults.
 - Possible faults may still be listed under what was checked, labelled "possible".
 
-**Notes:** At the P1 checkpoint (2026-12-01), the author checks over the top against the SM-1 target on the **tuning set**; if it fails, it is replaced by **sway** as the third verified fault. The evaluation set is used only afterwards, to report SM-1, and never to decide the swap. Until a swap, sway is a reserve: it is not reported as a verified or possible fault, and its measurement is used only as an extra measurement (§4.5). The **active rule table** is the three faults in use at a given time. If two of the three faults fail SM-1 on the evaluation set, the MVP ships with the faults that pass, the failing ones are reported as "possible" only, and the shortfall is documented in the course report. `[ASSUMPTION: fallback when two faults fail]`
+**Notes:** Over the top stays a verified fault; sway is not swapped in (author decision 2026-11-29: sway is no adequate replacement). At the P1 checkpoint (2026-12-01), the author checks over the top on its two **tuning-set** clips. If it is detected on at least 1 of 2, its tuning stands. If it is detected on neither, the hand-path measurement and its thresholds are reworked on the tuning set only (for example the ~6 in alternative threshold, addendum §B) before thresholds are frozen. The evaluation set is used only afterwards, to report SM-1, and never to tune. Sway is a reserve row: it is not reported as a verified or possible fault, and its measurement is used only as an extra measurement (§4.5). The **active rule table** is the three verified faults. If two of the three faults fail SM-1 on the evaluation set, the MVP ships with the faults that pass, the failing ones are reported as "possible" only, and the shortfall is documented in the course report. `[ASSUMPTION: fallback when two faults fail]`
 
 ### 4.5 Unverified Observation
 
@@ -266,7 +268,7 @@ A player can see at most one unverified observation per result, clearly separate
 - An extra measurement that is also a fault in the active rule table is never used for an observation, so an observation cannot repeat a verified fault.
 - In mock mode, the template text is shown unchanged.
 
-**Notes:** the initial list is sway (while it is the reserve fault); others may be added from the tuning set. `[ASSUMPTION: list content]` The language model receives measurements only — never the swing clip or personal data (§6.1).
+**Notes:** the initial list is sway; others may be added from the tuning set. `[ASSUMPTION: list content]` The language model receives measurements only — never the swing clip or personal data (§6.1).
 
 ### 4.6 Explanation
 
@@ -416,7 +418,7 @@ The last week (2026-12-08 to 2026-12-15) is reserved for evaluation-set testing,
 - Email/password account with library consent; private data; delete analysis and account (FR-1–3)
 - Filming guide and upload of one DTL swing clip, mp4/mov, ≤15 s (FR-4–5)
 - Local 2D pose, swing events, measurements with confidence bands; rejection of unusable video (FR-6–8)
-- Three verified faults with fault chains, one drill and one mobility exercise each; sway as reserve; no forced fit (FR-9–12)
+- Three verified faults with fault chains, one drill and one mobility exercise each; sway as an extra measurement only; no forced fit (FR-9–12)
 - At most one unverified observation from a closed list, labelled (FR-13)
 - Grounded explanation and mock mode (FR-14–15)
 - Swing library: every clip kept automatically; browsing, playback and deletion (FR-18–19)
@@ -450,12 +452,12 @@ Described for direction, not committed. Order to be decided after the MVP.
 
 ## 10. Success Metrics
 
-Measured on a labelled set of swing clips filmed and labelled by the author, who has five years of experience in high-level golf and tournament play. The clips are split into a **tuning set** and an **evaluation set**; SM-1 to SM-5 are measured only on the evaluation set, which is never used to adjust thresholds.
+Measured on a labelled set of swing clips filmed and labelled by the author, who has five years of experience in high-level golf and tournament play. The clips are split into a **tuning set** and an **evaluation set**; SM-1 to SM-5 are measured only on the evaluation set, which is never used to adjust thresholds. The set is sized for a solo course project: the tuning set has 2 clips per fault (early extension, loss of posture, over the top, sway) and 1 clean clip; the evaluation set has 3 clips per verified fault, 2 sway, 3 clean, 2 with a main fault outside the three, 1 face-on and 1 out-of-frame clip. Results are reported as counts (x of n), with the sample size stated next to each.
 
 **Primary**
-- **SM-1 Detection:** with at least 4 evaluation-set swing clips per verified fault, the labelled fault is detected in at least 75 % of them. Validates FR-6, FR-9.
+- **SM-1 Detection:** with at least 3 evaluation-set swing clips per verified fault, the labelled fault is detected in at least two thirds of them (2 of 3). Validates FR-6, FR-9.
 - **SM-2 Clean swings:** on at least 3 clean swing clips, "No verified fault found" is reported on at least 2. Validates FR-9, FR-12.
-- **SM-3 No forced fit:** on at least 3 swing clips whose main fault is outside the three, none of the three is reported; any observation is labelled unverified. Validates FR-12, FR-13.
+- **SM-3 No forced fit:** on at least 2 swing clips whose main fault is outside the three, none of the three is reported; any observation is labelled unverified. Validates FR-12, FR-13.
 - **SM-4 Complete result:** a clear early-extension swing clip produces the full result — fault, measurement, confidence band, fault chain, key frame, drill, mobility exercise, explanation. Validates FR-10, FR-11, FR-14.
 
 **Secondary**
@@ -474,17 +476,17 @@ Measured on a labelled set of swing clips filmed and labelled by the author, who
 - **SM-C2 Number of measurements shown** — competitors overwhelm players with data; AIcoach wins on one clear answer. Counterbalances SM-4.
 - **SM-C3 Share of swing clips with "high" confidence** — raising it without real evidence makes the confidence band dishonest. Counterbalances SM-5.
 
-`[NOTE FOR PM]` With 4 evaluation clips per fault, 75 % means 3 of 4 — a fragile sample. The tuning set needs its own clips on top of that. Filming more clips per fault strengthens the evidence if time allows.
+`[NOTE]` The set is small: 2 of 3 per fault is weak evidence, the over the top checkpoint rests on 2 tuning clips, and SM-5 will most likely be reported descriptively (fewer than 3 verified faults per band). The course report states the sample size next to every SM figure. Filming more clips later strengthens the evidence.
 
 ## 11. Open Questions
 
 1. Can a qualified coach check the test-set labels, in addition to the author?
 2. What does the language model cost per analysis and per chat question outside mock mode, and which model is used? (The unverified observation's input is now settled: extra measurements only, §4.5.)
 3. Exact rule thresholds and the body-relative unit for early extension — to be tuned on the tuning set. The loss-of-posture measurement must match how its starting threshold is defined (addendum §B).
-4. Does over the top from the hand path reach SM-1, or is sway swapped in?
+4. ~~Does over the top from the hand path reach SM-1, or is sway swapped in?~~ Resolved 2026-11-29: over the top stays, no swap; whether the hand path reaches SM-1 is reported from the evaluation set.
 5. Competitive claims (root-cause chains, grounded chat, per-measurement confidence gap) are due for re-check on 2026-12-01; open leads Macro Golf Performance and Performance Golf SwingScan were not examined.
 6. Is the over-the-top mobility mapping (open books) supported by TPI-style screening logic, given its cause is a movement pattern rather than a body limitation?
-7. If sway is swapped in as a verified fault, what replaces it on the extra-measurement list, so the unverified observation still has input? To be chosen from the tuning set.
+7. ~~If sway is swapped in as a verified fault, what replaces it on the extra-measurement list?~~ Resolved 2026-11-29: not needed, sway is not swapped in.
 
 ## 12. Assumptions Index
 

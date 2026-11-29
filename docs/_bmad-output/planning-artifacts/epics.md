@@ -83,7 +83,7 @@ Numbering follows the source documents so stories trace back: `FR-n` / `NFR-n` /
 - NFR-11 Safety and honesty (§6.2): every measurement shows a confidence band; no launch-monitor precision claims; mobility exercises carry the medical notice; AIcoach presents itself as a practice tool, not for competitive rounds.
 - NFR-12 Privacy and retention (§6.1): clips, results, measurements, key frames and chats are kept until the player deletes them or the account; at most 50 swing clips per player; data export is next phase.
 
-**Verification targets (PRD §10, measured on the evaluation set unless stated):** SM-1 detection ≥75 % with ≥4 clips per verified fault · SM-2 "No verified fault found" on ≥2 of ≥3 clean clips · SM-3 no forced fit on ≥3 clips outside the three faults · SM-4 complete early-extension result · SM-5 honest confidence (high correct more often than low, if ≥3 per band) · SM-6 face-on and out-of-frame rejections · SM-7 grounded explanation check · SM-8 speed (NFR-1) · SM-9 isolation · SM-10 examiner run from the README in mock mode · SM-11 swing-library retention · SM-12 comparison (stretch) · SM-13 grounded chat check. Counter-metrics SM-C1–C3 are not optimised.
+**Verification targets (PRD §10, measured on the evaluation set unless stated):** SM-1 detection on ≥2 of 3 clips per verified fault (counts, sample size stated) · SM-2 "No verified fault found" on ≥2 of ≥3 clean clips · SM-3 no forced fit on ≥2 clips outside the three faults · SM-4 complete early-extension result · SM-5 honest confidence (high correct more often than low, if ≥3 per band) · SM-6 face-on and out-of-frame rejections · SM-7 grounded explanation check · SM-8 speed (NFR-1) · SM-9 isolation · SM-10 examiner run from the README in mock mode · SM-11 swing-library retention · SM-12 comparison (stretch) · SM-13 grounded chat check. Counter-metrics SM-C1–C3 are not optimised.
 
 ### Additional Requirements
 
@@ -117,7 +117,7 @@ Numbering follows the source documents so stories trace back: `FR-n` / `NFR-n` /
 - AR-17 Status machine and terminal write (AD-6): `queued → running → result | rejection | failed`, `failed → queued` on retry; steps `pose → events → measurements → rules → explanation`; ingest checks (decodability, fps, view, framing, swing count, light) run in `pose`; a rejection marks its step `stopped`, later `skipped`, carries `reasons [{code, guide_step}]`, gets no explanation or fault outcomes, copy from `rules.yaml`; `ExplanationWriter.write(result) -> ExplanationOut {explanation_text, observation_text|null, source: llm|template|mock}` never touches the DB, has its own 20 s timeout, any exception → templates, never produces `failed`; the worker alone does one terminal `UPDATE … WHERE id=:id AND status='running'` (0 rows → delete everything it imported); retry only from `failed` with clip present (else `409 retry_not_allowed`), atomically resets status/progress/result/error/timestamps; each run first deletes the analysis's key-frame folder.
 - AR-18 Ownership and access (AD-7): every `clips`/`analyses`/`chat_messages` row has `user_id`; every `repo.py` function takes `user_id` and returns `404 not_found` for others' rows; cross-user functions (`claim_next_queued`, `fail_running_on_startup`, `finish_job`, `list_ids_for_sweep`) only in `swings/repo_system.py`, importable only by `worker.py` and the startup hook (test asserts); deny-by-default auth on `/api` except signup, signin, config, health; `current_user` reloads the user row each request, missing → `401 session_invalid` + cookie cleared.
 - AR-19 Deletion, races and the limit (AD-8): delete-clip-keep-analysis (clip row deleted, `analyses.clip_id` → NULL, clip files removed), delete-clip-and-analysis (both rows, chat cascades, clip files + key frames), delete-analysis (row + chat; clip stays; key frames removed), delete-account (users row, everything cascades, `purge_user_files`); file deletes after commit; deleting a clip/analysis while queued/running → `409 analysis_in_progress`; account delete always allowed (worker's conditional terminal write cleans up); the limit = count of `clips` rows; upload does a fast pre-check, then in one short transaction `lock_user` → re-check → insert → move file.
-- AR-20 Video handling (AD-15): upload route checks in order: library count, extension (mp4/mov), ffprobe finds a video stream, container duration ≤15.0 s; the engine checks everything else and never re-checks extension/duration; fps single source = engine VideoReader (`avg_frame_rate`, recorded in the result; browser never shows fps before that); after the terminal write the same worker slot runs ffmpeg to make `playback.mp4` (H.264) and `thumb.jpg` (owned by the clip, excluded from NFR-1); `clips.playback_state` pending|ready|failed; video endpoint returns `409 playback_not_ready`/`409 playback_unavailable`, never 404, for an existing clip; original served if it is H.264 and the transcode failed; media endpoints support HTTP Range (iOS).
+- AR-20 Video handling (AD-15): upload route checks in order: library count, extension (mp4/mov), ffprobe finds a video stream, container duration ≤15.0 s; the engine checks everything else and never re-checks extension/duration; fps single source = engine VideoReader (nominal fps = 1000 / median interval between presentation timestamps, rounded to a whole number; recorded in the result; browser never shows fps before that); `t_ms` comes from presentation timestamps; after the terminal write the same worker slot runs ffmpeg to make `playback.mp4` (H.264) and `thumb.jpg` (owned by the clip, excluded from NFR-1); `clips.playback_state` pending|ready|failed; video endpoint returns `409 playback_not_ready`/`409 playback_unavailable`, never 404, for an existing clip; original served if it is H.264 and the transcode failed; media endpoints support HTTP Range (iOS).
 - AR-21 Upload contract (AD-16): `POST /api/clips` multipart, the one call made with XHR (upload progress); `MAX_UPLOAD_MB` (300, decimal) enforced by Caddy and backend, frontend maps Caddy's bare 413 to `upload_too_large`; route refusals return 4xx with a code, delete the temp file, create no row; accepted uploads stream outside the transaction, then create the `clips` row (`playback_state=pending`) and a `queued` analysis together and return `{analysis_id, clip_id}`; an unusable clip becomes a stored `rejection`, not a 4xx.
 - AR-22 Sessions, CSRF and consent (AD-20): HS256 JWT in an `httpOnly`, `SameSite=Lax` cookie, 30 days, `Secure` only over HTTPS; empty `JWT_SECRET` → generated once and persisted in `DATA_DIR/system/`, a known default value refused; one middleware requires `X-Requested-With: aicoach` on every non-GET/HEAD `/api` request (auth included; fetch client and upload XHR set it); emails trimmed + lowercased with a unique index; passwords 8–72 UTF-8 bytes else `422 password_invalid` before bcrypt; `/api/config` returns `consent {version, text}`, sign-up posts `consent: true` + `consent_version`, server refuses missing/outdated versions and stores version + timestamp on `users`.
 - AR-23 OpenAPI contract (AD-21): response models reference engine Pydantic models (no `dict`/`Any`); `uv run python -m app.export_openapi` writes committed `frontend/openapi.json`; `npm run gen:api` generates `src/shared/api/schema.d.ts`; hand-written domain types fail lint; a test catches a stale `openapi.json`; error envelope always `{"error": {"code", "message"}}` with codes from one list in `app/core/errors.py` (422 included); `/api/openapi.json`, `/api/docs` (off in demo).
@@ -140,8 +140,8 @@ Numbering follows the source documents so stories trace back: `FR-n` / `NFR-n` /
 - AR-31 Logging and observability: plain structured lines to stdout with `analysis_id`; never log emails, passwords, file contents or chat text; per-step timings stored in `AnalysisResult`; LLM tokens and cost per call. No metrics stack.
 - AR-32 Test stack: pytest (engine unit tests, grounding fixed-input tests SM-7/SM-13, API tests with httpx AsyncClient on SQLite/aiosqlite, `-m pg` Postgres tests, import-linter contract), Vitest (UI logic, citation regex fixture, guide slugs), one Playwright smoke test = UJ-5 in mock mode, `aicoach-engine eval` and `bench`.
 - AR-33 Evaluation harness (AD-24): `eval/labels.yaml` committed (`{clip_file, split: tuning|evaluation, faults, events {address, top, impact: frame_index}}`, frame indices per AR-10); clips read from `EVAL_DATA_DIR` (outside Git, backed up); bundled author samples in `samples/` for README/mock demo (plain Git if ~20 MB, else LFS); tuning and eval run in the backend container; the SM report records `rules_hash` and `pose_backend`; tuning tools refuse the `evaluation` split.
-- AR-34 Test-set production (PRD §10, issues log — author work that gates P1 checks; tracked as stories): film at 120/240 fps, hand height, on the hands line; label separate tuning and evaluation sets (evaluation: ≥4 per fault, ≥3 clean, ≥3 outside the three faults) with swing-event frames; back up `EVAL_DATA_DIR` off the laptop.
-- AR-35 Decision checkpoints (tracked as stories): over the top vs sway decided on the tuning set by 2026-12-01 (OQ4; a `status` edit) and the replacement extra measurement if swapped (OQ7); thresholds and body-relative units tuned on the tuning set (OQ3); language model and cost chosen at P2 start (OQ2); `FEATURE_CHAT=false` if chat is not done by 2026-12-08.
+- AR-34 Test-set production (PRD §10, issues log — author work that gates P1 checks; tracked as stories): film at 120/240 fps, hand height, on the hands line; label separate tuning and evaluation sets as filmed 2026-11-27 (tuning: 2 per fault incl. sway, 1 clean; evaluation: 3 per verified fault, 2 sway, 3 clean, 2 outside the three, 1 face-on, 1 out-of-frame; split by seeded random draw recorded in `EVAL_DATA_DIR/fordeling.md`) with swing-event frames; back up `EVAL_DATA_DIR` off the laptop.
+- AR-35 Decision checkpoints (tracked as stories): over the top checked on the tuning set by 2026-12-01 and kept as a verified fault (OQ4 and OQ7 resolved 2026-11-29: no swap to sway; if over the top is detected on neither tuning clip, its measurement is reworked on the tuning set); thresholds and body-relative units tuned on the tuning set (OQ3); language model and cost chosen at P2 start (OQ2); `FEATURE_CHAT=false` if chat is not done by 2026-12-08.
 - AR-36 Hand-in (setup-guide §9, PRD §8.1 last week 2026-12-08 → 12-15): clean-machine `docker compose up --build` with copied `.env` gives a full mock result (SM-10); `git ls-files "*.mp4" "*.mov"` lists only `samples/`; `.env.example` complete without secrets; README links the run and phone-on-Wi-Fi sections; non-commercial components listed for removal (NFR-7); evaluation-set run and SM report; NFR-1 bench on the target laptop.
 
 ### UX Design Requirements
@@ -856,9 +856,9 @@ So that `POSE_BACKEND`, the model manifest and the video assumptions are settled
 **Then** the notes record ms per frame and seconds per clip for each model, and the projected engine time for a 10 s and a 15 s clip against NFR-1 (under 2 and 3 minutes) (AR-2)
 **And** they record how stable the hip, shoulder and wrist landmarks are at address, top and impact for each model, as visibility at those frames and jitter over a still address window `[ASSUMPTION: jitter = standard deviation of frame-to-frame displacement in px]`
 
-**Given** an iPhone slow-motion clip exported through the phone's file picker
-**When** `ffprobe` reads the stream's `avg_frame_rate` and the container duration
-**Then** the notes record both values and whether they match the capture fps and the real-time length (AR-2, AD-15 `[ASSUMPTION]`)
+**Given** the tuning clips (iPhone 16 Pro 4K120, portrait, first frames at 60 fps) and an iPhone slow-motion clip exported through the phone's file picker
+**When** the spike reads each clip's median frame interval, `avg_frame_rate`, rotation and container duration
+**Then** the notes confirm that the AD-15 rule gives 120 fps for the 4K120 clips, and record whether the slow-motion export reads as its capture fps and real-time length (AR-2, AD-15)
 **And** if the clip reads as a slowed 30 fps file or runs longer than 15 s, AD-15 in `ARCHITECTURE-SPINE.md` is amended with the chosen fix and logged in the memlog before any Epic 3 upload story starts
 
 **Given** the chosen backend
@@ -967,7 +967,8 @@ So that thresholds are tuned on one set only, and SM-1 to SM-6 and the event tol
 
 **Given** the filming rules (FR-4)
 **When** the author films the clips
-**Then** every clip is DTL at 120 or 240 fps, with the phone at hand height, on the hands line, 2.4–3.7 m away, one swing per clip, and shows only the author (AR-34, NFR-8)
+**Then** every labelled clip is filmed at 120 or 240 fps, one swing per clip, and shows only the author; every clip except the face-on rejection clip is DTL, and every clip except the two rejection clips has the phone at hand height, on the hands line, 2.4–3.7 m away (AR-34, NFR-8)
+**And** clips under `EVAL_DATA_DIR/ekstra/` (the long demo clip and the third-party pro reference) are in neither split, and the pro reference never enters the repository or `samples/` (NFR-8)
 **And** the clip files live in `EVAL_DATA_DIR` outside the repository, and `git ls-files "*.mp4" "*.mov"` lists none of them (NFR-8, AD-24)
 
 **Given** `eval/labels.yaml`
@@ -978,13 +979,14 @@ So that thresholds are tuned on one set only, and SM-1 to SM-6 and the event tol
 
 **Given** the evaluation split
 **When** it is counted
-**Then** it has at least 4 clips per verified fault (`early_extension`, `loss_of_posture`, `over_the_top`), at least 3 clean clips, at least 3 clips whose main fault is outside the three, and at least 1 face-on and 1 out-of-frame clip (SM-1, SM-2, SM-3, SM-6, AR-34)
-**And** `[ASSUMPTION]` it also has at least 4 sway clips, in case the 2026-12-01 swap happens
+**Then** it has at least 3 clips per verified fault (`early_extension`, `loss_of_posture`, `over_the_top`), at least 3 clean clips, at least 2 clips whose main fault is outside the three, and at least 1 face-on and 1 out-of-frame clip (SM-1, SM-2, SM-3, SM-6, AR-34)
+**And** it also has at least 2 sway clips, to check the sway extra measurement (FR-13)
 
 **Given** the tuning split
 **When** it is counted
-**Then** none of its clips appear in the evaluation split, and `[ASSUMPTION]` it has at least 4 clips per fault including sway, plus at least 2 clean clips
-**And** `[ASSUMPTION]` it is filmed and labelled by 2026-11-28, so the 2026-12-01 checkpoint can run on it
+**Then** none of its clips appear in the evaluation split, and it has at least 2 clips per fault including sway, plus at least 1 clean clip
+**And** the split is the seeded random draw recorded in `EVAL_DATA_DIR/fordeling.md` (`random.Random(20261129)`, drawn within each series), and `eval/labels.yaml` follows it
+**And** it was filmed on 2026-11-27 and is labelled before Story 2.12 starts tuning
 
 **Given** `eval/labels.yaml` is committed
 **When** `pytest backend/tests/engine/test_labels.py` runs
@@ -1035,9 +1037,10 @@ It uses the spine's enums and no `dict`/`Any`, so the app can reference it in Op
 
 **Given** a clip
 **When** the VideoReader opens it
-**Then** fps is the stream's `avg_frame_rate` from `ffprobe` (or the rule recorded by Story 2.1 if AD-15 was amended), and the result records it in `clip` (AD-15)
+**Then** fps is the nominal rate, 1000 / the median interval between presentation timestamps rounded to a whole number, and the result records it in `clip` (AD-15)
 **And** rotation metadata is applied once, at decode, so every frame is upright, full and uncropped (AD-13)
-**And** frames carry a 0-based `frame_index` into the full stream and `t_ms = frame_index × 1000 / fps` (AD-14)
+**And** frames carry a 0-based `frame_index` into the full stream and `t_ms` from the frame's presentation timestamp relative to the first frame, so variable-frame-rate clips keep real time (AD-14)
+**And** a pytest on a synthetic clip whose first 15 frames are at 60 fps and the rest at 120 fps reads fps 120 (`fps` check `pass`, no `fps_warning`) and `t_ms` from the timestamps
 **And** a pytest with a synthetic portrait clip, written in the test with 90° rotation metadata, gets upright frames with swapped width and height
 **And** the engine never re-checks the extension or the duration (AD-15)
 
@@ -1434,7 +1437,7 @@ So that detection, honesty and speed are measured the same way every time, in th
 **Then** it contains:
 - **Per clip:** labelled faults, outcomes, bands, `main_finding` and event errors in frames
 - **Events:** the share of clips with impact within ±1 frame and top within ±2 frames, and the address error, described only (FR-6)
-- **SM-1:** per fault, verified ÷ labelled, flagged when fewer than 4 clips, against the 75 % target. A possible outcome does not count as detected (FR-9)
+- **SM-1:** per fault, verified / labelled as a count, flagged when fewer than 3 clips, against the target of at least two thirds (2 of 3). A possible outcome does not count as detected (FR-9)
 - **SM-2:** `no_fault` on clean clips (target at least 2 of at least 3)
 - **SM-3:** none of the three verified on outside-fault clips, and any observation's band is `low`
 - **SM-4:** for early-extension clips, whether fault, measurement, band, chain, key frame, drill and mobility exercise are present
@@ -1465,7 +1468,7 @@ I want a tuning tool that reads only the tuning set, and a recorded checkpoint d
 So that thresholds stay honest and the active rule table is settled for P1 without ever looking at the evaluation set.
 
 **Slice:** `backend/engine/aicoach_engine/cli.py` (`tune`), `config/rules.yaml`, `eval/reports/` `[ASSUMPTION: committed reports with numbers only, no clips]`, architecture `.memlog.md`, `backend/tests/engine/`
-**Requirements:** AR-35 (OQ3, OQ4, OQ7), AR-33 (tuning tools refuse the evaluation split), FR-9, FR-13, AR-8 (cut-offs per backend)
+**Requirements:** AR-35 (OQ3, OQ4), AR-33 (tuning tools refuse the evaluation split), FR-9, FR-13, AR-8 (cut-offs per backend)
 
 **Acceptance Criteria:**
 
@@ -1486,9 +1489,9 @@ So that thresholds stay honest and the active rule table is settled for P1 witho
 **And** the report also shows false positives, so detection is not bought by loosening thresholds (SM-C1)
 
 **Given** 2026-12-01
-**When** over the top's detection rate on the tuning set is compared with the SM-1 target (75 %)
-**Then** if it meets the target, over the top stays active and sway stays reserve (OQ4)
-**And** if it doesn't, the `status` fields are edited (`over_the_top: reserve`, `sway: active`), and the OQ7 replacement extra measurement is chosen from the tuning set and added to `observations` with its threshold and template `[ASSUMPTION: the default candidate is over the top's own hand-path measurement]` (OQ7, FR-13)
+**When** over the top's detections on its 2 tuning clips are counted
+**Then** if it is detected on at least 1 of 2, over the top's tuning stands; over the top stays `active` and sway stays `reserve` in every case, since sway is not swapped in (OQ4, resolved 2026-11-29)
+**And** if it is detected on neither, the hand-path measurement and its thresholds are reworked on the tuning set only (for example the ~6 in alternative threshold, addendum §B) and re-run, and each attempt is recorded in the tuning report; the evaluation split is still never run
 
 **Given** the decision
 **When** it is recorded
@@ -3385,13 +3388,16 @@ So that I can get a complete result without filming a swing myself.
 
 **Given** the author's own down-the-line, right-handed swing clips
 **When** the samples are added
-**Then** `samples/` contains `ee-01.mp4` (one swing, about 10 s, at most 15.0 s by `ffprobe`, filmed at 120 fps or higher) and one second clip whose `ffprobe` duration is between 14.0 and 15.0 s for the 15-s speed check, both mp4 or mov [FR-15, NFR-1] `[ASSUMPTION: two clips; the second clip's name is the author's choice]`
-**And** every person visible in the clips is the author [NFR-8]
+**Then** `samples/` contains `ee-01.mp4` (one early-extension swing from the tuning set, filmed at 120 fps or higher), a 10-s clip (`ffprobe` duration 9.5–10.5 s) and a 15-s clip (14.0–15.0 s) for the speed checks, all mp4 or mov. The 10-s and 15-s clips are cut from the long demo recording (`EVAL_DATA_DIR/_originaler/`; the 15-s clip = `ekstra/lang-demo-14_5s.MP4`) [FR-15, NFR-1]
+**And** every person visible in the clips is the author, so the pro reference is never used [NFR-8]
+**And** every sample has its container metadata stripped (no GPS location, no audio), and `ffprobe -show_format` shows no location tag [NFR-8]
+**And** samples may be re-encoded to 1080p H.264 with the frame rate unchanged, to keep `samples/` small (the 4K120 originals are ~15 MB/s); `samples/README.md` records the final size, fps and SHA-256
 
 **Given** the samples are in place
 **When** the author runs `cd backend; uv run aicoach-engine analyse ..\samples\ee-01.mp4 --out D:\tmp\ee-01`
 **Then** the printed `AnalysisResult` is a result, not a rejection, with `main_finding` early extension as a verified fault, so the README demo shows a complete result (SM-4 data side) [FR-15]
-**And** the second clip also produces a result, not a rejection
+**And** the speed clips also produce a result, not a rejection
+**And** if the 15-s clip is rejected as more than one swing because of the pre-shot rehearsal at about 3 s, a new 14–15 s clip without a rehearsal is filmed and used instead
 
 **Given** the samples are in place
 **When** `samples/README.md` is read
@@ -3523,7 +3529,8 @@ So that the course report has honest detection numbers that were never used for 
 
 **Given** the report
 **When** SM-1 is read
-**Then** each verified fault shows detected / total evaluation clips, passes at 75 % or more with at least 4 clips, and is marked "not testable (n clips)" with fewer than 4 [SM-1]
+**Then** each verified fault shows detected / total evaluation clips, passes when detected on at least two thirds (2 of 3), and is marked "not testable (n clips)" with fewer than 3 [SM-1]
+**And** every SM figure in the summary states its sample size (PRD §10 note)
 **And** possible faults are not counted as reported faults in SM-1 to SM-3 [FR-9]
 
 **Given** the report
@@ -3564,7 +3571,7 @@ So that the course report states real speed and grounding results.
 **Acceptance Criteria:**
 
 **Given** the target laptop with the Compose images built and no other heavy load
-**When** the author runs `docker compose run --rm backend aicoach-engine bench /app/samples/ee-01.mp4 --runs 5` and the same command on the 14–15 s sample
+**When** the author runs `docker compose run --rm backend aicoach-engine bench` with `--runs 5` on the 10-s sample and the same command on the 14–15 s sample
 **Then** the median of 5 runs is recorded for each clip, with the laptop's CPU, RAM, OS, `pose_backend` and the commit hash [NFR-1, SM-8]
 **And** the 10 s clip passes under 120 s and the 15 s clip under 180 s [NFR-1]
 

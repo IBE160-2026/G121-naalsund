@@ -238,7 +238,7 @@ The labels live in `eval/labels.yaml` (committed). Event frames are 0-based indi
 1. Film 3–5 down-the-line clips at 120 or 240 fps (at hand height, 3 m behind the hands line).
 2. Time MediaPipe Pose (Full and Heavy) against RTMPose-m on the target laptop, on the trimmed swing window only.
 3. Compare how stable the hip, shoulder and wrist landmarks are at address, top and impact.
-4. Check the `ffprobe` fps **and duration** on an iPhone slow-motion clip exported through the phone's file picker (the `[ASSUMPTION]` in AD-15). If it comes out as a slowed 30 fps file or runs longer than 15 s, update AD-15 before any upload stories start.
+4. Check the fps (AD-15 median-interval rule) **and duration** on the tuning clips and on an iPhone slow-motion clip exported through the phone's file picker. If it comes out as a slowed 30 fps file or runs longer than 15 s, update AD-15 before any upload stories start.
 5. Check that the chosen backend runs in `python:3.14-slim` with `ffmpeg libegl1 libgles2`, and whether its wheels exist for linux/arm64.
 6. Put the model files in `models/MANIFEST.yaml` (URL, SHA-256, licence).
 7. Record the choice in the architecture memlog, then set `POSE_BACKEND` in `.env.example`.

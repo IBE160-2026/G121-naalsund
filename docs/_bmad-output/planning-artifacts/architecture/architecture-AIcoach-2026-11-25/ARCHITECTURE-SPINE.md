@@ -242,7 +242,7 @@ erDiagram
     - `guide_steps` (a fixed list of six slugs: `view`, `position`, `distance`, `frame-rate`, `framing`, `one-swing-light`; the sixth step covers both "one swing per clip" and "good light" from FR-4)
     - `reasons` (each code mapped to a `guide_step`)
   - The schema rejects an extra measurement whose key belongs to an active or possible_only fault (FR-13).
-  - Swapping over the top for sway means editing the `status` fields.
+  - Swapping over the top for sway would mean editing the `status` fields. Not planned: over the top stays a verified fault (author decision 2026-11-29).
 
 ### AD-12 — Outcomes come from thresholds; bands come from one function `[ADOPTED from PRD FR-7]`
 
@@ -286,7 +286,7 @@ erDiagram
 - **Prevents:** the CC BY-NC SwingNet model becoming a hidden dependency, and event frames counted from different starting points.
 - **Rule:**
   - `EventDetector` returns address, top and impact, each with a `clarity`.
-  - Event frames are 0-based indices into the **full** decoded stream at the clip's own frame rate, plus `t_ms`, everywhere: in the engine, in `AnalysisResult` and in `eval/labels.yaml`. Any offset from trimming is removed inside the engine.
+  - Event frames are 0-based indices into the **full** decoded stream at the clip's own frame rate, plus `t_ms` taken from the frame's presentation timestamp (AD-15), everywhere: in the engine, in `AnalysisResult` and in `eval/labels.yaml`. Any offset from trimming is removed inside the engine.
   - The default detector is the wrist-height heuristic. SwingNet is allowed only as an optional adapter that is off by default and on the list to remove before a paid launch.
 
 ### AD-15 — Video handling and playback
@@ -303,7 +303,7 @@ erDiagram
     - `clips.playback_state` is `pending | ready | failed`.
     - The video endpoint returns `409 playback_not_ready` or `409 playback_unavailable`, never 404, for a clip that exists.
     - If the original clip is H.264, it is served when the transcode fails.
-  - `[ASSUMPTION]` fps is the stream's `avg_frame_rate`. The spike checks iPhone slow-motion and variable-frame-rate exports, and amends this AD before any upload stories start if they fail.
+  - **fps rule (amended 2026-11-29):** fps is the nominal rate, 1000 / the median interval between presentation timestamps, rounded to a whole number. Not `avg_frame_rate`: iPhone 4K120 clips start with 60 fps frames, so their average is 101–119. Frame times (`t_ms`) come from presentation timestamps, never from `frame_index / fps`. The spike still checks slow-motion exports through the file picker.
 
 ### AD-16 — The upload contract
 
@@ -605,9 +605,9 @@ G121-naalsund/
 | --- | --- |
 | Pose backend default (MediaPipe vs RTMPose) | Week-1 spike on the target laptop. AD-13 keeps both swappable. |
 | Measurement definitions and thresholds (OQ3) | Tuning set. The measurement keys, `Joint` enum and units are already fixed (AD-9, AD-13). |
-| Over the top vs sway (OQ4), the replacement observation (OQ7) | 2026-12-01 checkpoint on the tuning set; a `status` edit in `rules.yaml` (AD-11). |
+| Over the top (OQ4, OQ7) | Resolved 2026-11-29: over the top stays, no swap to sway. Checked on the tuning set by 2026-12-01; if needed, its measurement is reworked in `rules.yaml` (AD-11). |
 | Language model and cost (OQ2) | P2 start. `[ASSUMPTION]` a small, cheap model through `OPENROUTER_MODEL`; cost is logged (AD-18). |
-| `[ASSUMPTION]` iPhone slow-motion and variable-frame-rate fps and duration | The spike checks them. AD-15 is amended before any upload stories start if they fail. |
+| iPhone slow-motion fps and duration | Variable frame rate resolved 2026-11-29 (AD-15 median-interval rule, from the author's 4K120 clips). The spike checks the slow-motion export. |
 | linux/arm64 image (an examiner on Apple silicon) | The spike checks the mediapipe and rtmlib wheels on arm64. If they fail, the README says amd64 only, or the default is rtmlib. |
 | Public hosting, TLS, Supabase, Railway, backups, monitoring, CSP | Next phase (NFR-2). Follow `technology.md` §5–§8: FileStore gets a Supabase implementation and Compose maps to Railway. |
 | Rate limiting, password reset, email | LAN MVP (PRD §4.1). Add per-IP limits on auth and chat when the app goes public. |
