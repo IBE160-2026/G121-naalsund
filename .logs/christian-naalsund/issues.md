@@ -42,8 +42,9 @@
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — slett planning-artifacts/.working/stories/ (subagent-utkast, flettet inn i epics.md)
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — P1 kritisk sti ~20 stories; vurder å bygge worker (3.3) mot 2.4-stubben så Epic 3–4 går parallelt med motoren
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — alternativ B (27 videoer) bryter SM-1 (≥4 eval-klipp per feil) og Story 2.3: kjør bmad-correct-course før motoren bygges
-- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — fordel videoene tilfeldig i tuning/evaluering og merk dem i eval/labels.yaml (Story 2.3)
-- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — sjekk originalene på mobilen; overfør på nytt hvis de er lengre enn 1,5–2,5 s (kort stille adresse)
+- [x] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — fordel videoene tilfeldig i tuning/evaluering og merk dem i eval/labels.yaml (Story 2.3) (fordeling løst 2026-11-29, se AIcoach-eval-data/fordeling.md; merking gjenstår, se nytt punkt)
+- [x] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — sjekk originalene på mobilen; overfør på nytt hvis de er lengre enn 1,5–2,5 s (kort stille adresse) (løst 2026-11-29: ikke nødvendig, hele svingen er med)
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — lang demovideo har øvingsbevegelse ved ~3,2 s: sjekk i Story 8.1 at den ikke avvises som flere svinger, ellers film ny
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — motor (Story 2.1/2.4): bruk videoens rotasjon (−90) og nominell fps (120), ikke snitt-fps
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — Story 8.1: fjern GPS/metadata fra sample-klipp før commit i det offentlige repoet
+- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — merk videoene (feil + address/top/impact-bilder) i eval/labels.yaml etter fordeling.md (Story 2.3)
