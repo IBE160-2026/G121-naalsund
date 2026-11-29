@@ -51,6 +51,18 @@ _bmad/custom/*.user.toml
 _bmad/render/
 .claude/settings.local.json
 
+# Swing clips: the test set lives outside the repo (EVAL_DATA_DIR, NFR-8, AD-24).
+# Only the bundled sample clips in samples/ are committed (Story 8.1).
+Svingvideoer/
+*.mp4
+*.MP4
+*.mov
+*.MOV
+!samples/*.mp4
+!samples/*.MP4
+!samples/*.mov
+!samples/*.MOV
+
 # Operating system / editors
 .DS_Store
 Thumbs.db
