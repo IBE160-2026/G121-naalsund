@@ -86,3 +86,4 @@ Committe og pushe alt arbeidet fra økten.
 
 ### Åpne punkter
 Ingen nye.
+- Senere samme dag: brukeren valgte å beholde `planning-artifacts/.working/stories/` (subagent-utkastene til epics) for historikken; committet og pushet. Punktet om å slette dem er lukket i `issues.md`.

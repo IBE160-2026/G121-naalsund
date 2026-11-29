@@ -39,7 +39,7 @@
 - [ ] 2026-11-25 [arkitektur](993-2026-11-25-14-17-25-arkitektur.md) — avklar de 7 gjenstående Open Questions i EXPERIENCE.md (desktop-send, flere feil, udesignede tilstander, breakpoint, språk, mock-merke, tekstgodkjenning inkl. nye linjer)
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — kjør bmad-sprint-planning (readiness-sjekk + sprint-status-fil)
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — tidsplanrisiko: P1 er 48 stories (Epic 1–5) mot 2026-12-01; bruk PRD-ens kuttregel i sprint planning
-- [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — slett planning-artifacts/.working/stories/ (subagent-utkast, flettet inn i epics.md)
+- [x] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — slett planning-artifacts/.working/stories/ (subagent-utkast, flettet inn i epics.md) (løst 2026-11-29: beholdes for historikken og er committet)
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — P1 kritisk sti ~20 stories; vurder å bygge worker (3.3) mot 2.4-stubben så Epic 3–4 går parallelt med motoren
 - [x] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — alternativ B (27 videoer) bryter SM-1 (≥4 eval-klipp per feil) og Story 2.3: kjør bmad-correct-course før motoren bygges (løst 2026-11-29: correct-course godkjent og lagt inn, se sprint-change-proposal-2026-11-29.md)
 - [x] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — fordel videoene tilfeldig i tuning/evaluering og merk dem i eval/labels.yaml (Story 2.3) (fordeling løst 2026-11-29, se AIcoach-eval-data/fordeling.md; merking gjenstår, se nytt punkt)
