@@ -69,3 +69,20 @@ Merke testvideoene i `eval/labels.yaml` (Story 2.3): feiltype og bildenummer for
 - Verifiser top (og helst address) i `eval/labels.yaml` mot stripene i `AIcoach-eval-data\_merking\` før Story 2.11 måler toleransene (top ±2 bilder); særlig sway-klippene og klippene med address ved klippstart.
 - `backend/tests/engine/test_labels.py` (Story 2.3) skrives når byggingen starter.
 
+
+## 2026-11-29 kl. 23:48 — Christian Naalsund
+
+### Oppgave
+Committe og pushe alt arbeidet fra økten.
+
+### Plan
+- To commits på `main` (gruppens vanlige flyt), deretter push til origin.
+- `planning-artifacts/.working/` holdt utenfor, som før: subagent-utkast som allerede er flettet inn i `epics.md`.
+
+### Resultat
+- `018f07f` Ignore swing clips outside samples/ (`.gitignore`).
+- `0863c8f` Apply sprint change 2026-11-29: PRD, epics, spine, setup-guide, memlog, `sprint-change-proposal-2026-11-29.md` og `eval/labels.yaml`.
+- Pushet `c114029..0863c8f` til origin/main, inkludert de tidligere loggcommitene. `git ls-files` viser ingen videofiler i repoet.
+
+### Åpne punkter
+Ingen nye.
