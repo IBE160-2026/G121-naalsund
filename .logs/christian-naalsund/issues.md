@@ -13,7 +13,7 @@
 - [ ] 2026-11-03 [teknisk-recon-2d-positur](996-2026-11-03-16-35-36-teknisk-recon-2d-positur.md) — uke 1-spike: benchmark MediaPipe Full/Heavy mot RTMPose-m på egen laptop og egne DTL-klipp (hastighet + stabilitet)
 - [ ] 2026-11-03 [teknisk-recon-2d-positur](996-2026-11-03-16-35-36-teknisk-recon-2d-positur.md) — merk svingfaser (adresse/topp/treff) i testvideoene for å måle nøyaktigheten til håndleddsheuristikken
 - [x] 2026-11-03 [teknisk-recon-2d-positur](996-2026-11-03-16-35-36-teknisk-recon-2d-positur.md) — avgjør i PRD hvordan over the top håndteres (håndbane-proxy med maks middels konfidens, køllelinje som stretch, eller bytt til sway) (løst 2026-11-03, se [prd](995-2026-11-03-17-24-03-prd.md))
-- [ ] 2026-11-03 [teknisk-recon-2d-positur](996-2026-11-03-16-35-36-teknisk-recon-2d-positur.md) — film testvideoene i 120/240 fps, god belysning, kamera i håndhøyde på hand line
+- [x] 2026-11-03 [teknisk-recon-2d-positur](996-2026-11-03-16-35-36-teknisk-recon-2d-positur.md) — film testvideoene i 120/240 fps, god belysning, kamera i håndhøyde på hand line (løst 2026-11-29: 27 videoer i 4K120, se [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md))
 - [x] 2026-11-03 [teknisk-recon-2d-positur](996-2026-11-03-16-35-36-teknisk-recon-2d-positur.md) — ikke siter «70 % av amatører early-extender» i PRD (ingen primærkilde) (løst 2026-11-03, se [prd](995-2026-11-03-17-24-03-prd.md))
 - [ ] 2026-11-03 [prd](995-2026-11-03-17-24-03-prd.md) — confirm the 9 [ASSUMPTION] tags and 6 open questions in docs/prd/prd.md (§11–12)
 - [x] 2026-11-03 [prd](995-2026-11-03-17-24-03-prd.md) — decide over the top vs sway by 2026-12-08 based on the evaluation set (erstattet 2026-11-25: avgjøres på tuningsettet innen 2026-12-01, se nytt punkt)
@@ -41,3 +41,9 @@
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — tidsplanrisiko: P1 er 48 stories (Epic 1–5) mot 2026-12-01; bruk PRD-ens kuttregel i sprint planning
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — slett planning-artifacts/.working/stories/ (subagent-utkast, flettet inn i epics.md)
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — P1 kritisk sti ~20 stories; vurder å bygge worker (3.3) mot 2.4-stubben så Epic 3–4 går parallelt med motoren
+- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — alternativ B (27 videoer) bryter SM-1 (≥4 eval-klipp per feil) og Story 2.3: kjør bmad-correct-course før motoren bygges
+- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — fordel videoene tilfeldig i tuning/evaluering og merk dem i eval/labels.yaml (Story 2.3)
+- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — sjekk originalene på mobilen; overfør på nytt hvis de er lengre enn 1,5–2,5 s (kort stille adresse)
+- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — lang demovideo har øvingsbevegelse ved ~3,2 s: sjekk i Story 8.1 at den ikke avvises som flere svinger, ellers film ny
+- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — motor (Story 2.1/2.4): bruk videoens rotasjon (−90) og nominell fps (120), ikke snitt-fps
+- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — Story 8.1: fjern GPS/metadata fra sample-klipp før commit i det offentlige repoet
