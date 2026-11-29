@@ -28,8 +28,8 @@
 - [x] 2026-11-25 [prd](995-2026-11-03-17-24-03-prd.md) — oppdater UX (bmad-ux Update): «No verified fault found» uten observasjon, «clip deleted»-rad, observasjon ved siden av verifisert feil, slettebekreftelser (løst 2026-11-25, se [ux-designkonsepter](994-2026-11-12-15-16-09-ux-designkonsepter.md))
 - [x] 2026-11-25 [prd](995-2026-11-03-17-24-03-prd.md) — UX-bibliotekrader viser «club» uten kilde i PRD: fjern fra UX eller legg til i PRD (løst 2026-11-25: fjernet fra UX)
 - [x] 2026-11-25 [prd](995-2026-11-03-17-24-03-prd.md) — beskriv tilstand for krasj/tidsavbrudd i analysen (arkitektur/UX) (løst 2026-11-25: AD-5/AD-6 failed + retry + timeout, se [arkitektur](993-2026-11-25-14-17-25-arkitektur.md))
-- [ ] 2026-11-25 [prd](995-2026-11-03-17-24-03-prd.md) — avgjør over the top vs sway på tuningsettet innen 2026-12-01 (P1-sjekkpunkt)
-- [ ] 2026-11-25 [prd](995-2026-11-03-17-24-03-prd.md) — OQ7: velg ekstramåling som erstatter sway etter et eventuelt bytte (tuningsettet)
+- [x] 2026-11-25 [prd](995-2026-11-03-17-24-03-prd.md) — avgjør over the top vs sway på tuningsettet innen 2026-12-01 (P1-sjekkpunkt) (løst 2026-11-29: over the top beholdes, ingen bytte til sway; se nytt punkt)
+- [x] 2026-11-25 [prd](995-2026-11-03-17-24-03-prd.md) — OQ7: velg ekstramåling som erstatter sway etter et eventuelt bytte (tuningsettet) (løst 2026-11-29: ikke nødvendig, sway byttes ikke inn)
 - [ ] 2026-11-25 [prd](995-2026-11-03-17-24-03-prd.md) — OQ2: velg språkmodell og kostnad per analyse og per chatspørsmål (arkitektur)
 - [x] 2026-11-25 [ux-designkonsepter](994-2026-11-12-15-16-09-ux-designkonsepter.md) — avklar de 9 gjenstående Open Questions i EXPERIENCE.md (tekstgodkjenning, mock-mode-merke, udesignede tilstander m.m.) (delvis løst 2026-11-25: 2 løst av arkitekturen, 7 igjen, se nytt punkt)
 - [x] 2026-11-25 [arkitektur](993-2026-11-25-14-17-25-arkitektur.md) — kjør bmad-create-epics-and-stories fra PRD + UX + ARCHITECTURE-SPINE.md, i P1/P2/P3-rekkefølge (løst 2026-11-26: 8 epics, 63 stories, se [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md))
@@ -41,10 +41,12 @@
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — tidsplanrisiko: P1 er 48 stories (Epic 1–5) mot 2026-12-01; bruk PRD-ens kuttregel i sprint planning
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — slett planning-artifacts/.working/stories/ (subagent-utkast, flettet inn i epics.md)
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — P1 kritisk sti ~20 stories; vurder å bygge worker (3.3) mot 2.4-stubben så Epic 3–4 går parallelt med motoren
-- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — alternativ B (27 videoer) bryter SM-1 (≥4 eval-klipp per feil) og Story 2.3: kjør bmad-correct-course før motoren bygges
+- [x] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — alternativ B (27 videoer) bryter SM-1 (≥4 eval-klipp per feil) og Story 2.3: kjør bmad-correct-course før motoren bygges (løst 2026-11-29: correct-course godkjent og lagt inn, se sprint-change-proposal-2026-11-29.md)
 - [x] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — fordel videoene tilfeldig i tuning/evaluering og merk dem i eval/labels.yaml (Story 2.3) (fordeling løst 2026-11-29, se AIcoach-eval-data/fordeling.md; merking gjenstår, se nytt punkt)
 - [x] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — sjekk originalene på mobilen; overfør på nytt hvis de er lengre enn 1,5–2,5 s (kort stille adresse) (løst 2026-11-29: ikke nødvendig, hele svingen er med)
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — lang demovideo har øvingsbevegelse ved ~3,2 s: sjekk i Story 8.1 at den ikke avvises som flere svinger, ellers film ny
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — motor (Story 2.1/2.4): bruk videoens rotasjon (−90) og nominell fps (120), ikke snitt-fps
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — Story 8.1: fjern GPS/metadata fra sample-klipp før commit i det offentlige repoet
 - [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — merk videoene (feil + address/top/impact-bilder) i eval/labels.yaml etter fordeling.md (Story 2.3)
+- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — sjekk over the top på de 2 tuningvideoene innen 2026-12-01 (Story 2.12); 0 av 2 → omarbeid håndbanemålingen på tuningsettet
+- [ ] 2026-11-29 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — kjør proffreferansen (ekstra/pro-referanse) uformelt gjennom motoren når den finnes; teller ikke i rapporten
