@@ -54,7 +54,7 @@
 - [ ] 2026-11-30 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — Story 2.11: hold IMG_3361 og IMG_3370 utenfor address-toleransen (svingen starter før klippet)
 - [ ] 2026-11-30 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — verifiser top/address på sway-klippene (IMG_3370–3372) hvis sway tas i bruk
 - [ ] 2026-11-30 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — kontrollstripene i _merking/ viser gamle bilder (impact −1, address 3366/3355); lag dem på nytt hvis de skal brukes igjen
-- [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — legg inn OPENROUTER_API_KEY i .env (med utgiftsgrense) før goal-kjøringen
+- [x] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — legg inn OPENROUTER_API_KEY i .env (med utgiftsgrense) før goal-kjøringen (løst 2026-11-30: ny nøkkel, grense $10, verifisert mot OpenRouter)
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — mobilsjekker: lag brannmurregelen «AIcoach 8080» (admin) og koble laptopen til samme Wi-Fi som mobilen (nå Ethernet)
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — Story 8.6: kjøring på ren maskin og sjekkliste før innlevering, gjøres av forfatteren
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — etter kjøringen: gå gjennom manual-checks.md og autonomous-run-summary.md, og merge greinene i rekkefølge
