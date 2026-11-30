@@ -50,14 +50,20 @@ Over the top stays as a verified fault; there is no swap to sway (decided 2026-1
 
 The author allows their own clips in the public repo. Pick them from the **tuning** set: 1 clean swing plus 1 clip for each verified fault (early extension, loss of posture, over the top), plus the long demo `ekstra/lang-demo-14_5s.MP4` if it is not rejected as more than one swing. Strip all metadata and GPS and drop the audio (`ffmpeg -map_metadata -1 -an`, no re-encode when possible), and keep each under 15 s.
 
-## D8. Story 8.6: out of scope for the run
+## D8. Story 8.6: run as a hand-in rehearsal, without deleting anything
 
-The author runs the clean-machine hand-in check personally. The run never deletes Docker containers, images, volumes or build cache, and does not dispatch Story 8.6.
+Story 8.6 is part of the run (changed by the author on 2026-11-30). It is dispatched last, after the user journey check, so it records the final state of the code. There is no second machine, and the run never deletes Docker containers, images, volumes or build cache, so the clean-machine AC is met like this:
+
+- **Clean machine = fresh clone + no-cache build in its own compose project.** Stop the author's dev stack first (`docker compose stop`, never `down -v`) so port 8080 is free. Clone the repository into a new folder outside the repo (for example `D:/aicoach-clean-<yyyymmdd-hhmm>`), check out the tip of the last branch, run `copy .env.example .env` with no edits, and run `docker compose -p aicoach-clean build --no-cache --pull` then `docker compose -p aicoach-clean up -d`. Then follow only the README. This project has its own containers and volumes, so nothing of the author's is touched. Afterwards `docker compose -p aicoach-clean stop`; leave its containers, volumes and the clone folder in place and list them in `manual-checks.md` so the author can remove them.
+- **Hand-in commit = the tip of the last branch (`epic-8`)** at the time of the check. `docs/evaluation/` records the date, machine, OS, the commit hash and the words "rehearsal: same laptop, fresh clone, no-cache build in a separate compose project; not a never-built machine".
+- **The final check stays with the author:** after merging to `main`, re-run the clean-machine check on the merged commit (ideally a second machine) and update the record. This goes into `manual-checks.md` and does not block 8.6.
+- **`FEATURE_CHAT`:** the 2026-12-08 decision is taken now: chat ships in the MVP, so `.env.example` keeps `FEATURE_CHAT=true`.
+- **Key search:** `git log -p --all` is searched for the real key format, the regex `sk-or-v1-[0-9a-f]{64}`, not the bare prefix `sk-or-`, which the planning documents mention as text. Never print a match; report only the commit and file if one is found, and then HALT `blocked` (a leaked key needs the author).
 
 ## D9. Scope, order and branches
 
-- Scope: every story in `sprint-status.yaml` (Epics 1–8, Epic 7 included) except Story 8.6.
-- Order, with the engine early: **1.1 → 2.1 … 2.12 → 1.2 … 1.8 → Epic 3 → 4 → 5 → 6 → 7 → 8.1 … 8.5**.
+- Scope: every story in `sprint-status.yaml` (Epics 1–8, Epic 7 included), Story 8.6 included (D8).
+- Order, with the engine early: **1.1 → 2.1 … 2.12 → 1.2 … 1.8 → Epic 3 → 4 → 5 → 6 → 7 → 8.1 … 8.5 → user journey check → 8.6**.
 - Branches form one linear stack, each created from the tip of the previous one, never from `main`:
   `epic-1-scaffold` (Story 1.1) → `epic-2` (2.1–2.12) → `epic-1` (1.2–1.8) → `epic-3` → `epic-4` → `epic-5` → `epic-6` → `epic-7` → `epic-8`.
   A story is on the right branch when the branch name carries its epic number.

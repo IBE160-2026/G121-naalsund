@@ -56,7 +56,7 @@
 - [ ] 2026-11-30 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — kontrollstripene i _merking/ viser gamle bilder (impact −1, address 3366/3355); lag dem på nytt hvis de skal brukes igjen
 - [x] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — legg inn OPENROUTER_API_KEY i .env (med utgiftsgrense) før goal-kjøringen (løst 2026-11-30: ny nøkkel, grense $10, verifisert mot OpenRouter)
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — mobilsjekker: lag brannmurregelen «AIcoach 8080» (admin) og koble laptopen til samme Wi-Fi som mobilen (nå Ethernet)
-- [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — Story 8.6: kjøring på ren maskin og sjekkliste før innlevering, gjøres av forfatteren
+- [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — Story 8.6: kjøres som generalprøve i goal-kjøringen (D8); etter merge kjører forfatteren sjekken på ren maskin på main-commiten og oppdaterer docs/evaluation/
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — etter kjøringen: gå gjennom manual-checks.md og autonomous-run-summary.md, og merge greinene i rekkefølge
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — start goal-kjøringen (ny økt i AIcoach/, bypass-tillatelser, teksten fra goal-prompt.md)
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — slett den første OpenRouter-nøkkelen (vist i samtalen) på openrouter.ai
