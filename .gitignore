@@ -81,3 +81,7 @@ Thumbs.db
 # Pose model files are fetched at build time; only the manifest is committed (AD-13)
 backend/models/*
 !backend/models/MANIFEST.yaml
+
+# Week-1 pose spike (Story 2.1): downloaded model files and scratch frames stay local
+eval/spike/.models/
+eval/spike/.out/

@@ -1,4 +1,11 @@
 # Pose model files (AD-13): one entry per file with url, sha256 and licence.
 # Fetched when the backend image is built, never at runtime.
-# Empty until the week-1 pose spike (Story 2.1) fills it.
-models: []
+# Filled by the week-1 pose spike (Story 2.1, eval/spike/notes.md): POSE_BACKEND=mediapipe.
+# sha256 is computed from the downloaded bytes. Every licence permits commercial use;
+# YOLO-pose / ultralytics (AGPL) and non-commercial models are never listed.
+models:
+  - name: pose_landmarker_full
+    file: pose_landmarker_full.task
+    url: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+    sha256: 5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1
+    licence: Apache-2.0

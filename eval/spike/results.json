@@ -1,0 +1,1079 @@
+{
+  "story": "2.1",
+  "created": "2026-11-30",
+  "machine": {
+    "cpu": "Intel64 Family 6 Model 60 Stepping 3, GenuineIntel",
+    "os": "Windows-10-10.0.19045-SP0",
+    "logical_cpus": 8,
+    "python": "3.14.10",
+    "mediapipe": "1.2.3",
+    "rtmlib": "0.0.16",
+    "onnxruntime": "1.32.0",
+    "av": "19.0.2"
+  },
+  "method": {
+    "window": "[max(0, impact-200), impact+40] clamped to the clip",
+    "pose_input": "upright frame scaled to 1280 px long side (resize counted in decode)",
+    "decode_ms_per_frame": "PyAV decode + scale + rotate, every frame from 0 to the window end",
+    "mediapipe": "Tasks PoseLandmarker, RunningMode.VIDEO, num_poses=1, CPU",
+    "rtmpose_m": "rtmlib YOLOX-m (humanart, 640x640) every frame + RTMPose-m body7 256x192 on the largest box, onnxruntime CPU",
+    "visibility": "MediaPipe landmark visibility; RTMPose SimCC score clipped to 0..1 (different scales)",
+    "jitter": "population std of frame-to-frame displacement in px of the upright full-resolution frame, per joint, mean of hips/shoulders/wrists",
+    "projection": "decode ms x 120 fps x duration + pose ms x 240 + pose ms x 15 fps x duration"
+  },
+  "probes": {
+    "tuning/early-extension/IMG_3359.MOV": {
+      "codec": "hevc",
+      "coded_size": [
+        3840,
+        2160
+      ],
+      "upright_size": [
+        2160,
+        3840
+      ],
+      "rotation": -90.0,
+      "duration_s": 2.082,
+      "frames": 266,
+      "avg_frame_rate": "212800/1873",
+      "avg_frame_rate_value": 113.61,
+      "r_frame_rate": "120/1",
+      "median_interval_fps": 120,
+      "avg_fps_from_pts": 113.53,
+      "dominant_interval_share": 0.943,
+      "frames_before_first_dominant": 15,
+      "ad15_findings": []
+    },
+    "tuning/loss-of-posture/IMG_3365.MOV": {
+      "codec": "hevc",
+      "coded_size": [
+        3840,
+        2160
+      ],
+      "upright_size": [
+        2160,
+        3840
+      ],
+      "rotation": -90.0,
+      "duration_s": 2.478,
+      "frames": 330,
+      "avg_frame_rate": "132000/1201",
+      "avg_frame_rate_value": 109.91,
+      "r_frame_rate": "120/1",
+      "median_interval_fps": 120,
+      "avg_fps_from_pts": 109.62,
+      "dominant_interval_share": 0.906,
+      "frames_before_first_dominant": 31,
+      "ad15_findings": []
+    },
+    "tuning/over-the-top/IMG_3353.MOV": {
+      "codec": "hevc",
+      "coded_size": [
+        3840,
+        2160
+      ],
+      "upright_size": [
+        2160,
+        3840
+      ],
+      "rotation": -90.0,
+      "duration_s": 1.943,
+      "frames": 289,
+      "avg_frame_rate": "693600/6853",
+      "avg_frame_rate_value": 101.21,
+      "r_frame_rate": "120/1",
+      "median_interval_fps": 120,
+      "avg_fps_from_pts": 101.01,
+      "dominant_interval_share": 0.812,
+      "frames_before_first_dominant": 54,
+      "ad15_findings": []
+    },
+    "tuning/ren/IMG_3373.MOV": {
+      "codec": "hevc",
+      "coded_size": [
+        3840,
+        2160
+      ],
+      "upright_size": [
+        2160,
+        3840
+      ],
+      "rotation": -90.0,
+      "duration_s": 1.703,
+      "frames": 231,
+      "avg_frame_rate": "3465/32",
+      "avg_frame_rate_value": 108.28,
+      "r_frame_rate": "120/1",
+      "median_interval_fps": 120,
+      "avg_fps_from_pts": 108.19,
+      "dominant_interval_share": 0.891,
+      "frames_before_first_dominant": 25,
+      "ad15_findings": []
+    },
+    "tuning/sway/IMG_3371.MOV": {
+      "codec": "hevc",
+      "coded_size": [
+        3840,
+        2160
+      ],
+      "upright_size": [
+        2160,
+        3840
+      ],
+      "rotation": -90.0,
+      "duration_s": 1.9,
+      "frames": 239,
+      "avg_frame_rate": "573600/4969",
+      "avg_frame_rate_value": 115.44,
+      "r_frame_rate": "120/1",
+      "median_interval_fps": 120,
+      "avg_fps_from_pts": 115.11,
+      "dominant_interval_share": 0.958,
+      "frames_before_first_dominant": 10,
+      "ad15_findings": []
+    },
+    "ekstra/pro-referanse/pro-referanse.MP4": {
+      "codec": "hevc",
+      "coded_size": [
+        1206,
+        2622
+      ],
+      "upright_size": [
+        1206,
+        2622
+      ],
+      "rotation": 0.0,
+      "duration_s": 11.427,
+      "frames": 702,
+      "avg_frame_rate": "421200/7201",
+      "avg_frame_rate_value": 58.49,
+      "r_frame_rate": "60/1",
+      "median_interval_fps": 60,
+      "avg_fps_from_pts": 58.73,
+      "dominant_interval_share": 0.977,
+      "frames_before_first_dominant": 15,
+      "ad15_findings": []
+    }
+  },
+  "clips": [
+    {
+      "clip": "tuning/early-extension/IMG_3359.MOV",
+      "events": {
+        "address": 23,
+        "top": 109,
+        "impact": 145
+      },
+      "window": [
+        0,
+        185
+      ],
+      "window_frames": 186,
+      "address_window": [
+        13,
+        23
+      ],
+      "address_window_frames": 11,
+      "decode_ms_per_frame": 26.16,
+      "models": {
+        "mediapipe_full": {
+          "pose_ms_per_frame": 31.12,
+          "pose_ms_median": 31.22,
+          "s_per_clip_window": 10.65,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 0.995,
+              "r_shoulder": 1.0,
+              "l_hip": 0.993,
+              "r_hip": 0.998,
+              "l_wrist": 0.049,
+              "r_wrist": 0.888
+            },
+            "top": {
+              "l_shoulder": 0.998,
+              "r_shoulder": 1.0,
+              "l_hip": 0.999,
+              "r_hip": 1.0,
+              "l_wrist": 0.936,
+              "r_wrist": 0.973
+            },
+            "impact": {
+              "l_shoulder": 0.999,
+              "r_shoulder": 1.0,
+              "l_hip": 0.998,
+              "r_hip": 0.999,
+              "l_wrist": 0.341,
+              "r_wrist": 0.92
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 0.94,
+            "r_shoulder": 0.16,
+            "l_hip": 0.5,
+            "r_hip": 0.47,
+            "l_wrist": 0.31,
+            "r_wrist": 0.87
+          },
+          "address_jitter_px_mean": 0.54,
+          "load_s": 1.79
+        },
+        "mediapipe_heavy": {
+          "pose_ms_per_frame": 74.66,
+          "pose_ms_median": 71.29,
+          "s_per_clip_window": 18.75,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.397,
+              "r_wrist": 0.957
+            },
+            "top": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.628,
+              "r_wrist": 0.93
+            },
+            "impact": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.584,
+              "r_wrist": 0.885
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 1.03,
+            "r_shoulder": 2.12,
+            "l_hip": 0.28,
+            "r_hip": 0.53,
+            "l_wrist": 0.83,
+            "r_wrist": 73.78
+          },
+          "address_jitter_px_mean": 13.1,
+          "load_s": 0.25
+        },
+        "rtmpose_m": {
+          "pose_ms_per_frame": 431.62,
+          "pose_ms_median": 425.34,
+          "s_per_clip_window": 85.15,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 0.77,
+              "r_shoulder": 0.853,
+              "l_hip": 0.725,
+              "r_hip": 0.788,
+              "l_wrist": 0.752,
+              "r_wrist": 0.901
+            },
+            "top": {
+              "l_shoulder": 0.829,
+              "r_shoulder": 0.826,
+              "l_hip": 0.789,
+              "r_hip": 0.814,
+              "l_wrist": 0.926,
+              "r_wrist": 1.0
+            },
+            "impact": {
+              "l_shoulder": 0.775,
+              "r_shoulder": 0.799,
+              "l_hip": 0.701,
+              "r_hip": 0.771,
+              "l_wrist": 0.621,
+              "r_wrist": 0.833
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 4.24,
+            "r_shoulder": 3.78,
+            "l_hip": 4.44,
+            "r_hip": 1.59,
+            "l_wrist": 3.1,
+            "r_wrist": 2.58
+          },
+          "address_jitter_px_mean": 3.29,
+          "load_s": 1.44,
+          "detector_ms_per_frame": 395.36,
+          "pose_only_ms_per_frame": 30.66
+        }
+      },
+      "failures": {}
+    },
+    {
+      "clip": "tuning/loss-of-posture/IMG_3365.MOV",
+      "events": {
+        "address": 30,
+        "top": 118,
+        "impact": 153
+      },
+      "window": [
+        0,
+        193
+      ],
+      "window_frames": 194,
+      "address_window": [
+        20,
+        30
+      ],
+      "address_window_frames": 11,
+      "decode_ms_per_frame": 31.04,
+      "models": {
+        "mediapipe_full": {
+          "pose_ms_per_frame": 35.57,
+          "pose_ms_median": 35.13,
+          "s_per_clip_window": 12.92,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 0.992,
+              "r_shoulder": 1.0,
+              "l_hip": 0.99,
+              "r_hip": 0.997,
+              "l_wrist": 0.031,
+              "r_wrist": 0.79
+            },
+            "top": {
+              "l_shoulder": 0.999,
+              "r_shoulder": 1.0,
+              "l_hip": 0.999,
+              "r_hip": 1.0,
+              "l_wrist": 0.936,
+              "r_wrist": 0.983
+            },
+            "impact": {
+              "l_shoulder": 0.999,
+              "r_shoulder": 1.0,
+              "l_hip": 0.998,
+              "r_hip": 1.0,
+              "l_wrist": 0.368,
+              "r_wrist": 0.955
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 0.91,
+            "r_shoulder": 0.19,
+            "l_hip": 0.21,
+            "r_hip": 0.11,
+            "l_wrist": 0.35,
+            "r_wrist": 0.17
+          },
+          "address_jitter_px_mean": 0.32,
+          "load_s": 0.16
+        },
+        "mediapipe_heavy": {
+          "pose_ms_per_frame": 82.54,
+          "pose_ms_median": 79.6,
+          "s_per_clip_window": 22.03,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.449,
+              "r_wrist": 0.982
+            },
+            "top": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.355,
+              "r_wrist": 0.942
+            },
+            "impact": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.487,
+              "r_wrist": 0.942
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 0.12,
+            "r_shoulder": 0.39,
+            "l_hip": 0.2,
+            "r_hip": 0.3,
+            "l_wrist": 0.23,
+            "r_wrist": 0.37
+          },
+          "address_jitter_px_mean": 0.27,
+          "load_s": 0.25
+        },
+        "rtmpose_m": {
+          "pose_ms_per_frame": 491.2,
+          "pose_ms_median": 485.56,
+          "s_per_clip_window": 101.31,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 0.791,
+              "r_shoulder": 0.863,
+              "l_hip": 0.724,
+              "r_hip": 0.785,
+              "l_wrist": 0.716,
+              "r_wrist": 0.875
+            },
+            "top": {
+              "l_shoulder": 0.79,
+              "r_shoulder": 0.826,
+              "l_hip": 0.807,
+              "r_hip": 0.809,
+              "l_wrist": 0.896,
+              "r_wrist": 0.946
+            },
+            "impact": {
+              "l_shoulder": 0.758,
+              "r_shoulder": 0.81,
+              "l_hip": 0.681,
+              "r_hip": 0.753,
+              "l_wrist": 0.491,
+              "r_wrist": 0.823
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 1.8,
+            "r_shoulder": 1.92,
+            "l_hip": 3.59,
+            "r_hip": 1.64,
+            "l_wrist": 5.28,
+            "r_wrist": 3.31
+          },
+          "address_jitter_px_mean": 2.92,
+          "load_s": 1.21,
+          "detector_ms_per_frame": 447.36,
+          "pose_only_ms_per_frame": 36.37
+        }
+      },
+      "failures": {}
+    },
+    {
+      "clip": "tuning/over-the-top/IMG_3353.MOV",
+      "events": {
+        "address": 32,
+        "top": 99,
+        "impact": 137
+      },
+      "window": [
+        0,
+        177
+      ],
+      "window_frames": 178,
+      "address_window": [
+        22,
+        32
+      ],
+      "address_window_frames": 11,
+      "decode_ms_per_frame": 36.81,
+      "models": {
+        "mediapipe_full": {
+          "pose_ms_per_frame": 37.99,
+          "pose_ms_median": 37.64,
+          "s_per_clip_window": 13.31,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 0.993,
+              "r_shoulder": 1.0,
+              "l_hip": 0.994,
+              "r_hip": 0.998,
+              "l_wrist": 0.045,
+              "r_wrist": 0.886
+            },
+            "top": {
+              "l_shoulder": 0.997,
+              "r_shoulder": 1.0,
+              "l_hip": 0.999,
+              "r_hip": 1.0,
+              "l_wrist": 0.942,
+              "r_wrist": 0.972
+            },
+            "impact": {
+              "l_shoulder": 0.998,
+              "r_shoulder": 1.0,
+              "l_hip": 0.996,
+              "r_hip": 0.999,
+              "l_wrist": 0.459,
+              "r_wrist": 0.953
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 2.58,
+            "r_shoulder": 2.89,
+            "l_hip": 3.34,
+            "r_hip": 0.69,
+            "l_wrist": 4.19,
+            "r_wrist": 5.92
+          },
+          "address_jitter_px_mean": 3.27,
+          "load_s": 0.17
+        },
+        "mediapipe_heavy": {
+          "pose_ms_per_frame": 84.46,
+          "pose_ms_median": 81.29,
+          "s_per_clip_window": 21.59,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.33,
+              "r_wrist": 0.963
+            },
+            "top": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.761,
+              "r_wrist": 0.924
+            },
+            "impact": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.307,
+              "r_wrist": 0.954
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 1.54,
+            "r_shoulder": 1.29,
+            "l_hip": 1.13,
+            "r_hip": 0.53,
+            "l_wrist": 1.83,
+            "r_wrist": 0.66
+          },
+          "address_jitter_px_mean": 1.16,
+          "load_s": 0.3
+        },
+        "rtmpose_m": {
+          "pose_ms_per_frame": 498.59,
+          "pose_ms_median": 492.41,
+          "s_per_clip_window": 95.3,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 0.828,
+              "r_shoulder": 0.864,
+              "l_hip": 0.736,
+              "r_hip": 0.772,
+              "l_wrist": 0.728,
+              "r_wrist": 0.912
+            },
+            "top": {
+              "l_shoulder": 0.83,
+              "r_shoulder": 0.85,
+              "l_hip": 0.799,
+              "r_hip": 0.81,
+              "l_wrist": 0.932,
+              "r_wrist": 1.0
+            },
+            "impact": {
+              "l_shoulder": 0.826,
+              "r_shoulder": 0.875,
+              "l_hip": 0.709,
+              "r_hip": 0.773,
+              "l_wrist": 0.589,
+              "r_wrist": 0.864
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 8.04,
+            "r_shoulder": 3.87,
+            "l_hip": 5.34,
+            "r_hip": 2.14,
+            "l_wrist": 5.22,
+            "r_wrist": 1.59
+          },
+          "address_jitter_px_mean": 4.37,
+          "load_s": 1.17,
+          "detector_ms_per_frame": 451.87,
+          "pose_only_ms_per_frame": 38.35
+        }
+      },
+      "failures": {}
+    },
+    {
+      "clip": "tuning/ren/IMG_3373.MOV",
+      "events": {
+        "address": 19,
+        "top": 109,
+        "impact": 143
+      },
+      "window": [
+        0,
+        183
+      ],
+      "window_frames": 184,
+      "address_window": [
+        9,
+        19
+      ],
+      "address_window_frames": 11,
+      "decode_ms_per_frame": 31.85,
+      "models": {
+        "mediapipe_full": {
+          "pose_ms_per_frame": 37.57,
+          "pose_ms_median": 36.99,
+          "s_per_clip_window": 12.77,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 0.994,
+              "r_shoulder": 1.0,
+              "l_hip": 0.991,
+              "r_hip": 0.997,
+              "l_wrist": 0.039,
+              "r_wrist": 0.854
+            },
+            "top": {
+              "l_shoulder": 0.997,
+              "r_shoulder": 1.0,
+              "l_hip": 0.999,
+              "r_hip": 1.0,
+              "l_wrist": 0.939,
+              "r_wrist": 0.974
+            },
+            "impact": {
+              "l_shoulder": 0.999,
+              "r_shoulder": 1.0,
+              "l_hip": 0.998,
+              "r_hip": 0.999,
+              "l_wrist": 0.391,
+              "r_wrist": 0.945
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 0.24,
+            "r_shoulder": 0.19,
+            "l_hip": 0.26,
+            "r_hip": 0.45,
+            "l_wrist": 0.51,
+            "r_wrist": 0.59
+          },
+          "address_jitter_px_mean": 0.37,
+          "load_s": 0.15
+        },
+        "mediapipe_heavy": {
+          "pose_ms_per_frame": 83.56,
+          "pose_ms_median": 81.43,
+          "s_per_clip_window": 21.24,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.425,
+              "r_wrist": 0.986
+            },
+            "top": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.666,
+              "r_wrist": 0.904
+            },
+            "impact": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.47,
+              "r_wrist": 0.935
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 0.69,
+            "r_shoulder": 0.54,
+            "l_hip": 0.12,
+            "r_hip": 0.21,
+            "l_wrist": 1.33,
+            "r_wrist": 0.4
+          },
+          "address_jitter_px_mean": 0.55,
+          "load_s": 0.24
+        },
+        "rtmpose_m": {
+          "pose_ms_per_frame": 497.81,
+          "pose_ms_median": 491.24,
+          "s_per_clip_window": 97.46,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 0.773,
+              "r_shoulder": 0.853,
+              "l_hip": 0.718,
+              "r_hip": 0.767,
+              "l_wrist": 0.717,
+              "r_wrist": 0.881
+            },
+            "top": {
+              "l_shoulder": 0.827,
+              "r_shoulder": 0.864,
+              "l_hip": 0.829,
+              "r_hip": 0.837,
+              "l_wrist": 0.892,
+              "r_wrist": 0.996
+            },
+            "impact": {
+              "l_shoulder": 0.818,
+              "r_shoulder": 0.842,
+              "l_hip": 0.697,
+              "r_hip": 0.767,
+              "l_wrist": 0.434,
+              "r_wrist": 0.854
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 1.84,
+            "r_shoulder": 1.24,
+            "l_hip": 1.94,
+            "r_hip": 2.76,
+            "l_wrist": 2.45,
+            "r_wrist": 2.3
+          },
+          "address_jitter_px_mean": 2.09,
+          "load_s": 1.1,
+          "detector_ms_per_frame": 452.11,
+          "pose_only_ms_per_frame": 38.23
+        }
+      },
+      "failures": {}
+    },
+    {
+      "clip": "tuning/sway/IMG_3371.MOV",
+      "events": {
+        "address": 20,
+        "top": 91,
+        "impact": 132
+      },
+      "window": [
+        0,
+        172
+      ],
+      "window_frames": 173,
+      "address_window": [
+        10,
+        20
+      ],
+      "address_window_frames": 11,
+      "decode_ms_per_frame": 26.42,
+      "models": {
+        "mediapipe_full": {
+          "pose_ms_per_frame": 36.07,
+          "pose_ms_median": 35.95,
+          "s_per_clip_window": 10.81,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 0.994,
+              "r_shoulder": 1.0,
+              "l_hip": 0.993,
+              "r_hip": 0.998,
+              "l_wrist": 0.04,
+              "r_wrist": 0.882
+            },
+            "top": {
+              "l_shoulder": 0.999,
+              "r_shoulder": 1.0,
+              "l_hip": 0.999,
+              "r_hip": 1.0,
+              "l_wrist": 0.938,
+              "r_wrist": 0.989
+            },
+            "impact": {
+              "l_shoulder": 0.998,
+              "r_shoulder": 1.0,
+              "l_hip": 0.995,
+              "r_hip": 0.999,
+              "l_wrist": 0.362,
+              "r_wrist": 0.947
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 1.63,
+            "r_shoulder": 2.47,
+            "l_hip": 0.78,
+            "r_hip": 2.91,
+            "l_wrist": 1.06,
+            "r_wrist": 0.81
+          },
+          "address_jitter_px_mean": 1.61,
+          "load_s": 0.18
+        },
+        "mediapipe_heavy": {
+          "pose_ms_per_frame": 81.86,
+          "pose_ms_median": 80.17,
+          "s_per_clip_window": 18.73,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.433,
+              "r_wrist": 0.973
+            },
+            "top": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.339,
+              "r_wrist": 0.917
+            },
+            "impact": {
+              "l_shoulder": 1.0,
+              "r_shoulder": 1.0,
+              "l_hip": 1.0,
+              "r_hip": 1.0,
+              "l_wrist": 0.419,
+              "r_wrist": 0.93
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 2.09,
+            "r_shoulder": 3.4,
+            "l_hip": 1.01,
+            "r_hip": 0.74,
+            "l_wrist": 1.48,
+            "r_wrist": 0.75
+          },
+          "address_jitter_px_mean": 1.58,
+          "load_s": 0.26
+        },
+        "rtmpose_m": {
+          "pose_ms_per_frame": 498.3,
+          "pose_ms_median": 486.49,
+          "s_per_clip_window": 90.78,
+          "frames_without_person": 0,
+          "visibility": {
+            "address": {
+              "l_shoulder": 0.875,
+              "r_shoulder": 0.852,
+              "l_hip": 0.798,
+              "r_hip": 0.843,
+              "l_wrist": 0.884,
+              "r_wrist": 0.984
+            },
+            "top": {
+              "l_shoulder": 0.844,
+              "r_shoulder": 0.845,
+              "l_hip": 0.889,
+              "r_hip": 0.88,
+              "l_wrist": 0.958,
+              "r_wrist": 0.98
+            },
+            "impact": {
+              "l_shoulder": 0.8,
+              "r_shoulder": 0.841,
+              "l_hip": 0.732,
+              "r_hip": 0.816,
+              "l_wrist": 0.624,
+              "r_wrist": 0.883
+            }
+          },
+          "address_jitter_px": {
+            "l_shoulder": 4.5,
+            "r_shoulder": 2.68,
+            "l_hip": 3.83,
+            "r_hip": 3.02,
+            "l_wrist": 6.23,
+            "r_wrist": 2.73
+          },
+          "address_jitter_px_mean": 3.83,
+          "load_s": 1.12,
+          "detector_ms_per_frame": 456.66,
+          "pose_only_ms_per_frame": 35.72
+        }
+      },
+      "failures": {}
+    }
+  ],
+  "summary": {
+    "decode_ms_per_frame": 30.46,
+    "models": {
+      "mediapipe_full": {
+        "status": "ok",
+        "clips": 5,
+        "pose_ms_per_frame": 35.66,
+        "s_per_clip_window": 12.09,
+        "visibility_mean": {
+          "address": {
+            "l_shoulder": 0.994,
+            "r_shoulder": 1.0,
+            "l_hip": 0.992,
+            "r_hip": 0.998,
+            "l_wrist": 0.041,
+            "r_wrist": 0.86
+          },
+          "top": {
+            "l_shoulder": 0.998,
+            "r_shoulder": 1.0,
+            "l_hip": 0.999,
+            "r_hip": 1.0,
+            "l_wrist": 0.938,
+            "r_wrist": 0.978
+          },
+          "impact": {
+            "l_shoulder": 0.999,
+            "r_shoulder": 1.0,
+            "l_hip": 0.997,
+            "r_hip": 0.999,
+            "l_wrist": 0.384,
+            "r_wrist": 0.944
+          }
+        },
+        "visibility_mean_all": 0.896,
+        "address_jitter_px_mean": 1.22,
+        "projected_s": {
+          "10s": {
+            "engine_s": 50.5,
+            "budget_s": 120.0,
+            "meets": true
+          },
+          "15s": {
+            "engine_s": 71.4,
+            "budget_s": 180.0,
+            "meets": true
+          }
+        }
+      },
+      "mediapipe_heavy": {
+        "status": "ok",
+        "clips": 5,
+        "pose_ms_per_frame": 81.42,
+        "s_per_clip_window": 20.47,
+        "visibility_mean": {
+          "address": {
+            "l_shoulder": 1.0,
+            "r_shoulder": 1.0,
+            "l_hip": 1.0,
+            "r_hip": 1.0,
+            "l_wrist": 0.407,
+            "r_wrist": 0.972
+          },
+          "top": {
+            "l_shoulder": 1.0,
+            "r_shoulder": 1.0,
+            "l_hip": 1.0,
+            "r_hip": 1.0,
+            "l_wrist": 0.55,
+            "r_wrist": 0.923
+          },
+          "impact": {
+            "l_shoulder": 1.0,
+            "r_shoulder": 1.0,
+            "l_hip": 1.0,
+            "r_hip": 1.0,
+            "l_wrist": 0.453,
+            "r_wrist": 0.929
+          }
+        },
+        "visibility_mean_all": 0.902,
+        "address_jitter_px_mean": 3.33,
+        "projected_s": {
+          "10s": {
+            "engine_s": 68.3,
+            "budget_s": 120.0,
+            "meets": true
+          },
+          "15s": {
+            "engine_s": 92.7,
+            "budget_s": 180.0,
+            "meets": true
+          }
+        }
+      },
+      "rtmpose_m": {
+        "status": "ok",
+        "clips": 5,
+        "pose_ms_per_frame": 483.5,
+        "s_per_clip_window": 94.0,
+        "visibility_mean": {
+          "address": {
+            "l_shoulder": 0.807,
+            "r_shoulder": 0.857,
+            "l_hip": 0.74,
+            "r_hip": 0.791,
+            "l_wrist": 0.759,
+            "r_wrist": 0.911
+          },
+          "top": {
+            "l_shoulder": 0.824,
+            "r_shoulder": 0.842,
+            "l_hip": 0.823,
+            "r_hip": 0.83,
+            "l_wrist": 0.921,
+            "r_wrist": 0.984
+          },
+          "impact": {
+            "l_shoulder": 0.795,
+            "r_shoulder": 0.833,
+            "l_hip": 0.704,
+            "r_hip": 0.776,
+            "l_wrist": 0.552,
+            "r_wrist": 0.851
+          }
+        },
+        "visibility_mean_all": 0.811,
+        "address_jitter_px_mean": 3.3,
+        "projected_s": {
+          "10s": {
+            "engine_s": 225.1,
+            "budget_s": 120.0,
+            "meets": false
+          },
+          "15s": {
+            "engine_s": 279.7,
+            "budget_s": 180.0,
+            "meets": false
+          }
+        }
+      }
+    }
+  },
+  "models": {
+    "pose_landmarker_full": {
+      "file": "pose_landmarker_full.task",
+      "url": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+      "licence": "Apache-2.0",
+      "sha256": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1"
+    },
+    "pose_landmarker_heavy": {
+      "file": "pose_landmarker_heavy.task",
+      "url": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task",
+      "licence": "Apache-2.0",
+      "sha256": "64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b"
+    },
+    "rtmpose_m": {
+      "file": "rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.zip",
+      "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.zip",
+      "licence": "Apache-2.0",
+      "sha256": "f7fbb6c5c11a1bb70f3d445e4ddec5d144ea89ad5649c081ef976f9b24a0b741"
+    },
+    "yolox_m_humanart": {
+      "file": "yolox_m_8xb8-300e_humanart-c2c7a14a.zip",
+      "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/yolox_m_8xb8-300e_humanart-c2c7a14a.zip",
+      "licence": "Apache-2.0",
+      "sha256": "a000224fd8ba283202bc62d4a5fcdfe353adb9f468777dbac1ea2ada2093adde"
+    }
+  }
+}
