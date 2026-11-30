@@ -35,9 +35,9 @@
 - [x] 2026-11-25 [arkitektur](993-2026-11-25-14-17-25-arkitektur.md) — kjør bmad-create-epics-and-stories fra PRD + UX + ARCHITECTURE-SPINE.md, i P1/P2/P3-rekkefølge (løst 2026-11-26: 8 epics, 63 stories, se [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md))
 - [ ] 2026-11-25 [arkitektur](993-2026-11-25-14-17-25-arkitektur.md) — uke 1-spike i tillegg: fps og varighet for iPhone slow-motion-eksport, python:3.14-slim + libegl1/libgles2, arm64-hjul; oppdater AD-15 før opplastingsstoriene hvis slow-motion feiler
 - [x] 2026-11-25 [arkitektur](993-2026-11-25-14-17-25-arkitektur.md) — oppdater UX (EXPERIENCE.md) etter arkitekturen: fps først etter serveravlesning, sletting av under analyse (409), «playback not ready», kun høyrehendte i filmeguide/registrering; legg «kun høyrehendte» i PRD §2.2 (løst 2026-11-25)
-- [ ] 2026-11-25 [arkitektur](993-2026-11-25-14-17-25-arkitektur.md) — ta backup av EVAL_DATA_DIR (testklippene) utenfor laptopen når de er filmet
+- [x] 2026-11-25 [arkitektur](993-2026-11-25-14-17-25-arkitektur.md) — ta backup av EVAL_DATA_DIR (testklippene) utenfor laptopen når de er filmet (løst 2026-11-30: kopiert til en annen disk, se [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md))
 - [ ] 2026-11-25 [arkitektur](993-2026-11-25-14-17-25-arkitektur.md) — avklar de 7 gjenstående Open Questions i EXPERIENCE.md (desktop-send, flere feil, udesignede tilstander, breakpoint, språk, mock-merke, tekstgodkjenning inkl. nye linjer)
-- [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — kjør bmad-sprint-planning (readiness-sjekk + sprint-status-fil)
+- [x] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — kjør bmad-sprint-planning (readiness-sjekk + sprint-status-fil) (løst 2026-11-26: sprint-status.yaml, commit c114029)
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — tidsplanrisiko: P1 er 48 stories (Epic 1–5) mot 2026-12-01; bruk PRD-ens kuttregel i sprint planning
 - [x] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — slett planning-artifacts/.working/stories/ (subagent-utkast, flettet inn i epics.md) (løst 2026-11-29: beholdes for historikken og er committet)
 - [ ] 2026-11-26 [epics-og-stories](992-2026-11-26-00-49-05-epics-og-stories.md) — P1 kritisk sti ~20 stories; vurder å bygge worker (3.3) mot 2.4-stubben så Epic 3–4 går parallelt med motoren
@@ -54,3 +54,7 @@
 - [ ] 2026-11-30 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — Story 2.11: hold IMG_3361 og IMG_3370 utenfor address-toleransen (svingen starter før klippet)
 - [ ] 2026-11-30 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — verifiser top/address på sway-klippene (IMG_3370–3372) hvis sway tas i bruk
 - [ ] 2026-11-30 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — kontrollstripene i _merking/ viser gamle bilder (impact −1, address 3366/3355); lag dem på nytt hvis de skal brukes igjen
+- [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — legg inn OPENROUTER_API_KEY i .env (med utgiftsgrense) før goal-kjøringen
+- [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — mobilsjekker: lag brannmurregelen «AIcoach 8080» (admin) og koble laptopen til samme Wi-Fi som mobilen (nå Ethernet)
+- [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — Story 8.6: kjøring på ren maskin og sjekkliste før innlevering, gjøres av forfatteren
+- [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — etter kjøringen: gå gjennom manual-checks.md og autonomous-run-summary.md, og merge greinene i rekkefølge
