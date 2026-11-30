@@ -10,5 +10,7 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 2.1 — Re-time the pose backend on the hand-in laptop if it is not the i7-4770 desktop the spike ran on — run the `spike.py run` command from `eval/spike/notes.md` (or `aicoach-engine bench` once Story 2.11 exists) and check MediaPipe Full still meets NFR-1 (10 s < 120 s, 15 s < 180 s).
 - 2.1 — Real iPhone slow-motion export (AD-15, D4 only partly answered) — export a slow-motion clip through the phone's file picker, read it with `probe()` from `eval/spike/spike.py`, and check that the median-interval fps is the capture fps and the duration is real time; amend AD-15 if not.
 - 2.1 — Native linux/arm64 run (best effort, AD-25) — on an Apple Silicon machine, run the `container_check.py` docker command from `eval/spike/notes.md` with `--platform linux/arm64` and check for 33 landmarks.
+- 2.3 — Filming conditions of the labelled clips (>= 120 fps, down-the-line view, set distance, one person in frame) — cannot be checked automatically without decoding evaluation clips, which `fordeling.md` reserves for Story 8.4; the author confirms from the phone/recording notes (tuning clips read 120 fps in the 2.1 spike).
+- 2.3 — Off-laptop backup of `EVAL_DATA_DIR` (recorded as done 2026-11-30, "copied to another disk", in the author log) — confirm the disk is outside the laptop and holds the trimmed clips, `fordeling.md` and `_merking/`; name the disk or place in the `# Backup:` line of `eval/labels.yaml` if wanted.
 
 ## Blocked

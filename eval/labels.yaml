@@ -2,7 +2,8 @@
 #   D:\IBE160 Prog m KI\AIcoach-eval-data  (split recorded in fordeling.md, random.Random(20261129))
 # Filmed 2026-11-27, iPhone 16 Pro, 4K, nominal 120 fps, portrait (rotation -90). The first 15-50 frames
 # of each clip are at 60 fps; frame indices below count them like any other frame.
-# Backup: the originals stay on the author's iPhone (author decision 2026-11-29); no separate copy.
+# Backup: 2026-11-30, EVAL_DATA_DIR copied by the author to another disk, off the laptop (author log, issues.md); the
+#   originals also stay on the author's iPhone.
 #
 # Event frames: 0-based index into the full decoded stream (PyAV/ffmpeg presentation order, AD-14).
 #   impact  = the frame after the last frame with the ball still at rest (club head at the ball).
