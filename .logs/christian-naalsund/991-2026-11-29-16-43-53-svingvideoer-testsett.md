@@ -87,3 +87,26 @@ Committe og pushe alt arbeidet fra økten.
 ### Åpne punkter
 Ingen nye.
 - Senere samme dag: brukeren valgte å beholde `planning-artifacts/.working/stories/` (subagent-utkastene til epics) for historikken; committet og pushet. Punktet om å slette dem er lukket i `issues.md`.
+
+
+## 2026-11-30 kl. 15:54 — Christian Naalsund
+
+### Oppgave
+Sprintstatus, og deretter brukerens egen kontroll av top- og address-bildene i `eval/labels.yaml` mot kontrollstripene i `AIcoach-eval-data/_merking/` (Story 2.3, før Story 2.11).
+
+### Plan
+- `bmad-sprint-planning` (status): 63 stories i backlog, ingen risikoer fra skriptet; anbefalt neste steg `bmad-build` på Story 1.1.
+- Forklart at fasiten må kontrolleres av forfatteren selv (ikke av bygget), og at `test_labels.py` bare sjekker format, antall og rekkefølge.
+- Åpnet de 25 stripene; brukeren gikk gjennom dem og meldte rettelsene.
+
+### Resultat
+- **`eval/labels.yaml`** (ikke committet): impact flyttet +1 bilde på alle 25 svingklipp (brukeren: impact var ett bilde for tidlig på alle). Address rettet på IMG_3366 (0 → 6) og IMG_3355 (0 → 6). IMG_3361 og IMG_3370: svingen starter før bilde 0, address står som 0 og merkes «takeaway before clip start» (holdes utenfor address-toleransen i Story 2.11). IMG_3369 address og top godkjent. Top godkjent på alle klipp utenom sway.
+- Sway-klippene (3370–3372) er ikke kontrollert: sway er reserve og brukes ikke nå.
+- Header oppdatert: ny impact-definisjon (bildet etter siste bilde med ballen i ro), forfatterkontroll 2026-11-30.
+- Validert med PyYAML: 27 klipp, 25 med hendelser, address < top < impact for alle, antall per split/feil uendret.
+- `issues.md`: punktet om å verifisere top/address lukket.
+
+### Åpne punkter
+- Story 2.11: hold IMG_3361 og IMG_3370 utenfor address-toleransen (svingen starter før klippet).
+- Verifiser top/address på sway-klippene (IMG_3370–3372) hvis sway tas i bruk.
+- Kontrollstripene i `_merking/` viser de gamle bildene (impact −1, gamle address på 3366/3355); lag dem på nytt hvis de skal brukes igjen.
