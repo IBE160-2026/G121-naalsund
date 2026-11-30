@@ -5,13 +5,16 @@
 # Backup: the originals stay on the author's iPhone (author decision 2026-11-29); no separate copy.
 #
 # Event frames: 0-based index into the full decoded stream (PyAV/ffmpeg presentation order, AD-14).
-#   impact  = last frame with the ball still at rest, club head at the ball. Checked frame by frame (all clips).
-#   top     = smallest upper-body/hands motion 15-60 frames before impact (end of backswing). Image-based
-#             proposal, spot-checked; expect +-3 frames. AUTHOR TO VERIFY before Story 2.11 scores tolerances.
-#   address = last frame before the club head leaves the ball (image-based proposal, spot-checked).
-#             Clips marked "address at clip start" begin with the takeaway almost at once.
+#   impact  = the frame after the last frame with the ball still at rest (club head at the ball).
+#   top     = end of the backswing: smallest upper-body/hands motion 15-60 frames before impact.
+#   address = last frame before the club head leaves the ball.
+#             "takeaway before clip start": the club is already moving in frame 0, so address is set to 0
+#             and has no true frame; leave these clips out of the address tolerance (Story 2.11).
 # Review strips per clip (address / top / impact, label in yellow): EVAL_DATA_DIR\_merking\
 # Labelled 2026-11-29 by the Developer agent from the images, never with the engine's wrist heuristic.
+# Author review 2026-11-30 (review strips): impact was one frame early on every clip -> all impact +1;
+#   address corrected on IMG_3366 (0 -> 6) and IMG_3355 (0 -> 6); top accepted on all non-sway clips.
+#   Sway clips (IMG_3370-3372): top/address not verified, sway is not in use for now (reserve fault).
 # Fault keys: rule-table keys; [] = clean; under_plane and short_backswing are faults outside the rule table.
 # Not in either split: EVAL_DATA_DIR\ekstra\ (long demo clip, third-party pro reference).
 
@@ -19,103 +22,103 @@ clips:
   - clip_file: tuning/early-extension/IMG_3359.MOV
     split: tuning
     faults: [early_extension]
-    events: {address: 23, top: 109, impact: 144}
+    events: {address: 23, top: 109, impact: 145}
   - clip_file: tuning/early-extension/IMG_3362.MOV
     split: tuning
     faults: [early_extension]
-    events: {address: 19, top: 106, impact: 141}
+    events: {address: 19, top: 106, impact: 142}
   - clip_file: tuning/loss-of-posture/IMG_3365.MOV
     split: tuning
     faults: [loss_of_posture]
-    events: {address: 30, top: 118, impact: 152}
+    events: {address: 30, top: 118, impact: 153}
   - clip_file: tuning/loss-of-posture/IMG_3366.MOV
     split: tuning
     faults: [loss_of_posture]
-    events: {address: 0, top: 94, impact: 130}  # address at clip start
+    events: {address: 6, top: 94, impact: 131}  # address corrected by author
   - clip_file: tuning/over-the-top/IMG_3353.MOV
     split: tuning
     faults: [over_the_top]
-    events: {address: 32, top: 99, impact: 136}
+    events: {address: 32, top: 99, impact: 137}
   - clip_file: tuning/over-the-top/IMG_3356.MOV
     split: tuning
     faults: [over_the_top]
-    events: {address: 52, top: 145, impact: 184}
+    events: {address: 52, top: 145, impact: 185}
   - clip_file: tuning/ren/IMG_3373.MOV
     split: tuning
     faults: []
-    events: {address: 19, top: 109, impact: 142}
+    events: {address: 19, top: 109, impact: 143}
   - clip_file: tuning/sway/IMG_3371.MOV
     split: tuning
     faults: [sway]
-    events: {address: 20, top: 91, impact: 131}
+    events: {address: 20, top: 91, impact: 132}  # not verified (sway)
   - clip_file: tuning/sway/IMG_3372.MOV
     split: tuning
     faults: [sway]
-    events: {address: 21, top: 123, impact: 161}
+    events: {address: 21, top: 123, impact: 162}  # not verified (sway)
   - clip_file: evaluering/annen-feil/kort-sving.MOV
     split: evaluation
     faults: [short_backswing]
-    events: {address: 21, top: 97, impact: 130}
+    events: {address: 21, top: 97, impact: 131}
   - clip_file: evaluering/annen-feil/under-plan.MOV
     split: evaluation
     faults: [under_plane]
-    events: {address: 10, top: 87, impact: 124}
+    events: {address: 10, top: 87, impact: 125}
   - clip_file: evaluering/early-extension/IMG_3360.MOV
     split: evaluation
     faults: [early_extension]
-    events: {address: 56, top: 143, impact: 180}
+    events: {address: 56, top: 143, impact: 181}
   - clip_file: evaluering/early-extension/IMG_3361.MOV
     split: evaluation
     faults: [early_extension]
-    events: {address: 0, top: 70, impact: 108}  # address at clip start
+    events: {address: 0, top: 70, impact: 109}  # takeaway before clip start
   - clip_file: evaluering/early-extension/IMG_3363.MOV
     split: evaluation
     faults: [early_extension]
-    events: {address: 33, top: 96, impact: 130}
+    events: {address: 33, top: 96, impact: 131}
   - clip_file: evaluering/loss-of-posture/IMG_3364.MOV
     split: evaluation
     faults: [loss_of_posture]
-    events: {address: 37, top: 122, impact: 158}
+    events: {address: 37, top: 122, impact: 159}
   - clip_file: evaluering/loss-of-posture/IMG_3367.MOV
     split: evaluation
     faults: [loss_of_posture]
-    events: {address: 12, top: 109, impact: 148}
+    events: {address: 12, top: 109, impact: 149}
   - clip_file: evaluering/loss-of-posture/IMG_3368.MOV
     split: evaluation
     faults: [loss_of_posture]
-    events: {address: 32, top: 96, impact: 131}
+    events: {address: 32, top: 96, impact: 132}
   - clip_file: evaluering/over-the-top/IMG_3354.MOV
     split: evaluation
     faults: [over_the_top]
-    events: {address: 55, top: 151, impact: 189}
+    events: {address: 55, top: 151, impact: 190}
   - clip_file: evaluering/over-the-top/IMG_3355.MOV
     split: evaluation
     faults: [over_the_top]
-    events: {address: 0, top: 99, impact: 137}  # address at clip start
+    events: {address: 6, top: 99, impact: 138}  # address corrected by author
   - clip_file: evaluering/over-the-top/IMG_3358.MOV
     split: evaluation
     faults: [over_the_top]
-    events: {address: 28, top: 127, impact: 162}
+    events: {address: 28, top: 127, impact: 163}
   - clip_file: evaluering/ren/IMG_3374.MOV
     split: evaluation
     faults: []
-    events: {address: 46, top: 136, impact: 171}
+    events: {address: 46, top: 136, impact: 172}
   - clip_file: evaluering/ren/IMG_3375.MOV
     split: evaluation
     faults: []
-    events: {address: 24, top: 110, impact: 144}
+    events: {address: 24, top: 110, impact: 145}
   - clip_file: evaluering/ren/lang-demo-sving.MP4
     split: evaluation
     faults: []
-    events: {address: 257, top: 359, impact: 396}
+    events: {address: 257, top: 359, impact: 397}
   - clip_file: evaluering/sway/IMG_3369.MOV
     split: evaluation
     faults: [sway]
-    events: {address: 5, top: 112, impact: 156}  # address at clip start
+    events: {address: 5, top: 112, impact: 157}  # address verified by author
   - clip_file: evaluering/sway/IMG_3370.MOV
     split: evaluation
     faults: [sway]
-    events: {address: 1, top: 87, impact: 127}  # address at clip start
+    events: {address: 1, top: 87, impact: 128}  # takeaway before clip start; not verified (sway)
   - clip_file: evaluering/face-on/face-on.MP4
     split: evaluation
     faults: []
