@@ -66,5 +66,34 @@ The author runs the clean-machine hand-in check personally. The run never delete
 ## D10. Housekeeping
 
 - The working tree is clean before each story. The orchestrator commits `sprint-status.yaml` updates and `manual-checks.md` on the current branch.
-- Story status in `sprint-status.yaml`: `in-progress` when it is dispatched, `done` when `bmad-build-auto` HALTs with `done`. A `blocked` story keeps its spec, gets the blocking condition in `manual-checks.md` under **Blocked**, and the run continues with the next story that does not depend on it.
+- Story status in `sprint-status.yaml`: `in-progress` when it is dispatched, `done` when `bmad-build-auto` HALTs with `done`. A `blocked` story is first resolved under D11. Only if that fails does it get the blocking condition in `manual-checks.md` under **Blocked**, and the run continues with the next story that does not depend on it.
 - Never touch `docs/prd/`, the UX folder, the brief or the research, apart from the amendments a story's AC names explicitly (for example the AD-15 amendment in Story 2.1).
+
+## D11. A blocked story is resolved, not skipped, and tracked as an issue
+
+When `bmad-build-auto` HALTs `blocked` (unclear requirement, tests that will not go green, a conflict between documents, a missing dependency), the run tries to solve the problem as well as it can before moving on, and records every decision it takes.
+
+1. **Open an issue** in `implementation-artifacts/blocked-issues.md` with the next id (`BI-1`, `BI-2`, …): story, branch, spec file, the blocking condition word for word, and status `open`.
+2. **Resolve.** A resolver subagent investigates the cause (spec, ACs, PRD, spine, UX, the failing test output, the code) and decides. Ranking when sources disagree: this file → the story's ACs → PRD → `ARCHITECTURE-SPINE.md` → UX docs → the most conservative reading. Every decision goes into the issue with what was decided, why, the alternatives that were rejected, and which files it touches.
+3. **Rebuild.** The resolver runs `bmad-build-auto` again for the same story and passes the issue's decisions in the args. The decisions in `blocked-issues.md` win over open questions in the same way as this file.
+4. **At most two resolve-and-rebuild attempts per story.** If it is `done`, set the issue to `resolved` (with the commits). If it is still `blocked`, set the issue to `unresolved`, add the story to `manual-checks.md` under **Blocked** with a link to the issue, and continue with the next story that does not depend on it.
+
+Rules for the resolver:
+- It may change code, tests and the story spec. It must not weaken a test only to make it pass: a test is changed only when the test itself is wrong against the AC, and that is a decision in the issue. Skipping or marking a test `xfail` is a last resort, always recorded as a decision with the reason, and the issue stays `resolved-with-caveat`.
+- It never tunes on the evaluation set (D6), never writes to `EVAL_DATA_DIR` (D5), never touches `.env` beyond appending (D3), and never edits `docs/prd/`, the UX folder, the brief or the research (D10). A decision that would need such a change is recorded in the issue as **needs author** and the resolver picks the closest solution that does not need it.
+- A decision that changes behaviour the author will see (scope, UX copy, a threshold, a dropped AC) is marked **review** in the issue, so the author can find it after the run.
+- The working tree is clean when the resolver finishes (commit on the current branch, including `blocked-issues.md`).
+
+Issue format:
+
+```markdown
+## BI-<n> — Story <X.Y>: <title>
+- Status: open | resolved | resolved-with-caveat | unresolved
+- Branch / spec: <branch> / <spec path>
+- Blocking condition: <verbatim from the HALT>
+- Cause: <what was actually wrong>
+- Decisions:
+  1. <decision> — why: <reason>; rejected: <alternatives>; files: <paths> [review] [needs author]
+- Attempts: <n>, result per attempt
+- Commits: <sha list>
+```
