@@ -37,6 +37,9 @@ htmlcov/
 coverage.xml
 test-results/
 playwright-report/
+# playwright-cli session snapshots and config (D12 browser checks)
+.playwright-cli/
+.playwright/
 
 # Secrets and local environment; keep example files
 .env

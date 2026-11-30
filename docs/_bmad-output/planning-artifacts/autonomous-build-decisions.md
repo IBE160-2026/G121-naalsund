@@ -97,3 +97,14 @@ Issue format:
 - Attempts: <n>, result per attempt
 - Commits: <sha list>
 ```
+
+## D12. Browser check of the running app with playwright-cli
+
+Unit tests alone do not make a user-facing story `done`. Every story from 1.2 on that changes something a user sees or a flow through the API (a page, a component on a page, an upload, an analysis result, auth, chat, library) is also checked in a real browser against the running app with `playwright-cli` (installed globally; usage in the `playwright-cli` skill). Pure engine, eval, config or docs stories (for example most of Epic 2) skip it and say so in the spec.
+
+1. **Plan.** The spec's `## Verification` section lists the browser check: how to start the stack, the URL(s), and for each AC that a browser can observe, the steps and what must be on the page. ACs that need a person stay manual under D2.
+2. **Start the stack.** `docker compose up -d db` (or the full stack once compose exists), the backend (`uv run uvicorn …` on port 8000) and the frontend (`npm run dev` on port 3000), or Caddy on 8080 when the story is about the compose path. Run with `LLM_MODE=mock` set in the process environment for the check, unless the story is about the real model (6.3, 8.5), so the browser checks cost nothing. Wait until the health endpoint and the page answer.
+3. **Check.** Use a named session (`playwright-cli -s=<story-key> …`): open the page, take a `snapshot`, act on element refs (click, fill, upload a clip), and confirm the expected text or state with `find` / `snapshot`. Also check the browser `console` for errors. Check desktop width (1344 × 900) and, where the story has phone rules, phone width (`resize 390 844`). Clips for upload are taken from the tuning set in `EVAL_DATA_DIR` (read only, D5) or from `samples/` once it exists.
+4. **Evidence.** Save 1–3 screenshots of the key states to `docs/_bmad-output/implementation-artifacts/screenshots/<story-key>/` and link them in the spec under the verification result. Commit them with the story. Never screenshot a page that shows the contents of `.env`.
+5. **Fail = verification failed.** A browser check that does not show what the AC says is a failed verification: fix it in the story. If it cannot be fixed, the story HALTs `blocked` and is resolved under D11.
+6. **Clean up.** `playwright-cli -s=<story-key> close`, then stop every process the story started (the dev servers on ports 8000 and 3000, any `docker compose` services it started, with `docker compose stop`, never `down -v`). Never delete Docker volumes, images or data (D8). Run `playwright-cli` from the repository root; its `.playwright-cli/` folder is git-ignored, so the tree stays clean.
