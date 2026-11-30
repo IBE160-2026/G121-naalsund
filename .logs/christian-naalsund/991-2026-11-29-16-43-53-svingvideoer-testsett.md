@@ -110,3 +110,4 @@ Sprintstatus, og deretter brukerens egen kontroll av top- og address-bildene i `
 - Story 2.11: hold IMG_3361 og IMG_3370 utenfor address-toleransen (svingen starter før klippet).
 - Verifiser top/address på sway-klippene (IMG_3370–3372) hvis sway tas i bruk.
 - Kontrollstripene i `_merking/` viser de gamle bildene (impact −1, gamle address på 3366/3355); lag dem på nytt hvis de skal brukes igjen.
+- Senere samme dag: `eval/labels.yaml` committet (`e5bfb2a`) og pushet til origin/main sammen med loggcommitene.
