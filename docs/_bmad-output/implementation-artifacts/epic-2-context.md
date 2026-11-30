@@ -24,10 +24,11 @@ Build the pure analysis engine (`aicoach-engine`) so that `aicoach-engine analys
 ## Requirements & Constraints
 
 **Authoritative build-run decisions (override everything else):**
-- **Story 2.1 slow-motion check:** no iPhone file-picker slow-motion export exists. Use `EVAL_DATA_DIR/ekstra/pro-referanse/pro-referanse.MP4`, and note in the spike notes that it is a slowed social-media screen recording (~60 fps), so the AD-15 slow-motion question is only partly answered. Amend AD-15 only if this clip shows a concrete failure of the median-interval fps rule.
+- **Story 2.1 slow-motion check:** no iPhone file-picker slow-motion export exists; `EVAL_DATA_DIR/ekstra/pro-referanse/pro-referanse.MP4` (a slowed ~60 fps social-media screen recording) stands in, so the AD-15 slow-motion question is only partly answered. Amend AD-15 only on a concrete failure of the median-interval rule (outcome: no failure, not amended).
 - **Story 2.3:** clips are already filmed, split (`EVAL_DATA_DIR/fordeling.md`) and labelled (`eval/labels.yaml`, author-reviewed 2026-11-30). Only add what is missing (e.g. `backend/tests/engine/test_labels.py`). Never re-label, re-split or move clips. `EVAL_DATA_DIR` is **read-only** for every story.
 - **Story 2.12:** over the top stays a verified fault (`active`); sway stays `reserve`, no swap. If the hand-path measurement detects over the top on 0 of 2 tuning clips, rework the measurement on the tuning set only. **Never tune on, or run tuning tools against, the evaluation split.**
-- `[ASSUMPTION]` tags in the stories are accepted as decisions. Manual-only checks go to `implementation-artifacts/manual-checks.md` and never block. Engine stories skip the browser check. Never read, print or commit `.env`.
+- `[ASSUMPTION]` tags in the stories are accepted as decisions. Manual-only checks go to `implementation-artifacts/manual-checks.md` and never block. Engine stories skip the browser check. Never read, print or commit `.env` (only append new variables if a story needs them).
+- All Epic 2 stories go on branch `epic-2` (stacked on `epic-1-scaffold`), built right after Story 1.1 and before 1.2–1.8. Never push to `main`, force-push or merge. A blocked story is resolved via `implementation-artifacts/blocked-issues.md` (max two attempts), never by weakening tests, tuning on the evaluation split or writing to `EVAL_DATA_DIR`.
 
 **Functional:**
 - Events: address (last still frame before takeaway), top (highest wrist), impact (lowest wrist after top). Targets on the evaluation set: impact within ±1 frame, top within ±2 frames, at the clip's native fps.
@@ -45,6 +46,14 @@ Build the pure analysis engine (`aicoach-engine`) so that `aicoach-engine analys
 - Clips never enter Git; English copy only.
 
 ## Technical Decisions
+
+**Pose backend (decided in the Story 2.1 spike, 2026-11-30; notes in `eval/spike/notes.md`):**
+- `POSE_BACKEND=mediapipe`, MediaPipe Pose Landmarker **Full** (float16 v1, Apache-2.0), listed in `backend/models/MANIFEST.yaml` with SHA-256. On the target i7-4770 CPU at 1280 px frames: decode ~30.5 ms/frame, Full ~35.7 ms/frame (Heavy 81.4, RTMPose-m 483.5); projected 10 s / 15 s clip ~50 / ~71 s, well inside NFR-1. RTMPose-m fails NFR-1 and is not used.
+- Full is steadiest at address (jitter 1.22 px), hip/shoulder visibility >= 0.99, but the **lead (left) wrist is hidden in the DTL view** (visibility ~0.04 at address, ~0.38 at impact). Event detection (2.6), the hand-path measurement (2.8) and the confidence band must not rely on the lead wrist alone. Fallback if 2.8/2.12 finds the hand path unreliable: swap to Heavy (same adapter, re-tune confidence).
+- mediapipe 1.2.3 pulls non-headless `opencv-contrib-python`, which needs libGL to import cv2: keep the adapter cv2-free or add `libgl1 libglib2.0-0` to the image. `python:3.14-slim` + `ffmpeg libegl1 libgles2` runs inference on linux/amd64; cp314 aarch64 wheels exist (arm64 best effort, no rtmlib switch).
+- fps: all tuning clips read 120 fps by the median-interval rule (avg_frame_rate 101–116, rotation -90); the stand-in slow-motion clip reads 60 fps (fps warning). AD-15 unchanged.
+
+**Engine design:**
 
 - **Pure package:** `backend/engine/aicoach_engine/` imports nothing from `app`, FastAPI, SQLAlchemy, HTTP clients or LLM libraries (import-linter contract in pytest). `analyse(video_path, rules, out_dir, on_step=None) -> AnalysisResult` writes only into `out_dir`. Env (`POSE_BACKEND`, `MODELS_DIR`, `EVENT_DETECTOR`) is read via one small engine config.
 - **Pipeline:** ingest → pose → events → measurements → rules → evidence. `STEP_IDS = ("pose","events","measurements","rules","explanation")`; states `pending|running|done|skipped|stopped`. Ingest checks run in `pose`; a rejection marks `pose` stopped and later steps skipped. The engine never reports `explanation` running/done and always leaves `explanation: null`.
@@ -65,5 +74,5 @@ Build the pure analysis engine (`aicoach-engine`) so that `aicoach-engine analys
 ## Cross-Story Dependencies
 
 - Depends on Story 1.1 (uv workspace scaffold, engine package, import-linter setup, backend container).
-- 2.1 decides `POSE_BACKEND` and the model manifest before 2.5. 2.2 (rules) underpins 2.3–2.12. 2.4 defines `AnalysisResult`/CLI/VideoReader, which 2.5–2.10 fill in. 2.5 → 2.6 → 2.7/2.8 → 2.9 → 2.10 follow the pipeline order. 2.11 needs the full pipeline plus 2.3 labels. 2.12 needs 2.11 and records its decision in `config/rules.yaml`, `eval/reports/` and the architecture memlog only, with no code changes.
+- 2.1 is done: `POSE_BACKEND=mediapipe` and the model manifest are in place for 2.5. 2.2 (rules) underpins 2.3–2.12. 2.4 defines `AnalysisResult`/CLI/VideoReader, which 2.5–2.10 fill in. 2.5 → 2.6 → 2.7/2.8 → 2.9 → 2.10 follow the pipeline order. 2.11 needs the full pipeline plus 2.3 labels. 2.12 needs 2.11 and records its decision in `config/rules.yaml`, `eval/reports/` and the architecture memlog only, with no code changes.
 - Hand-off: Epic 3 consumes `analyse()`, `load_rules()`, `AnalysisResult`, `STEP_IDS`/`on_step` and `rules.yaml` (guide steps, reasons, templates, mock texts). Epic 4 fills `explanation` and runs coach texts through the grounding check. Epic 8 runs the evaluation split and the final bench.
