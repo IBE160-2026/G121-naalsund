@@ -1,0 +1,4 @@
+# Pose model files (AD-13): one entry per file with url, sha256 and licence.
+# Fetched when the backend image is built, never at runtime.
+# Empty until the week-1 pose spike (Story 2.1) fills it.
+models: []

@@ -1,0 +1,48 @@
+[project]
+name = "aicoach"
+version = "0.1.0"
+description = "AIcoach web app: FastAPI backend (identity, swings, coach, system slices)"
+requires-python = ">=3.14"
+dependencies = [
+    "aicoach-engine",
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "bcrypt>=5.0.0",
+    "fastapi>=0.165.0",
+    "pydantic-ai-slim[openrouter]>=2.77.0",
+    "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
+    "python-multipart>=0.0.34",
+    "pyyaml>=6.0.4",
+    "sqlalchemy[asyncio]>=2.1.9",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[tool.uv.workspace]
+members = [
+    "engine",
+]
+
+[tool.uv.sources]
+aicoach-engine = { workspace = true }
+
+[tool.uv]
+package = false
+exclude-dependencies = ["opencv-python", "opencv-contrib-python", "opencv-python-headless"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+    "pg: needs Postgres via TEST_DATABASE_URL",
+]
+
+[dependency-groups]
+dev = [
+    "aiosqlite>=0.22.1",
+    "httpx>=0.29.0",
+    "import-linter>=2.17",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]

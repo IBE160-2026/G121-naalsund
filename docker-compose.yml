@@ -1,0 +1,59 @@
+# AIcoach: one origin on port 8080 (AD-3). `docker compose up --build` is the canonical run.
+# Dev: `docker compose up db proxy` with BACKEND_UPSTREAM/FRONTEND_UPSTREAM pointing at the host.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aicoach}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aicoach}
+      POSTGRES_DB: ${POSTGRES_DB:-aicoach}
+    volumes:
+      - pgdata:/var/lib/postgresql          # Postgres 18 image: mount the parent dir
+    ports:
+      - "127.0.0.1:5432:5432"               # host only, never the LAN
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend                        # python:3.14-slim + ffmpeg libegl1 libgles2 (AR-3)
+    platform: linux/amd64
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000   # exactly one process, never --workers (AD-5)
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: demo
+      # Always the Compose db and volume, whatever dev values .env holds.
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-aicoach}:${POSTGRES_PASSWORD:-aicoach}@db:5432/${POSTGRES_DB:-aicoach}
+      DATA_DIR: /data
+    volumes:
+      - data:/data
+      - ./config:/app/config:ro
+      - ./samples:/app/samples:ro
+      - ./eval:/app/eval:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend                       # node:26-alpine, next build, standalone
+    platform: linux/amd64
+
+  proxy:
+    image: caddy:2.11
+    ports:
+      - "0.0.0.0:${HTTP_PORT:-8080}:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    environment:
+      BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-backend:8000}
+      FRONTEND_UPSTREAM: ${FRONTEND_UPSTREAM:-frontend:3000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # dev upstreams on the host (AD-25)
+
+volumes:
+  pgdata: {}
+  data: {}

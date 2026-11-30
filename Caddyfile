@@ -1,0 +1,13 @@
+# One origin on :8080 (AD-3): /api/* to the backend, everything else to the frontend.
+# Upstreams come from BACKEND_UPSTREAM / FRONTEND_UPSTREAM (dev: host.docker.internal:...).
+:8080 {
+	handle /api/* {
+		request_body {
+			max_size 300MB
+		}
+		reverse_proxy {$BACKEND_UPSTREAM:backend:8000}
+	}
+	handle {
+		reverse_proxy {$FRONTEND_UPSTREAM:frontend:3000}
+	}
+}

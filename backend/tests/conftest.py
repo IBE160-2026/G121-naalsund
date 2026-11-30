@@ -1,0 +1,74 @@
+"""Shared test fixtures.
+
+Tests run against a temp-file SQLite database (aiosqlite) by default. Tests marked
+`pg` run against Postgres and are skipped unless TEST_DATABASE_URL is set.
+"""
+
+import os
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.core import db
+from app.core.settings import get_settings
+
+
+def _reset_caches() -> None:
+    get_settings.cache_clear()
+    db.get_sessionmaker.cache_clear()
+    db.get_engine.cache_clear()
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if os.environ.get("TEST_DATABASE_URL"):
+        return
+    skip_pg = pytest.mark.skip(reason="TEST_DATABASE_URL not set")
+    for item in items:
+        if "pg" in item.keywords:
+            item.add_marker(skip_pg)
+
+
+@pytest.fixture
+def database_url(tmp_path: Path) -> str:
+    return f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}"
+
+
+@pytest.fixture
+def app_env(monkeypatch: pytest.MonkeyPatch, database_url: str) -> Iterator[None]:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("APP_ENV", "local")
+    _reset_caches()
+    yield
+    _reset_caches()
+
+
+async def _client_for(database_url: str, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    _reset_caches()
+    from app.main import create_app
+
+    app = create_app()
+    async with app.router.lifespan_context(app):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            yield client
+    _reset_caches()
+
+
+@pytest.fixture
+async def client(app_env: None, database_url: str, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
+    """App client on SQLite, with the lifespan (Alembic upgrade) run first."""
+    async for c in _client_for(database_url, monkeypatch):
+        yield c
+
+
+@pytest.fixture
+async def pg_client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
+    """App client on the Postgres from TEST_DATABASE_URL (Compose `db`)."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    async for c in _client_for(url, monkeypatch):
+        yield c
