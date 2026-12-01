@@ -5,12 +5,19 @@ created: '2026-12-01'
 status: 'done'
 baseline_revision: '2276590f0725a900ea348eb978cda37e4636bda0'
 review_loop_iteration: 0
-followup_review_recommended: false
+followup_review_recommended: true
 context:
   - '{project-root}/G121-naalsund/docs/_bmad-output/implementation-artifacts/epic-2-context.md'
   - '{project-root}/G121-naalsund/docs/_bmad-output/planning-artifacts/autonomous-build-decisions.md'
 warnings: [oversized]
-deferred: []
+deferred:
+  - summary: >-
+      Address detection is far from the labels (median about 11 frames, max 28) and gives clarity 0 on three tuning clips.
+    evidence: |-
+      Story 2.12 tune report Events section; address has no FR-6 target, but clarity 0 forces band low for every address-keyed fault on those clips, which limits SM-5. Pre-existing since Story 2.6.
+    location: >-
+      backend/engine/src/aicoach_engine/adapters/wrist_events.py
+    severity: low
 ---
 
 <intent-contract>
@@ -97,6 +104,47 @@ deferred: []
 
 ## Review Triage Log
 
+### 2026-12-01 — Review pass
+- verdicts: 37 findings — high 0, medium 10, low 23, false 4, maybe-false 0
+- findings:
+  - `[medium]` `patch` (blind) `test_cli_eval.py` find-and-replace renamed the env var to `PINNED_RULES_PATH`, so `_isolated` no longer clears `RULES_PATH` and the RULES_PATH --json guard test passed via a missing default rules file — restored `RULES_PATH` in both places, test now asserts "refusing" (4e883a8).
+  - `[low]` `reject` (blind) `IMPACT_DELAY_MS = 17` with `side="left"` shifts 3 frames at 120 fps, not 2 — real (residual impact error is 0 or 1 frame late), but every residual is inside the ±1 frame target; a nearest-frame rule would force re-running the container tune/eval and re-deciding the thresholds. Recorded as a residual risk.
+  - `[low]` `reject` (blind) the tune report shows only the residual lag, not the raw lowest-point lag — the raw lag is the residual plus `IMPACT_DELAY_MS`; a second figure adds report surface.
+  - `[medium]` `patch` (blind) the committed tune report was run after the edit, so the grids that chose 0.094 / 29.5 were not in the repository — re-ran the container tune at the starting rules (rules_hash 587cfa8e…) and committed it as `eval/reports/2026-12-01-tune-tuning-before.txt`; its chosen values match the decision (0.094, 29.5, 0.044 current).
+  - `[low]` `reject` (blind) the selection rule has no robustness guard (EE threshold 0.001 from a clip) — inherent in 2 clips per class; a guard adds complexity the spec did not ask for; recorded as a residual risk.
+  - `[low]` `reject` (blind) loss of posture is effectively off but still `active`; potential 14.8 makes most clips "possible" — the `possible_only` fallback is reserved for Epic 8 by the story; possible never counts as reported.
+  - `[low]` `reject` (blind) potential is not tuned and the cut-off re-check is vacuous (high 0 of 0) — the spec's rule; with no high-band verdict there is nothing on the tuning set to re-tune against.
+  - `[low]` `patch` (blind) the cache key ignores the rule values ingest/clip checks read — key now includes `reject_below`/`high_min` (4e883a8).
+  - `[low]` `reject` (blind) a cache write failure turns a measured clip into an error and leaves a `.tmp` — needs a full disk or locked folder; the guard adds a branch.
+  - `[low]` `reject` (blind) cache / `--report` could be pointed into `EVAL_DATA_DIR` — needs a deliberate path; the container mount is read-only (same call as Story 2.11).
+  - `[false]` `reject` (blind) no parity between `measure_clip` and `analyse()` — both use the same `window_pose`, `measure_detailed` and `decide`; the container eval after (via `analyse()`) and the tune at the final rules give the same detected / FP counts.
+  - `[false]` `reject` (blind) clips with faults plus `expect` are dropped as "other" — no labelled clip has both, and the tuning split has no `expect` entries.
+  - `[low]` `reject` (blind) one line mixes "detected − labelled" and "labelled − detected" — both are labelled explicitly in the text; cosmetic.
+  - `[low]` `defer` (blind) address detection error (median ~11 frames, clarity 0 on three clips) is not addressed — pre-existing since Story 2.6; address has no FR-6 target. Added to `deferred`.
+  - `[medium]` `patch` (blind) no tests for `measure_clip` / `median_impact_lag` — added tests for the lag sign and size, the `_t_at` fallback and the median (4e883a8).
+  - `[low]` `reject` (blind) the progress line is printed after the pose computation — cosmetic stderr text.
+  - `[low]` `patch` (blind) `manual-checks.md` names a personal home path — replaced with `%USERPROFILE%`.
+  - `[medium]` `patch` (edge) `_isolated` clears `PINNED_RULES_PATH` — same root as the first blind row.
+  - `[medium]` `patch` (edge) the RULES_PATH refusal test sets the wrong variable — same root.
+  - `[low]` `patch` (edge) cache key leaves out `reject_below`/`high_min` — same as the blind row.
+  - `[low]` `reject` (edge) `_store` OSError marks a measured clip as an error — same as the blind row.
+  - `[low]` `reject` (edge) rounded midpoints can land on a measured value when two values are closer than the rounding step — a candidate equal to the lower value still separates (outcomes are strictly past); rare on real values.
+  - `[low]` `reject` (edge) under ~59 fps the delay moves impact a whole frame — such clips carry the fps warning and are never rated high; the tuning set is all 120 fps.
+  - `[low]` `reject` (edge) `--report` into `EVAL_DATA_DIR` — same as the blind row.
+  - `[false]` `reject` (edge) KeyError if a fault's measurement is missing — `measure_detailed` measures every fault in the rule table and `MEASURES` covers every allowed measurement key.
+  - `[low]` `reject` (edge) cached arrays with a wrong joint count pass validation — the key carries `CACHE_VERSION` and the backend; a malformed file needs manual tampering.
+  - `[low]` `reject` (edge, claim) docstring says the tool never writes the clip folder while `--report` is not checked against it — same as the `--report` row.
+  - `[medium]` `patch` (edge, claim) the rename removed the RULES_PATH coverage — same root as the first blind row.
+  - `[medium]` `patch` (verification-gap) RULES_PATH --json guard test is broken — same root as the first blind row.
+  - `[medium]` `patch` (verification-gap) impact lag only checked as a label — same as the blind test row (4e883a8).
+  - `[medium]` `patch` (verification-gap, other) `_isolated` no longer clears `RULES_PATH` — same root as the first blind row.
+  - `[false]` `reject` (intent-alignment) engine code changes break "only rules.yaml" — the story's rule applies to the decision diff, which touches only `config/rules.yaml`, `eval/reports/*` and the memlog (fa0c215); the engine fixes answer the baseline defects named in the intent, in a separate commit.
+  - `[low]` `reject` (intent-alignment) the 17 ms comes from the host run, not the container — the pre-fix lag run cannot be reproduced with the fixed engine; the memlog says so; the container residual is 0 ms median.
+  - `[low]` `reject` (intent-alignment) the "before" eval already includes the engine fixes — the memlog carries the Story 2.11 container baseline next to it, so both steps are traceable.
+  - `[medium]` `patch` (intent-alignment) the tune report that drove the change is not saved — same as the blind report row.
+  - `[low]` `reject` (intent-alignment) loss of posture FPs removed by giving up detection — same as the blind status row; recorded residual risk.
+  - `[low]` `reject` (intent-alignment) cut-offs unchanged with a vacuous check — same as the blind cut-off row.
+
 ## Design Notes
 
 - **Scope (gap, recorded):** the story's slice is the tune tool + rules; the orchestrator's baseline adds two engine defects the tuning set exposes. They are fixed in a separate commit before the decision so the decision diff stays rules/report/memlog only (story AC). Both are calibrations of constants already marked "tuned on the tuning split only" or a consistency fix, not new measurements.
@@ -126,3 +174,28 @@ Commits on `epic-2`: tune tool + pipeline refactor + pinned-rule tests (29bcd06)
 - Design-note deviation: the host's temp folder sits under a Git working tree (`C:/Users/chris/.git`), so the default cache folder is refused there by the AD rule; the runs used `D:/IBE160 Prog m KI/aicoach-pose-cache/{host,container}` (outside the repo). Tests bound the Git check to `tmp_path` (`git_check_within_tmp`).
 - Residual risks: SM-1 loss of posture 0 of 2 (the measure does not separate on this set; Epic 8 `possible_only`); every tuning-set figure is on 1–2 clips per class; the EE threshold sits 0.001 below IMG_3359 (band low) and 0.0004 above IMG_3366.
 - Browser check: skipped (engine/eval-only story, D12).
+
+### Review pass and finalisation (2026-12-01)
+
+The implementation subagent had set `status: done` before review; the workflow reset it to `in-review`, ran the four review layers (one pass, after a usage-limit pause) and finalised here.
+
+**Commits on `epic-2` (none pushed):**
+- 29bcd064f587b9fffa457eefc250a25610c9056e — tune tool, pose cache, pipeline `window_pose`, threshold-independent tests (pinned fixture rules).
+- 9a035227d86d26191e5885796ead3e9ce88b7859 — engine fixes: impact `IMPACT_DELAY_MS = 17` after the lowest hand point; body unit read at visibility 0.3.
+- fa0c2152ae39677930d8baa0c832bd313224ef39 — decision: `config/rules.yaml`, `eval/reports/*`, architecture memlog only.
+- bc060f4defe0d81fa939f1849520a0d8eb01b1c5 — spec result and manual checks.
+- 4e883a8221c467740cd1a9f4f63bfb61d394eb96 — review patches: `RULES_PATH` in the eval tests, cache key with the fps limits, impact-lag tests.
+- the final commit — pre-decision container tune report (`eval/reports/2026-12-01-tune-tuning-before.txt`), manual-checks path wording, this spec.
+
+**Review findings:** 37 rows — high 0, medium 10, low 23, false 4. Patched 5 entries (3 medium: eval-test env names, missing pre-decision tune report, impact-lag tests; 2 low: cache key, home path in manual-checks). Deferred 1 (address detection, pre-existing). Rejected the rest, each with its reason in the Review Triage Log.
+
+**Follow-up review recommendation:** true (3 medium entries patched on a first pass). Unverified risk: the cache-key change (4e883a8) and the regenerated pre-decision report were not seen by a second review pass.
+
+**Verification after the patches:** `uv run pytest` 659 passed, 23 skipped (env-gated); `uv run lint-imports` 2 contracts kept; `docker compose build backend` passed; container `tune --split tuning` at the starting rules (pose recomputed under the new key) exit 0, 9 clips measured, chosen values 0.094 / 29.5 / 0.044 identical to the decision. The evaluation split was never run; `EVAL_DATA_DIR` was mounted read-only.
+
+**Tuning-set numbers (container):** Story 2.11 baseline → after: events 0 of 8 (impact 1–4 frames early) → 7 of 9; SM-1 EE 1/2 → 1/2, LoP 1/2 → 0/2, OTT 2/2 → 2/2; SM-2 0/1 → 1/1; SM-3 0/2 → 2/2; SM-4 1/2 met → 1/2 met; SM-5 high 0/5 (fail) → high 0/0, medium 2/2, low 1/1 (counts only). IMG_3365 now measures in the container.
+
+**Residual risks:** loss of posture is never verified on the tuning set (the patent measure does not separate here; Epic 8 `possible_only` fallback); the EE threshold sits within 0.001 of two clips; the 17 ms delay shifts impact 3 frames at 120 fps (residual 0–1 frame late, inside tolerance) and a whole frame under ~59 fps; all figures rest on 1–2 clips per class.
+
+**Browser check:** skipped (engine/eval-only story, D12).
+

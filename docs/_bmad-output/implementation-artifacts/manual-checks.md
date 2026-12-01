@@ -14,6 +14,6 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 2.3 — Off-laptop backup of `EVAL_DATA_DIR` (recorded as done 2026-11-30, "copied to another disk", in the author log) — confirm the disk is outside the laptop and holds the trimmed clips, `fordeling.md` and `_merking/`; name the disk or place in the `# Backup:` line of `eval/labels.yaml` if wanted.
 
 - 2.12 — Remove the pose caches when no longer needed — `D:/IBE160 Prog m KI/aicoach-pose-cache/` (host and container `.npz` tracks of the tuning clips, outside the repo).
-- 2.12 — Default tune cache refused on this laptop — the home folder `C:/Users/chris` is a Git working tree, so `<temp>/aicoach-pose-cache` counts as inside one; pass `--cache` or `POSE_CACHE_DIR` outside it (or remove the stray `C:/Users/chris/.git` if it is unintended).
+- 2.12 — Default tune cache refused on this laptop — the home folder (`%USERPROFILE%`) is a Git working tree, so `<temp>/aicoach-pose-cache` counts as inside one; pass `--cache` or `POSE_CACHE_DIR` outside it (or remove the stray `%USERPROFILE%/.git` if it is unintended).
 
 ## Blocked
