@@ -3,7 +3,8 @@
 Tests run against a temp-file SQLite database (aiosqlite) by default. Tests marked
 `pg` run against Postgres and are skipped unless TEST_DATABASE_URL is set.
 Tests marked `models` run the real pose model and are skipped unless MODELS_DIR
-holds its file.
+holds its file. Tests marked `eval` run the tuning split and are skipped unless
+EVAL_DATA_DIR is set and MODELS_DIR holds the model file.
 """
 
 import os
@@ -36,7 +37,14 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     skip_models = (
         None if _models_present() else pytest.mark.skip(reason=f"MODELS_DIR does not hold {MODEL_FILE}")
     )
+    skip_eval = None
+    if not (os.environ.get("EVAL_DATA_DIR") or "").strip():
+        skip_eval = pytest.mark.skip(reason="EVAL_DATA_DIR not set")
+    elif skip_models is not None:
+        skip_eval = skip_models
     for item in items:
+        if skip_eval is not None and item.get_closest_marker("eval") is not None:
+            item.add_marker(skip_eval)
         if skip_pg is not None and "pg" in item.keywords:
             item.add_marker(skip_pg)
         if skip_models is not None and item.get_closest_marker("models") is not None:

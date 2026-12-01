@@ -29,6 +29,7 @@ services:
       # Always the Compose db and volume, whatever dev values .env holds.
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-aicoach}:${POSTGRES_PASSWORD:-aicoach}@db:5432/${POSTGRES_DB:-aicoach}
       DATA_DIR: /data
+      MODELS_DIR: /app/models               # the image's models, not a host path from .env (AD-13)
     volumes:
       - data:/data
       - ./config:/app/config:ro

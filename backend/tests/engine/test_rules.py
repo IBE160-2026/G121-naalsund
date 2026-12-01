@@ -254,8 +254,10 @@ def test_no_other_engine_module_reads_the_rule_file() -> None:
         if path.name == "rules.py" and path.parent == ENGINE_PKG:
             continue
         source = path.read_text(encoding="utf-8")
-        # models.py parses the model MANIFEST.yaml (Story 2.5), never the rule file
-        needles = ("rules.yaml",) if path.name == "models.py" and path.parent == ENGINE_PKG else (
+        # models.py parses the model MANIFEST.yaml (Story 2.5) and evaluation.py the labels file
+        # (Story 2.11), never the rule file
+        parses_other_yaml = path.name in ("models.py", "evaluation.py") and path.parent == ENGINE_PKG
+        needles = ("rules.yaml",) if parses_other_yaml else (
             "rules.yaml", "yaml.", "import yaml", "safe_load")  # fmt: skip
         for needle in needles:
             if needle in source:
