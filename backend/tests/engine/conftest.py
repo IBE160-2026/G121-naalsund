@@ -137,6 +137,17 @@ def hand_y(t_ms: float, swing_starts_ms: tuple[float, ...]) -> float:
 HANDS_OUT_SHIFT = 0.35  # `hands_out`: hands this much higher, so the top (0.3) is above the frame
 
 
+def hip_progress(t_ms: float, swing_starts_ms: tuple[float, ...]) -> float:
+    """0 until the top of the latest swing, eased to 1 at impact, then held."""
+    past = [s for s in sorted(swing_starts_ms) if s <= t_ms]
+    if not past:
+        return 0.0
+    return _ease(0.0, 1.0, (t_ms - past[-1] - BACKSWING_MS) / DOWNSWING_MS)
+
+
+BODY_Y = 0.8  # nose (y 0.1) -> mid-ankle (y 0.9), normalised to the frame height
+
+
 def golfer_joints(
     t_ms: float,
     swing_starts_ms: tuple[float, ...],
@@ -144,6 +155,8 @@ def golfer_joints(
     face_on: bool = False,
     feet_cut: bool = False,
     hands_out: bool = False,
+    hip_shift: float = 0.0,
+    aspect: float = 1.0,
 ) -> dict[Joint, JointPoint]:
     """A full down-the-line body and both wrists; the lead wrist is nearly hidden, as in the DTL view.
 
@@ -151,24 +164,28 @@ def golfer_joints(
     measured on the tuning clips). `face_on`: shoulders and hips side by side
     (shoulder width / torso 0.9 in a 720x1280 portrait frame, 2.1 at 64x48).
     `feet_cut`: ankles, heels and toes below the frame with visibility 0.05.
-    `hands_out`: the hands leave the frame at the top.
+    `hands_out`: the hands leave the frame at the top. Both feet point toward +x
+    (the ball side). `hip_shift`: both hips move this many body heights toward +x
+    (the ball), eased over the downswing; `aspect` is the frame's height / width,
+    needed to turn body heights into normalised x.
     """
     y = hand_y(t_ms, swing_starts_ms) - (HANDS_OUT_SHIFT if hands_out else 0.0)
     x = 0.5 + 0.02 * (ADDRESS_Y - y)  # near the centre line: clear of the side edges even in portrait
     spread = (0.2, 0.15) if face_on else (0.01, 0.01)  # half shoulder width, half hip width
+    hip_dx = hip_shift * BODY_Y * aspect * hip_progress(t_ms, swing_starts_ms)
     joints = {
         Joint.nose: JointPoint(0.5, 0.1, 0.99),
         Joint.l_shoulder: JointPoint(0.5 - spread[0], 0.25, 0.99),
         Joint.r_shoulder: JointPoint(0.5 + spread[0], 0.25, 0.99),
-        Joint.l_hip: JointPoint(0.5 - spread[1], 0.5, 0.99),
-        Joint.r_hip: JointPoint(0.5 + spread[1], 0.5, 0.99),
+        Joint.l_hip: JointPoint(0.5 - spread[1] + hip_dx, 0.5, 0.99),
+        Joint.r_hip: JointPoint(0.5 + spread[1] + hip_dx, 0.5, 0.99),
         Joint.l_knee: JointPoint(0.47, 0.7, 0.4),
         Joint.r_knee: JointPoint(0.53, 0.7, 0.95),
         Joint.l_ankle: JointPoint(0.45, 0.9, 0.99),
         Joint.r_ankle: JointPoint(0.55, 0.9, 0.99),
         Joint.l_heel: JointPoint(0.44, 0.92, 0.95),
         Joint.r_heel: JointPoint(0.56, 0.92, 0.95),
-        Joint.l_foot_index: JointPoint(0.42, 0.93, 0.95),
+        Joint.l_foot_index: JointPoint(0.46, 0.93, 0.95),
         Joint.r_foot_index: JointPoint(0.58, 0.93, 0.95),
         Joint.l_wrist: JointPoint(x, y, 0.05),
         Joint.r_wrist: JointPoint(x, y, 0.95),
@@ -187,8 +204,9 @@ class FakeEstimator:
     the default is one swing: still until 300 ms, top at 1100 ms, impact at
     1400 ms, finish above the top from 1700 ms. `()` is a person standing still.
     `face_on`, `feet_cut`, `hands_out` (class attributes) switch the golfer's
-    shape (see `golfer_joints`); `nobody` returns no person at all. The default
-    is the clean down-the-line golfer.
+    shape (see `golfer_joints`); `nobody` returns no person at all. `hip_shift`
+    (body heights) moves both hips toward the ball over the downswing. The
+    default is the clean down-the-line golfer, who measures about 0 everywhere.
     """
 
     name = "fake"
@@ -197,6 +215,7 @@ class FakeEstimator:
     feet_cut: bool = False
     hands_out: bool = False
     nobody: bool = False
+    hip_shift: float = 0.0
 
     def __init__(self, config: object) -> None:
         self.config = config
@@ -210,7 +229,13 @@ class FakeEstimator:
         if self.nobody:
             return {}
         return golfer_joints(
-            t_ms, self.swing_starts_ms, face_on=self.face_on, feet_cut=self.feet_cut, hands_out=self.hands_out
+            t_ms,
+            self.swing_starts_ms,
+            face_on=self.face_on,
+            feet_cut=self.feet_cut,
+            hands_out=self.hands_out,
+            hip_shift=self.hip_shift,
+            aspect=rgb.shape[0] / rgb.shape[1],
         )
 
     def close(self) -> None:

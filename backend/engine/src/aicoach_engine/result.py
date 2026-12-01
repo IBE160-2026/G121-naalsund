@@ -9,8 +9,9 @@ clip checks).
 Story 2.4 fills `clip`, `clip_checks` (Story 2.7: all five, in check order view,
 framing, fps, light, swing), `fps_warning`, `film_better`,
 `reasons`, `main_finding` (rejections only), `step_timings`, `rules_hash` and
-`pose_backend`. The other sections are emitted empty and filled by Stories
-2.5-2.10. `explanation` is always `null` in engine output; the app fills it.
+`pose_backend`. Story 2.6 fills `events`; Story 2.8 fills `measurements` (all
+four faults in rule order, each with a band). The other sections are emitted
+empty and filled by Stories 2.9-2.10. `explanation` is always `null` in engine output; the app fills it.
 """
 
 from __future__ import annotations

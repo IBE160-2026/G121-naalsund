@@ -17,12 +17,17 @@ Pipeline: ingest -> pose -> events -> measurements -> rules -> evidence.
   the window track; a detector that cannot order the events gives `no_swing`
   (appended last, the swing check becomes `fail`) and `events` is stopped
   (AD-6: the step that rejects is stopped).
-Stories 2.8-2.10 add the rest.
+- `measurements` (Story 2.8) measures the four faults in rule-table order on
+  the same window track (`measures.measure`), each with its confidence band
+  (`confidence.band`); a measurement that cannot be computed raises
+  `MeasurementError` (never a guessed value).
+Stories 2.9-2.10 add the rest.
 
 Progress goes through `on_step(step, state, detail, partial_evidence)` (AD-5);
 `partial_evidence` is the evidence known so far (empty until Story 2.10):
 - a readable clip with one swing: `pose` running -> done, `events` running ->
-  done; later steps are not reported yet (they stay pending until their stories);
+  done, `measurements` running -> done; `rules` is not reported yet (it stays
+  pending until Story 2.9);
 - a rejection in `pose` (undecodable or any clip check): `pose` running -> stopped, then
   every later step, `explanation` included, skipped;
 - a rejection in `events`: `pose` done, `events` running -> stopped, later steps
@@ -42,6 +47,7 @@ from aicoach_engine.config import EngineConfig
 from aicoach_engine.events import create_event_detector
 from aicoach_engine.formatting import format_display
 from aicoach_engine.ingest import clip_checks, coarse_step, find_swings, ingest, swing_check, swing_window
+from aicoach_engine.measures import measure
 from aicoach_engine.pose import PixelTrack, create_estimator, run_pose, smooth, to_px
 from aicoach_engine.result import (
     STEP_IDS,
@@ -49,6 +55,7 @@ from aicoach_engine.result import (
     ClipCheck,
     ClipInfo,
     EvidenceItem,
+    MeasurementItem,
     ReasonItem,
     StepId,
     StepState,
@@ -154,6 +161,7 @@ def analyse(
     )
 
     events: list[SwingEventItem] = []
+    measurements: list[MeasurementItem] = []
     main_finding: str | None = None  # set by Story 2.9 (a fault key or "no_fault")
     if track is None:
         report("pose", "stopped", reasons[0].label)
@@ -179,14 +187,19 @@ def analyse(
                 for e in detected
             ]
             report("events", "done")
-        del track  # Story 2.8 (measurements) reads it
+            report("measurements", "running")
+            started = perf_counter()
+            measurements = measure(track, detected, rules, probe.fps)
+            timings.append(StepTiming(step="measurements", ms=round((perf_counter() - started) * 1000, 1)))
+            report("measurements", "done")
+        del track
 
     return AnalysisResult(
         clip=clip,
         clip_checks=checks,
         fps_warning=outcome.fps_warning,
         events=events,
-        measurements=[],
+        measurements=measurements,
         faults=[],
         observation=None,
         film_better=outcome.film_better,

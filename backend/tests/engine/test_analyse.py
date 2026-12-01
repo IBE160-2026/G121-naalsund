@@ -1,4 +1,4 @@
-"""Stories 2.4-2.7: ingest, the clip checks, the pose and events steps and analyse() (FR-8, AD-6, NFR-1)."""
+"""Stories 2.4-2.8: ingest, the clip checks, the pose, events and measurements steps and analyse() (FR-8, AD-6, NFR-1)."""
 
 from __future__ import annotations
 
@@ -56,6 +56,8 @@ def _run(clip: Path, rules: RuleTable, out: Path) -> tuple[AnalysisResult, Steps
 SWING_FRAMES = 270  # 2.25 s at 120 fps: room for the FakeEstimator's default swing (impact at 1.4 s)
 
 CHECK_KEYS = ["view", "framing", "fps", "light", "swing"]
+# rules.yaml fault order: early_extension, loss_of_posture, over_the_top, sway (reserve)
+MEASUREMENT_KEYS = ["hip_toward_ball", "posture_angle_change", "hand_path_over_top", "trail_hip_sway"]
 CLEAN_CHECKS = [
     ("view", "pass", "Down the line view"),
     ("framing", "pass", "Whole body and hands in frame"),
@@ -75,8 +77,13 @@ def _check(result: AnalysisResult, key: str) -> tuple[str, str]:
 
 
 def _assert_empty_later_sections(result: AnalysisResult, events: bool = False) -> None:
+    """`events=True`: a success (events and measurements filled); else a rejection (both empty)."""
     assert (len(result.events) == 3) is events
-    assert result.measurements == []
+    if events:
+        assert [m.key for m in result.measurements] == MEASUREMENT_KEYS
+        assert all(m.band in ("high", "medium", "low") for m in result.measurements)
+    else:
+        assert result.measurements == []
     assert result.faults == []
     assert result.evidence == []
     assert result.key_frames == []
@@ -113,15 +120,58 @@ def test_120_fps_vfr_clip(
     assert [e.event for e in result.events] == ["address", "top", "impact"]
     assert result.rules_hash == rules.rules_hash
     assert result.pose_backend == "mediapipe"
-    assert [t.step for t in result.step_timings] == ["pose", "events"]
+    assert [t.step for t in result.step_timings] == ["pose", "events", "measurements"]
     assert all(t.ms >= 0 for t in result.step_timings)
-    # pose and events are reported on success; the rest stay pending until their stories
+    # pose, events and measurements are reported on success; rules and explanation stay unreported
     assert steps == [
         ("pose", "running", None),
         ("pose", "done", f"Read {SWING_FRAMES} frames at 120 fps"),
         ("events", "running", None),
         ("events", "done", None),
+        ("measurements", "running", None),
+        ("measurements", "done", None),
     ]
+    # the default golfer stands still apart from the hands, which retrace their path
+    values = {m.key: m.value for m in result.measurements}
+    assert values["hip_toward_ball"] == pytest.approx(0.0, abs=1e-6)
+    assert values["hand_path_over_top"] == pytest.approx(0.0, abs=1e-6)
+    assert values["posture_angle_change"] == pytest.approx(0.0, abs=1e-3)
+    assert values["trail_hip_sway"] == pytest.approx(0.0, abs=1e-3)
+    for m, key in zip(result.measurements, MEASUREMENT_KEYS, strict=True):
+        assert m.label == rules.faults[_fault_of(rules, key)].measurement.label
+
+
+def _fault_of(rules: RuleTable, measurement_key: str) -> str:
+    [fault] = [k for k, f in rules.faults.items() if f.measurement.key == measurement_key]
+    return fault
+
+
+def test_hip_shift_is_measured_toward_the_ball(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(FakeEstimator, "hip_shift", 0.07)
+    result, _ = _run(make_clip("hips.mp4", fps=120, frames=SWING_FRAMES), rules, tmp_path / "out")
+    _assert_empty_later_sections(result, events=True)
+    [hip] = [m for m in result.measurements if m.key == "hip_toward_ball"]
+    assert hip.value == pytest.approx(0.07, abs=0.01)
+    assert hip.unit == "body_height_ratio"
+    assert hip.display.endswith("% of body height")
+    # 120 fps (no fps cap), visibility 0.99 and clarity >= 0.71 rate high; the value sits between
+    # potential (0.044) and fault (0.087), margin ~0.4, so the band is medium
+    assert hip.band == "medium"
+
+
+def test_measurement_error_propagates(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aicoach_engine.measures import MeasurementError
+
+    def boom(*_: object, **__: object) -> None:
+        raise MeasurementError("r_knee unusable at impact")
+
+    monkeypatch.setattr(pipeline, "measure", boom)
+    with pytest.raises(MeasurementError, match="r_knee"):
+        analyse(make_clip("me.mp4", fps=120, frames=SWING_FRAMES), rules, tmp_path / "out")
 
 
 def test_60_fps_clip_gets_the_warning(make_clip: MakeClip, rules: RuleTable, tmp_path: Path) -> None:
@@ -151,6 +201,8 @@ def test_60_fps_clip_with_a_swing_passes_with_the_warning(
     assert result.fps_warning is not None
     assert result.reasons == [] and result.main_finding is None
     assert [e.event for e in result.events] == ["address", "top", "impact"]
+    _assert_empty_later_sections(result, events=True)
+    assert all(m.band != "high" for m in result.measurements)  # under 120 fps nothing is high
     coarse, _window = fake_estimator
     assert len(coarse.t_ms) == len(range(0, 135, coarse_step(60)))
 
