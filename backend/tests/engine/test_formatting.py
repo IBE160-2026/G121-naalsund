@@ -93,3 +93,35 @@ def test_numpy_scalars_are_formatted_like_python_numbers() -> None:
     assert format_display(np.int32(120), "fps") == "120 fps"
     with pytest.raises(TypeError):
         format_display(np.bool_(True), "frames")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("key", "variant", "expected"),
+    [
+        ("view", "pass", "Down the line view"),
+        ("view", "fail", "Face-on view"),
+        ("view", "warn", "View not checked"),
+        ("framing", "pass", "Whole body and hands in frame"),
+        ("framing", "body", "Body out of frame"),
+        ("framing", "hands", "Hands out of frame"),
+        ("framing", "body_and_hands", "Body and hands out of frame"),
+        ("light", "pass", "Good light, sharp frames"),
+        ("light", "fail", "Too dark or blurred"),
+        ("light", "warn", "Light not checked"),
+        ("swing", "pass", "One swing found"),
+        ("swing", "none", "No swing found"),
+        ("swing", "many", "More than one swing"),
+        ("swing", "warn", "Swing not checked"),
+    ],
+)
+def test_clip_check_displays(key: str, variant: str, expected: str) -> None:
+    from aicoach_engine.formatting import format_check
+
+    assert format_check(key, variant) == expected
+
+
+def test_unknown_clip_check_display_is_refused() -> None:
+    from aicoach_engine.formatting import format_check
+
+    with pytest.raises(ValueError, match="no display"):
+        format_check("fps", "pass")  # fps keeps format_display(fps, "fps")

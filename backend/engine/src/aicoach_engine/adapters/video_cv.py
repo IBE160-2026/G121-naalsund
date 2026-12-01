@@ -12,6 +12,8 @@
   scales inside the decoder (far cheaper than OpenCV's full-size colour
   conversion of 4K 10-bit clips); without `ffmpeg` on PATH it falls back to
   `frames()`. Timing and rotation still come from the OpenCV probe.
+- `frame_light()` gives the light statistics of one frame (Story 2.7): mean
+  luma of the grayscale image and the variance of its Laplacian (sharpness).
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ import numpy.typing as npt
 
 from aicoach_engine.result import Rotation
 
-__all__ = ["Frame", "UndecodableError", "VideoProbe", "VideoReader"]
+__all__ = ["Frame", "FrameLight", "UndecodableError", "VideoProbe", "VideoReader", "frame_light"]
 
 _ROTATE_CODES = {
     90: cv2.ROTATE_90_CLOCKWISE,
@@ -61,6 +63,18 @@ class Frame:
     frame_index: int
     t_ms: float
     image: npt.NDArray[np.uint8]  # upright BGR
+
+
+@dataclass(frozen=True)
+class FrameLight:
+    luma: float  # mean grayscale value, 0..255
+    sharpness: float  # variance of the Laplacian of the grayscale image
+
+
+def frame_light(image: npt.NDArray[np.uint8]) -> FrameLight:
+    """Mean luma and Laplacian variance of an upright BGR frame (as fed to pose)."""
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+    return FrameLight(luma=float(gray.mean()), sharpness=float(cv2.Laplacian(gray, cv2.CV_64F).var()))
 
 
 def _normalise_rotation(meta: float) -> Rotation:

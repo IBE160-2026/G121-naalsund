@@ -47,7 +47,9 @@ def test_analyse_prints_the_result(make_clip: MakeClip, capsys: pytest.CaptureFi
     assert printed["main_finding"] is None
     assert [e["event"] for e in printed["events"]] == ["address", "top", "impact"]
     assert result.clip is not None and result.clip.fps == 120
-    assert result.clip_checks[0].outcome == "pass"
+    assert [(c.key, c.outcome) for c in result.clip_checks] == [
+        (key, "pass") for key in ("view", "framing", "fps", "light", "swing")
+    ]
     assert result.explanation is None
     assert json.loads(out)["schema_version"] == 1
     assert "output folder" not in err  # --out given: no temp folder
@@ -72,7 +74,9 @@ def test_rejection_exits_zero(make_clip: MakeClip, capsys: pytest.CaptureFixture
     assert code == 0
     result = AnalysisResult.model_validate_json(out)
     assert result.main_finding == "cannot_analyse"
-    assert [r.code for r in result.reasons] == ["fps_below_30"]
+    # 6 frames hold no swing either: every applicable reason, in check order (Story 2.7)
+    assert [r.code for r in result.reasons] == ["fps_below_30", "no_swing"]
+    assert [c.key for c in result.clip_checks] == ["view", "framing", "fps", "light", "swing"]
 
 
 def test_undecodable_exits_zero(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
@@ -153,17 +157,18 @@ def _script() -> str:
     return found
 
 
-def test_installed_script_prints_utf8_json(make_clip: MakeClip, tmp_path: Path) -> None:
-    # a rejection loads no pose model, so the subprocess needs no MODELS_DIR
-    clip = make_clip("c24.mp4", fps=24, frames=6)
+def test_installed_script_prints_utf8_json(tmp_path: Path) -> None:
+    # an undecodable clip loads no pose model (the only short-circuit), so the subprocess needs no MODELS_DIR
+    clip = tmp_path / "junk.mp4"
+    clip.write_bytes(os.urandom(4096))
     # a temp copy of the rule table whose rejection label has an em dash
-    original = 'label: "Filmed at {fps} fps"'
+    original = "label: Video could not be read"
     source = RULES_PATH.read_text(encoding="utf-8")
     assert source.count(original) == 1
     rules_dir = tmp_path / "rules"
     rules_dir.mkdir()
     rules_copy = rules_dir / "rules.yaml"
-    rules_copy.write_text(source.replace(original, 'label: "Filmed at {fps} fps — too slow"'), encoding="utf-8")
+    rules_copy.write_text(source.replace(original, 'label: "Video could not be read — sorry"'), encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k not in ENGINE_ENV}
     env.update(TMP=str(tmp_path), TEMP=str(tmp_path), TMPDIR=str(tmp_path))
     run = subprocess.run([_script(), "analyse", str(clip), "--rules", str(rules_copy)],
@@ -172,9 +177,9 @@ def test_installed_script_prints_utf8_json(make_clip: MakeClip, tmp_path: Path) 
     text = run.stdout.decode("utf-8")  # stdout is UTF-8 whatever the console code page
     result = AnalysisResult.model_validate_json(text)
     assert result.main_finding == "cannot_analyse"
-    assert [(r.code, r.label) for r in result.reasons] == [("fps_below_30", "Filmed at 24 fps — too slow")]
+    assert [(r.code, r.label) for r in result.reasons] == [("undecodable", "Video could not be read — sorry")]
     assert "—" in json.loads(text)["reasons"][0]["label"]
-    assert json.loads(text)["reasons"][0]["detail"] == load_rules(rules_copy).reasons["fps_below_30"].detail
+    assert json.loads(text)["reasons"][0]["detail"] == load_rules(rules_copy).reasons["undecodable"].detail
     made = [p for p in tmp_path.iterdir() if p.name.startswith("aicoach-")]
     assert len(made) == 1
     assert str(made[0]) in run.stderr.decode("utf-8", errors="replace")

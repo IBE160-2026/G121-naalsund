@@ -3,9 +3,11 @@
 Typed and versioned. It uses only typed lists, nested models and `Literal`
 enums (no `dict`/`Any`), so the app can reference it in its OpenAPI schema
 (AD-21). Labels and coaching text are copies from the rule table; every `display`
-string comes from `formatting.format_display`.
+string comes from `formatting` (`format_display` for numbers, `format_check` for
+clip checks).
 
-Story 2.4 fills `clip`, `clip_checks` (fps only), `fps_warning`, `film_better`,
+Story 2.4 fills `clip`, `clip_checks` (Story 2.7: all five, in check order view,
+framing, fps, light, swing), `fps_warning`, `film_better`,
 `reasons`, `main_finding` (rejections only), `step_timings`, `rules_hash` and
 `pose_backend`. The other sections are emitted empty and filled by Stories
 2.5-2.10. `explanation` is always `null` in engine output; the app fills it.

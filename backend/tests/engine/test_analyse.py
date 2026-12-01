@@ -1,4 +1,4 @@
-"""Stories 2.4-2.6: ingest, the pose and events steps and analyse() (FR-8, AD-6 steps, NFR-1 window)."""
+"""Stories 2.4-2.7: ingest, the clip checks, the pose and events steps and analyse() (FR-8, AD-6, NFR-1)."""
 
 from __future__ import annotations
 
@@ -55,6 +55,24 @@ def _run(clip: Path, rules: RuleTable, out: Path) -> tuple[AnalysisResult, Steps
 
 SWING_FRAMES = 270  # 2.25 s at 120 fps: room for the FakeEstimator's default swing (impact at 1.4 s)
 
+CHECK_KEYS = ["view", "framing", "fps", "light", "swing"]
+CLEAN_CHECKS = [
+    ("view", "pass", "Down the line view"),
+    ("framing", "pass", "Whole body and hands in frame"),
+    ("fps", "pass", "120 fps"),
+    ("light", "pass", "Good light, sharp frames"),
+    ("swing", "pass", "One swing found"),
+]
+
+
+def _checks(result: AnalysisResult) -> list[tuple[str, str, str]]:
+    return [(c.key, c.outcome, c.display) for c in result.clip_checks]
+
+
+def _check(result: AnalysisResult, key: str) -> tuple[str, str]:
+    [found] = [(c.outcome, c.display) for c in result.clip_checks if c.key == key]
+    return found
+
 
 def _assert_empty_later_sections(result: AnalysisResult, events: bool = False) -> None:
     assert (len(result.events) == 3) is events
@@ -86,7 +104,7 @@ def test_120_fps_vfr_clip(
     assert result.clip is not None
     assert result.clip.fps == 120
     assert (result.clip.width, result.clip.height, result.clip.rotation) == (64, 48, 0)
-    assert [c.model_dump() for c in result.clip_checks] == [{"key": "fps", "outcome": "pass", "display": "120 fps"}]
+    assert _checks(result) == CLEAN_CHECKS  # all five, in check order
     assert result.fps_warning is None
     assert result.main_finding is None
     assert result.film_better == []
@@ -109,7 +127,13 @@ def test_120_fps_vfr_clip(
 def test_60_fps_clip_gets_the_warning(make_clip: MakeClip, rules: RuleTable, tmp_path: Path) -> None:
     result, steps = _run(make_clip("c60.mp4", fps=60, frames=20), rules, tmp_path / "out")
     assert result.clip is not None and result.clip.fps == 60
-    assert [(c.key, c.outcome, c.display) for c in result.clip_checks] == [("fps", "warn", "60 fps")]
+    assert _checks(result) == [
+        ("view", "pass", "Down the line view"),
+        ("framing", "pass", "Whole body and hands in frame"),
+        ("fps", "warn", "60 fps"),
+        ("light", "pass", "Good light, sharp frames"),
+        ("swing", "fail", "No swing found"),
+    ]
     assert result.fps_warning == "Filmed at 60 fps — nothing can be rated 'high'."
     assert result.fps_warning == rules.coach.fps_warning.format(fps="60")
     assert [f.model_dump() for f in result.film_better] == [{"code": "low_fps", "guide_step": "frame-rate"}]
@@ -135,16 +159,19 @@ def test_60_fps_clip_with_a_swing_passes_with_the_warning(
 def test_fps_thresholds(make_clip: MakeClip, rules: RuleTable, tmp_path: Path, fps: int, outcome: str) -> None:
     result, _ = _run(make_clip(f"c{fps}.mp4", fps=fps, frames=6), rules, tmp_path / "out")
     assert result.clip is not None and result.clip.fps == fps
-    assert result.clip_checks[0].outcome == outcome
-    # 6 frames hold no swing: a readable fps rejects in pose as no_swing
-    assert [r.code for r in result.reasons] == (["fps_below_30"] if outcome == "fail" else ["no_swing"])
+    assert _check(result, "fps") == (outcome, f"{fps} fps")
+    assert [c.key for c in result.clip_checks] == CHECK_KEYS
+    # 6 frames hold no swing: every clip also carries no_swing (fps no longer short-circuits)
+    assert [r.code for r in result.reasons] == (["fps_below_30"] if outcome == "fail" else []) + ["no_swing"]
 
 
-def test_24_fps_clip_is_rejected(
+def test_24_fps_clip_with_a_swing_is_rejected_for_fps_only(
     make_clip: MakeClip, rules: RuleTable, tmp_path: Path, fake_estimator: list[FakeEstimator]
 ) -> None:
-    result, steps = _run(make_clip("c24.mp4", fps=24, frames=12), rules, tmp_path / "out")
-    assert fake_estimator == []  # a rejected clip never loads a model
+    result, steps = _run(make_clip("c24.mp4", fps=24, frames=60), rules, tmp_path / "out")
+    # the other checks still ran on the coarse pass (step 1 at 24 fps); no full-rate window pass
+    [coarse] = fake_estimator
+    assert len(coarse.t_ms) == 60
     assert result.main_finding == "cannot_analyse"
     assert [r.model_dump() for r in result.reasons] == [
         {
@@ -154,7 +181,7 @@ def test_24_fps_clip_is_rejected(
             "detail": rules.reasons["fps_below_30"].detail,
         }
     ]
-    assert [(c.key, c.outcome, c.display) for c in result.clip_checks] == [("fps", "fail", "24 fps")]
+    assert _checks(result) == [*CLEAN_CHECKS[:2], ("fps", "fail", "24 fps"), *CLEAN_CHECKS[3:]]
     assert result.clip is not None and result.clip.fps == 24
     assert result.fps_warning is None
     assert result.film_better == []
@@ -300,13 +327,27 @@ def test_missing_model_file_raises_with_the_real_factory(
     assert str(DEFAULT_MANIFEST) in str(info.value)
 
 
-def test_rejection_loads_no_model_with_the_real_factory(
-    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_undecodable_loads_no_model_with_the_real_factory(
+    rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # only undecodable short-circuits before pose: with no model files it still gives a result
     monkeypatch.setattr(pipeline, "create_estimator", pose.create_estimator)
     monkeypatch.setenv("MODELS_DIR", str(tmp_path / "no-models"))
-    result = analyse(make_clip("r.mp4", fps=24, frames=6), rules, tmp_path / "out")
+    junk = tmp_path / "junk.mp4"
+    junk.write_bytes(os.urandom(4096))
+    result = analyse(junk, rules, tmp_path / "out")
     assert result.main_finding == "cannot_analyse"
+    assert [r.code for r in result.reasons] == ["undecodable"]
+
+
+def test_fps_below_30_loads_the_model_with_the_real_factory(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # fps < 30 no longer short-circuits: the coarse pass needs the model (Story 2.7)
+    monkeypatch.setattr(pipeline, "create_estimator", pose.create_estimator)
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path / "no-models"))
+    with pytest.raises(ModelFileError):
+        analyse(make_clip("r.mp4", fps=24, frames=6), rules, tmp_path / "out")
 
 
 def test_estimator_is_closed_when_pose_fails(
@@ -418,7 +459,7 @@ def test_no_swing_is_rejected_in_pose(
     result, steps = _run(make_clip("still.mp4", fps=120, frames=SWING_FRAMES), rules, tmp_path / "out")
     _assert_rejected_in_pose(result, steps, "no_swing", rules)
     assert len(fake_estimator) == 1  # the full-rate pass never ran
-    assert result.clip_checks[0].outcome == "pass"
+    assert _checks(result) == [*CLEAN_CHECKS[:4], ("swing", "fail", "No swing found")]
 
 
 def test_two_swings_are_rejected_in_pose(
@@ -432,6 +473,7 @@ def test_two_swings_are_rejected_in_pose(
     result, steps = _run(make_clip("two.mp4", fps=120, frames=660), rules, tmp_path / "out")
     _assert_rejected_in_pose(result, steps, "multiple_swings", rules)
     assert len(fake_estimator) == 1
+    assert _checks(result) == [*CLEAN_CHECKS[:4], ("swing", "fail", "More than one swing")]
 
 
 def test_unorderable_events_stop_the_events_step(
@@ -445,6 +487,8 @@ def test_unorderable_events_stop_the_events_step(
     result, steps = _run(make_clip("u.mp4", fps=120, frames=SWING_FRAMES), rules, tmp_path / "out")
     label = rules.reasons["no_swing"].label
     assert [r.code for r in result.reasons] == ["no_swing"]
+    # the coarse checks passed; the events step's no_swing turns the swing check into a fail
+    assert _checks(result) == [*CLEAN_CHECKS[:4], ("swing", "fail", "No swing found")]
     assert result.main_finding == "cannot_analyse"
     _assert_empty_later_sections(result)
     assert steps == [
@@ -464,3 +508,96 @@ def test_unknown_event_detector_fails_before_the_clip_is_read(
     with pytest.raises(EngineConfigError, match="EVENT_DETECTOR"):
         analyse(tmp_path / "missing.mp4", rules, tmp_path / "out")
     assert fake_estimator == []
+
+
+# --------------------------------------------------------------------------- Story 2.7: clip checks
+
+
+def _assert_pose_rejection(result: AnalysisResult, steps: Steps, codes: list[str], rules: RuleTable) -> None:
+    """Rejected in pose with exactly `codes`, each with its rules.yaml guide step and copy."""
+    assert [r.code for r in result.reasons] == codes
+    for r in result.reasons:
+        reason = rules.reasons[r.code]
+        assert (r.guide_step, r.detail) == (reason.guide_step, reason.detail)
+    assert result.main_finding == "cannot_analyse"
+    _assert_empty_later_sections(result)
+    assert steps == [
+        ("pose", "running", None),
+        ("pose", "stopped", result.reasons[0].label),
+        *[(s, "skipped", None) for s in STEP_IDS[1:]],
+    ]
+    assert [c.key for c in result.clip_checks] == CHECK_KEYS
+
+
+def test_24_fps_face_on_feet_cut_clip_gets_every_reason_in_check_order(
+    make_clip: MakeClip,
+    rules: RuleTable,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_estimator: list[FakeEstimator],
+) -> None:
+    monkeypatch.setattr(FakeEstimator, "face_on", True)
+    monkeypatch.setattr(FakeEstimator, "feet_cut", True)
+    result, steps = _run(make_clip("fo24.mp4", fps=24, frames=60), rules, tmp_path / "out")
+    _assert_pose_rejection(result, steps, ["not_dtl", "body_out_of_frame", "fps_below_30"], rules)
+    assert [r.guide_step for r in result.reasons] == ["view", "framing", "frame-rate"]
+    assert result.reasons[2].label == "Filmed at 24 fps"
+    # no body scale without the ankles: the swing count is not checked, so no no_swing
+    assert _checks(result) == [
+        ("view", "fail", "Face-on view"),
+        ("framing", "fail", "Body out of frame"),
+        ("fps", "fail", "24 fps"),
+        ("light", "pass", "Good light, sharp frames"),
+        ("swing", "warn", "Swing not checked"),
+    ]
+    assert len(fake_estimator) == 1  # coarse pass only
+
+
+@pytest.mark.parametrize("source", ["dark", "flat"])
+def test_dark_or_flat_clip_is_too_dark_or_blurred(
+    make_clip: MakeClip,
+    rules: RuleTable,
+    tmp_path: Path,
+    source: str,
+    fake_estimator: list[FakeEstimator],
+) -> None:
+    result, steps = _run(make_clip(f"{source}.mp4", frames=SWING_FRAMES, source=source), rules, tmp_path / "out")
+    _assert_pose_rejection(result, steps, ["too_dark_or_blurred"], rules)
+    assert result.reasons[0].guide_step == "one-swing-light"
+    assert _checks(result) == [*CLEAN_CHECKS[:3], ("light", "fail", "Too dark or blurred"), CLEAN_CHECKS[4]]
+    assert len(fake_estimator) == 1  # no window pass on a rejected clip
+
+
+def test_hands_out_of_frame_is_club_out_of_frame(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(FakeEstimator, "hands_out", True)
+    result, steps = _run(make_clip("hands.mp4", frames=SWING_FRAMES), rules, tmp_path / "out")
+    _assert_pose_rejection(result, steps, ["club_out_of_frame"], rules)
+    assert result.reasons[0].guide_step == "framing"
+    assert _check(result, "framing") == ("fail", "Hands out of frame")
+    assert _check(result, "swing") == ("pass", "One swing found")
+
+
+def test_face_on_clip_is_not_dtl(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(FakeEstimator, "face_on", True)
+    result, steps = _run(make_clip("face.mp4", frames=SWING_FRAMES), rules, tmp_path / "out")
+    _assert_pose_rejection(result, steps, ["not_dtl"], rules)
+    assert _checks(result) == [("view", "fail", "Face-on view"), *CLEAN_CHECKS[1:]]
+
+
+def test_no_person_is_body_out_of_frame_only(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(FakeEstimator, "nobody", True)
+    result, steps = _run(make_clip("empty.mp4", frames=SWING_FRAMES), rules, tmp_path / "out")
+    _assert_pose_rejection(result, steps, ["body_out_of_frame"], rules)
+    assert _checks(result) == [
+        ("view", "warn", "View not checked"),
+        ("framing", "fail", "Body out of frame"),
+        CLEAN_CHECKS[2],
+        CLEAN_CHECKS[3],
+        ("swing", "warn", "Swing not checked"),
+    ]

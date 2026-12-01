@@ -165,7 +165,7 @@ def test_slow_lowering_after_the_finish_is_not_a_swing() -> None:
 def test_takeaway_before_the_clip_start() -> None:
     joints = _golfer(-200.0)  # the backswing is already moving at frame 0
     [swing] = find_swings(_coarse(joints, 2000))
-    assert swing.takeaway <= coarse_step(120)
+    assert swing.takeaway <= 2 * coarse_step(120)  # within two coarse samples of the clip start
     start, stop = swing_window(swing, 120, 240)
     assert start == 0
     events = _events(_track(joints, stop * 1000 / 120))

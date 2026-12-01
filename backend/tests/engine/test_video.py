@@ -250,3 +250,17 @@ def test_pose_frames_raise_undecodable_when_ffmpeg_reads_nothing(make_clip: Make
     junk.write_bytes(os.urandom(4096))
     with pytest.raises(UndecodableError, match="ffmpeg"):
         list(VideoReader(junk, probe=probe).pose_frames(1280))
+
+
+def test_frame_light_of_black_flat_and_testsrc_frames(make_clip: MakeClip) -> None:
+    from aicoach_engine.adapters.video_cv import frame_light
+
+    black = frame_light(np.zeros((48, 64, 3), dtype=np.uint8))
+    assert (black.luma, black.sharpness) == (0.0, 0.0)
+    grey = frame_light(np.full((48, 64, 3), 128, dtype=np.uint8))
+    assert grey.luma == pytest.approx(128.0)
+    assert grey.sharpness == 0.0  # flat: nothing sharp
+    frame = next(VideoReader(make_clip("light.mp4", fps=30, frames=2)).pose_frames(1280))
+    test = frame_light(frame.image)  # testsrc: mid luma, sharp edges
+    assert 80 < test.luma < 180
+    assert test.sharpness > 1000

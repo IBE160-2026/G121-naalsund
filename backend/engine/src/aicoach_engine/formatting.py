@@ -9,6 +9,9 @@ the app, the explanation and the chat show these strings as they are.
 - `frames` 3 -> "3 frames", 1 -> "1 frame"
 - `fps` 119.6 -> "120 fps" (whole number)
 
+Clip checks (Story 2.7) get fixed English copy from `format_check(key, variant)`;
+the fps check keeps `format_display(fps, "fps")`.
+
 Rounding is half-up (half away from zero), done in decimal so 0.075 stays 0.075,
 and a value that rounds to zero never shows as "-0".
 """
@@ -20,7 +23,7 @@ from math import isfinite
 from numbers import Integral, Real
 from typing import Literal
 
-__all__ = ["DisplayUnit", "format_display", "fps_number"]
+__all__ = ["CHECK_DISPLAYS", "DisplayUnit", "format_check", "format_display", "fps_number"]
 
 DisplayUnit = Literal["body_height_ratio", "deg", "ms", "frames", "fps"]
 
@@ -64,3 +67,34 @@ def format_display(value: float, unit: DisplayUnit) -> str:
 def fps_number(fps: float) -> str:
     """The fps as a whole number, for the `{fps}` placeholder in the rule table's copy."""
     return str(_round(_decimal(fps), 0))
+
+
+# (check key, variant) -> display; the variant is the outcome or, for a fail, its kind.
+CHECK_DISPLAYS: dict[tuple[str, str], str] = {
+    ("view", "pass"): "Down the line view",
+    ("view", "fail"): "Face-on view",
+    ("view", "warn"): "View not checked",
+    ("framing", "pass"): "Whole body and hands in frame",
+    ("framing", "body"): "Body out of frame",
+    ("framing", "hands"): "Hands out of frame",
+    ("framing", "body_and_hands"): "Body and hands out of frame",
+    ("light", "pass"): "Good light, sharp frames",
+    ("light", "fail"): "Too dark or blurred",
+    ("light", "warn"): "Light not checked",
+    ("swing", "pass"): "One swing found",
+    ("swing", "none"): "No swing found",
+    ("swing", "many"): "More than one swing",
+    ("swing", "warn"): "Swing not checked",
+}
+
+
+def format_check(key: str, variant: str) -> str:
+    """The display of a clip check (`view`, `framing`, `light`, `swing`) for one variant.
+
+    view: pass | fail | warn; framing: pass | body | hands | body_and_hands;
+    light: pass | fail | warn; swing: pass | none | many | warn.
+    """
+    try:
+        return CHECK_DISPLAYS[(key, variant)]
+    except KeyError:
+        raise ValueError(f"no display for clip check {key!r} variant {variant!r}") from None
