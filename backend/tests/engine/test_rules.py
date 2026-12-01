@@ -254,7 +254,10 @@ def test_no_other_engine_module_reads_the_rule_file() -> None:
         if path.name == "rules.py" and path.parent == ENGINE_PKG:
             continue
         source = path.read_text(encoding="utf-8")
-        for needle in ("rules.yaml", "yaml.", "import yaml", "safe_load"):
+        # models.py parses the model MANIFEST.yaml (Story 2.5), never the rule file
+        needles = ("rules.yaml",) if path.name == "models.py" and path.parent == ENGINE_PKG else (
+            "rules.yaml", "yaml.", "import yaml", "safe_load")  # fmt: skip
+        for needle in needles:
             if needle in source:
                 offenders.append(f"{path.relative_to(ENGINE_PKG)}: {needle}")
     assert offenders == []

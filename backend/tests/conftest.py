@@ -2,6 +2,8 @@
 
 Tests run against a temp-file SQLite database (aiosqlite) by default. Tests marked
 `pg` run against Postgres and are skipped unless TEST_DATABASE_URL is set.
+Tests marked `models` run the real pose model and are skipped unless MODELS_DIR
+holds its file.
 """
 
 import os
@@ -21,13 +23,24 @@ def _reset_caches() -> None:
     db.get_engine.cache_clear()
 
 
+MODEL_FILE = "pose_landmarker_full.task"  # the MANIFEST.yaml model the `models` tests run
+
+
+def _models_present() -> bool:
+    models_dir = os.environ.get("MODELS_DIR")
+    return bool(models_dir) and (Path(models_dir) / MODEL_FILE).is_file()
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    if os.environ.get("TEST_DATABASE_URL"):
-        return
-    skip_pg = pytest.mark.skip(reason="TEST_DATABASE_URL not set")
+    skip_pg = None if os.environ.get("TEST_DATABASE_URL") else pytest.mark.skip(reason="TEST_DATABASE_URL not set")
+    skip_models = (
+        None if _models_present() else pytest.mark.skip(reason=f"MODELS_DIR does not hold {MODEL_FILE}")
+    )
     for item in items:
-        if "pg" in item.keywords:
+        if skip_pg is not None and "pg" in item.keywords:
             item.add_marker(skip_pg)
+        if skip_models is not None and item.get_closest_marker("models") is not None:
+            item.add_marker(skip_models)
 
 
 @pytest.fixture

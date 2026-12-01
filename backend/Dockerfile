@@ -20,11 +20,15 @@ COPY pyproject.toml uv.lock .python-version ./
 COPY engine/pyproject.toml engine/pyproject.toml
 RUN uv sync --frozen --no-dev --no-install-workspace
 
+# Pose model files listed in models/MANIFEST.yaml are fetched here, once, and
+# SHA-256 checked; a mismatch fails the build (AD-13). Never fetched at runtime.
+# Own layer before the source, so a code change does not re-download them.
+COPY models/MANIFEST.yaml models/MANIFEST.yaml
+COPY scripts/fetch_models.py scripts/fetch_models.py
+RUN /app/.venv/bin/python scripts/fetch_models.py --manifest models/MANIFEST.yaml --dest /app/models
+
 COPY . .
 RUN uv sync --frozen --no-dev
-
-# Pose model files listed in models/MANIFEST.yaml are fetched here once the
-# week-1 spike fills it (AD-13). Until then the folder only holds the manifest.
 
 ENV PATH="/app/.venv/bin:$PATH" \
     MODELS_DIR=/app/models

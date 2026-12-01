@@ -1,7 +1,7 @@
 """Engine test fixtures: synthetic clips built with the `ffmpeg` command line.
 
 No real clips or models are needed. Tests that use `make_clip` skip when
-`ffmpeg` is not on PATH.
+`ffmpeg` is not on PATH. `analyse()` gets a fake pose estimator (autouse).
 """
 
 from __future__ import annotations
@@ -11,7 +11,10 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
 import pytest
+from aicoach_engine import pipeline
+from aicoach_engine.pose import Joint, JointPoint
 
 REPO_ROOT = Path(__file__).parents[3]
 RULES_PATH = REPO_ROOT / "config" / "rules.yaml"
@@ -70,3 +73,49 @@ def make_clip(tmp_path_factory: pytest.TempPathFactory) -> MakeClip:
         return out
 
     return make
+
+
+# --------------------------------------------------------------------------- pose
+
+
+class FakeEstimator:
+    """A pose estimator with no model: one standing person, recorded calls."""
+
+    name = "fake"
+
+    def __init__(self, config: object) -> None:
+        self.config = config
+        self.shapes: list[tuple[int, ...]] = []
+        self.t_ms: list[float] = []
+        self.closed = False
+
+    def estimate(self, rgb: np.ndarray, t_ms: float) -> dict[Joint, JointPoint]:
+        self.shapes.append(rgb.shape)
+        self.t_ms.append(t_ms)
+        return {
+            Joint.nose: JointPoint(0.5, 0.1, 0.99),
+            Joint.l_ankle: JointPoint(0.45, 0.9, 0.99),
+            Joint.r_ankle: JointPoint(0.55, 0.9, 0.99),
+        }
+
+    def close(self) -> None:
+        self.closed = True
+
+
+@pytest.fixture(autouse=True)
+def fake_estimator(monkeypatch: pytest.MonkeyPatch) -> list[FakeEstimator]:
+    """Every engine test gets `FakeEstimator`s instead of real pose models.
+
+    The list holds each estimator `analyse()` created. A test that needs the real
+    factory sets `aicoach_engine.pipeline.create_estimator` back to
+    `aicoach_engine.pose.create_estimator` with `monkeypatch`.
+    """
+    made: list[FakeEstimator] = []
+
+    def create(config: object) -> FakeEstimator:
+        estimator = FakeEstimator(config)
+        made.append(estimator)
+        return estimator
+
+    monkeypatch.setattr(pipeline, "create_estimator", create)
+    return made

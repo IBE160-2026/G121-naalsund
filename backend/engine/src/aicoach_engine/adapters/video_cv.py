@@ -62,6 +62,16 @@ def _normalise_rotation(meta: float) -> Rotation:
     return cast(Rotation, (round(meta / 90.0) * 90) % 360)
 
 
+def _scale_down(image: npt.NDArray[np.uint8], long_side: int) -> npt.NDArray[np.uint8]:
+    h, w = image.shape[:2]
+    longest = max(h, w)
+    if longest <= long_side:
+        return image
+    scale = long_side / longest
+    size = (max(1, round(w * scale)), max(1, round(h * scale)))
+    return cast(npt.NDArray[np.uint8], cv2.resize(image, size, interpolation=cv2.INTER_AREA))
+
+
 class VideoReader:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
@@ -125,8 +135,11 @@ class VideoReader:
         )
         return self._probe
 
-    def frames(self, start: int = 0, stop: int | None = None) -> Iterator[Frame]:
+    def frames(self, start: int = 0, stop: int | None = None, long_side: int | None = None) -> Iterator[Frame]:
         """Yield upright frames `start <= frame_index < stop` (all to the end if `stop` is None).
+
+        With `long_side`, frames whose long side is larger are scaled down (after
+        rotation, aspect kept, `INTER_AREA`) so the long side is `long_side` px.
 
         Frames before `start` are grabbed (decoded) but not converted, so
         `frame_index` and `t_ms` always count from the first frame of the stream.
@@ -153,6 +166,8 @@ class VideoReader:
                         return
                     if code is not None:
                         image = cv2.rotate(image, code)
+                    if long_side is not None:
+                        image = _scale_down(image, long_side)
                     yield Frame(frame_index=index, t_ms=pos - first, image=image)
                 index += 1
         finally:

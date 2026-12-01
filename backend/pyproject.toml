@@ -36,6 +36,7 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 markers = [
     "pg: needs Postgres via TEST_DATABASE_URL",
+    "models: runs the real pose models (needs MODELS_DIR with the files)",
 ]
 
 [dependency-groups]
@@ -67,4 +68,14 @@ forbidden_modules = [
     "jwt",
     "httpx",
     "pydantic_ai",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the engine's adapters import the pose libraries mediapipe and rtmlib (AD-13)"
+type = "forbidden"
+source_modules = ["aicoach_engine"]
+forbidden_modules = ["mediapipe", "rtmlib"]
+ignore_imports = [
+    "aicoach_engine.adapters.** -> mediapipe",
+    "aicoach_engine.adapters.** -> rtmlib",
 ]

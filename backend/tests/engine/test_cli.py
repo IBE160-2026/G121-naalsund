@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from aicoach_engine import AnalysisResult, cli
+from aicoach_engine import AnalysisResult, cli, load_rules
 
 from .conftest import REPO_ROOT, RULES_PATH, MakeClip
 
@@ -149,14 +149,27 @@ def _script() -> str:
 
 
 def test_installed_script_prints_utf8_json(make_clip: MakeClip, tmp_path: Path) -> None:
-    clip = make_clip("c60.mp4", fps=60, frames=6)  # the fps warning has an em dash
+    # a rejection loads no pose model, so the subprocess needs no MODELS_DIR
+    clip = make_clip("c24.mp4", fps=24, frames=6)
+    # a temp copy of the rule table whose rejection label has an em dash
+    original = 'label: "Filmed at {fps} fps"'
+    source = RULES_PATH.read_text(encoding="utf-8")
+    assert source.count(original) == 1
+    rules_dir = tmp_path / "rules"
+    rules_dir.mkdir()
+    rules_copy = rules_dir / "rules.yaml"
+    rules_copy.write_text(source.replace(original, 'label: "Filmed at {fps} fps — too slow"'), encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k not in ENGINE_ENV}
     env.update(TMP=str(tmp_path), TEMP=str(tmp_path), TMPDIR=str(tmp_path))
-    run = subprocess.run([_script(), "analyse", str(clip), "--rules", str(RULES_PATH)],
+    run = subprocess.run([_script(), "analyse", str(clip), "--rules", str(rules_copy)],
                          capture_output=True, env=env, cwd=tmp_path, check=False)  # fmt: skip
     assert run.returncode == 0, run.stderr
-    result = AnalysisResult.model_validate_json(run.stdout.decode("utf-8"))
-    assert result.fps_warning == "Filmed at 60 fps — nothing can be rated 'high'."
+    text = run.stdout.decode("utf-8")  # stdout is UTF-8 whatever the console code page
+    result = AnalysisResult.model_validate_json(text)
+    assert result.main_finding == "cannot_analyse"
+    assert [(r.code, r.label) for r in result.reasons] == [("fps_below_30", "Filmed at 24 fps — too slow")]
+    assert "—" in json.loads(text)["reasons"][0]["label"]
+    assert json.loads(text)["reasons"][0]["detail"] == load_rules(rules_copy).reasons["fps_below_30"].detail
     made = [p for p in tmp_path.iterdir() if p.name.startswith("aicoach-")]
     assert len(made) == 1
     assert str(made[0]) in run.stderr.decode("utf-8", errors="replace")

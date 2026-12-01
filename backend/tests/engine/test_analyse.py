@@ -1,4 +1,4 @@
-"""Story 2.4: ingest and analyse() (FR-8 decodability and fps, AD-6 steps)."""
+"""Stories 2.4/2.5: ingest, the pose step and analyse() (FR-8 decodability and fps, AD-6 steps)."""
 
 from __future__ import annotations
 
@@ -6,10 +6,19 @@ import os
 from pathlib import Path
 
 import pytest
-from aicoach_engine import STEP_IDS, AnalysisResult, RuleTable, analyse, load_rules
+from aicoach_engine import (
+    STEP_IDS,
+    AnalysisResult,
+    RuleTable,
+    analyse,
+    load_rules,
+    pipeline,
+    pose,
+)
 from aicoach_engine.config import EngineConfig, EngineConfigError
+from aicoach_engine.models import DEFAULT_MANIFEST, ModelFileError
 
-from .conftest import RULES_PATH, MakeClip
+from .conftest import RULES_PATH, FakeEstimator, MakeClip
 
 
 @pytest.fixture(scope="module")
@@ -52,9 +61,16 @@ def _assert_empty_later_sections(result: AnalysisResult) -> None:
     assert result.explanation is None
 
 
-def test_120_fps_vfr_clip(make_clip: MakeClip, rules: RuleTable, tmp_path: Path) -> None:
+def test_120_fps_vfr_clip(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, fake_estimator: list[FakeEstimator]
+) -> None:
     clip = make_clip("vfr.mp4", fps=120, frames=60, slow_head=15)
     result, steps = _run(clip, rules, tmp_path / "out")
+    # the pose step ran the estimator once per frame, in order, on upright RGB frames, then closed it
+    [estimator] = fake_estimator
+    assert estimator.shapes == [(48, 64, 3)] * 60
+    assert estimator.t_ms == sorted(estimator.t_ms) and estimator.t_ms[0] == 0
+    assert estimator.closed
     assert result.schema_version == 1
     assert result.clip is not None
     assert result.clip.fps == 120
@@ -94,8 +110,11 @@ def test_fps_thresholds(make_clip: MakeClip, rules: RuleTable, tmp_path: Path, f
     assert (result.main_finding == "cannot_analyse") is (outcome == "fail")
 
 
-def test_24_fps_clip_is_rejected(make_clip: MakeClip, rules: RuleTable, tmp_path: Path) -> None:
+def test_24_fps_clip_is_rejected(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, fake_estimator: list[FakeEstimator]
+) -> None:
     result, steps = _run(make_clip("c24.mp4", fps=24, frames=12), rules, tmp_path / "out")
+    assert fake_estimator == []  # a rejected clip never loads a model
     assert result.main_finding == "cannot_analyse"
     assert [r.model_dump() for r in result.reasons] == [
         {
@@ -133,11 +152,14 @@ def _assert_undecodable(result: AnalysisResult, rules: RuleTable, steps: Steps) 
     assert len(steps) == 2 + len(STEP_IDS) - 1
 
 
-def test_random_bytes_are_rejected_as_undecodable(rules: RuleTable, tmp_path: Path) -> None:
+def test_random_bytes_are_rejected_as_undecodable(
+    rules: RuleTable, tmp_path: Path, fake_estimator: list[FakeEstimator]
+) -> None:
     junk = tmp_path / "junk.mov"
     junk.write_bytes(os.urandom(8192))
     result, steps = _run(junk, rules, tmp_path / "out")
     _assert_undecodable(result, rules, steps)
+    assert fake_estimator == []
 
 
 def test_one_frame_clip_is_rejected_as_undecodable(make_clip: MakeClip, rules: RuleTable, tmp_path: Path) -> None:
@@ -195,11 +217,80 @@ def test_missing_clip_raises(rules: RuleTable, tmp_path: Path) -> None:
 
 
 def test_pose_backend_comes_from_the_engine_config(
-    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    make_clip: MakeClip,
+    rules: RuleTable,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_estimator: list[FakeEstimator],
 ) -> None:
     monkeypatch.setenv("POSE_BACKEND", "rtmpose")
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path / "models"))
     result = analyse(make_clip("p.mp4", fps=120, frames=6), rules, tmp_path / "out")
     assert result.pose_backend == "rtmpose"
+    [estimator] = fake_estimator
+    assert estimator.config == EngineConfig("rtmpose", tmp_path / "models", "wrist")
+
+
+def test_pose_runs_on_frames_scaled_to_the_long_side(
+    make_clip: MakeClip,
+    rules: RuleTable,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_estimator: list[FakeEstimator],
+) -> None:
+    monkeypatch.setattr(pipeline, "POSE_LONG_SIDE", 32)
+    result = analyse(make_clip("s.mp4", fps=120, frames=4), rules, tmp_path / "out")
+    [estimator] = fake_estimator
+    assert estimator.shapes == [(24, 32, 3)] * 4
+    assert result.clip is not None and (result.clip.width, result.clip.height) == (64, 48)  # full size recorded
+
+
+def test_unknown_backend_fails_before_the_clip_is_read(
+    rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_estimator: list[FakeEstimator]
+) -> None:
+    monkeypatch.setenv("POSE_BACKEND", "openpose")
+    # the clip does not even exist: the config error comes first
+    with pytest.raises(EngineConfigError, match="mediapipe, rtmpose"):
+        analyse(tmp_path / "missing.mp4", rules, tmp_path / "out")
+    assert fake_estimator == []
+
+
+def test_missing_model_file_raises_with_the_real_factory(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pipeline, "create_estimator", pose.create_estimator)
+    empty = tmp_path / "models"
+    empty.mkdir()
+    monkeypatch.setenv("MODELS_DIR", str(empty))
+    with pytest.raises(ModelFileError) as info:
+        analyse(make_clip("m.mp4", fps=120, frames=6), rules, tmp_path / "out")
+    assert "pose_landmarker_full.task" in str(info.value)
+    assert str(DEFAULT_MANIFEST) in str(info.value)
+
+
+def test_rejection_loads_no_model_with_the_real_factory(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pipeline, "create_estimator", pose.create_estimator)
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path / "no-models"))
+    result = analyse(make_clip("r.mp4", fps=24, frames=6), rules, tmp_path / "out")
+    assert result.main_finding == "cannot_analyse"
+
+
+def test_estimator_is_closed_when_pose_fails(
+    make_clip: MakeClip,
+    rules: RuleTable,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_estimator: list[FakeEstimator],
+) -> None:
+    def boom(*_: object, **__: object) -> None:
+        raise RuntimeError("pose failed")
+
+    monkeypatch.setattr(pipeline, "run_pose", boom)
+    with pytest.raises(RuntimeError, match="pose failed"):
+        analyse(make_clip("f.mp4", fps=120, frames=6), rules, tmp_path / "out")
+    assert [e.closed for e in fake_estimator] == [True]
 
 
 def test_engine_config() -> None:

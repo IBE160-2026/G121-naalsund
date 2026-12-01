@@ -138,3 +138,14 @@ def test_engine_has_no_extension_duration_or_ffprobe_checks() -> None:
         source = path.read_text(encoding="utf-8")
         assert "ffprobe" not in source, path
         assert not re.search(r"\.suffix|endswith\(\s*['\"]\.(mp4|mov)", source, re.IGNORECASE), path
+
+
+def test_frames_can_be_scaled_to_a_long_side(make_clip: MakeClip) -> None:
+    landscape = VideoReader(make_clip("l.mp4", fps=120, frames=3, size=(64, 48)))
+    assert [f.image.shape for f in landscape.frames(long_side=32)] == [(24, 32, 3)] * 3
+    assert [f.image.shape for f in landscape.frames(long_side=1280)] == [(48, 64, 3)] * 3  # never scaled up
+    # scaled after rotation: the upright portrait frame keeps its aspect
+    portrait = VideoReader(make_clip("p.mp4", fps=120, frames=3, size=(64, 48), rotation=-90))
+    frames = list(portrait.frames(long_side=32))
+    assert [f.image.shape for f in frames] == [(32, 24, 3)] * 3
+    assert [f.frame_index for f in frames] == [0, 1, 2]

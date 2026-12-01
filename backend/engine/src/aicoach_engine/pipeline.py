@@ -1,7 +1,9 @@
 """`analyse()`: the engine's one entry point (AD-5, AD-6).
 
-Pipeline: ingest -> pose -> events -> measurements -> rules -> evidence. Story
-2.4 runs ingest (inside the `pose` step); Stories 2.5-2.10 add the rest.
+Pipeline: ingest -> pose -> events -> measurements -> rules -> evidence. The
+`pose` step runs ingest (Story 2.4) and, for a readable clip, the pose estimator
+on every frame scaled to a 1280 px long side, then `to_px` + `smooth` (Story
+2.5); Stories 2.6-2.10 add the rest. A rejected clip never loads a model.
 
 Progress goes through `on_step(step, state, detail, partial_evidence)` (AD-5);
 `partial_evidence` is the evidence known so far (empty until Story 2.10):
@@ -19,9 +21,11 @@ from collections.abc import Callable
 from pathlib import Path
 from time import perf_counter
 
+from aicoach_engine.adapters.video_cv import VideoReader
 from aicoach_engine.config import EngineConfig
 from aicoach_engine.formatting import format_display
 from aicoach_engine.ingest import ingest
+from aicoach_engine.pose import PixelTrack, create_estimator, run_pose, smooth, to_px
 from aicoach_engine.result import (
     STEP_IDS,
     AnalysisResult,
@@ -33,7 +37,9 @@ from aicoach_engine.result import (
 )
 from aicoach_engine.rules import RuleTable
 
-__all__ = ["OnStep", "analyse"]
+__all__ = ["POSE_LONG_SIDE", "OnStep", "analyse"]
+
+POSE_LONG_SIDE = 1280  # frames are scaled to this long side before pose (spike, AD-13)
 
 OnStep = Callable[[StepId, StepState, str | None, list[EvidenceItem]], None]
 
@@ -60,9 +66,20 @@ def analyse(
     report("pose", "running")
     started = perf_counter()
     outcome = ingest(video_path, rules)
+    probe = outcome.probe
+
+    track: PixelTrack | None = None  # smoothed pixel joints; Story 2.6 reads it
+    if not outcome.rejected:
+        assert probe is not None
+        estimator = create_estimator(config)
+        try:
+            frames = VideoReader(video_path).frames(long_side=POSE_LONG_SIDE)
+            sequence = run_pose(estimator, frames, probe.width, probe.height)
+        finally:
+            estimator.close()
+        track = smooth(to_px(sequence, probe.fps))
     timings = [StepTiming(step="pose", ms=round((perf_counter() - started) * 1000, 1))]
 
-    probe = outcome.probe
     clip = (
         ClipInfo(
             fps=probe.fps,
@@ -84,6 +101,7 @@ def analyse(
         assert probe is not None
         report("pose", "done", f"Read {probe.frame_count} frames at {format_display(probe.fps, 'fps')}")
         main_finding = None  # set by Story 2.9 (a fault key or "no_fault")
+        del track  # consumed by Story 2.6 (events)
 
     return AnalysisResult(
         clip=clip,
