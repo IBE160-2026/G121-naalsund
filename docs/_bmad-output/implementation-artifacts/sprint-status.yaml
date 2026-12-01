@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 01:40
-last_updated: 12-01-2026 13:38
+last_updated: 12-01-2026 17:41
 project: AIcoach
 project_key: NOKEY
 tracking_system: file-system
@@ -46,7 +46,7 @@ development_status:
   1-8-delete-my-account: backlog
   epic-1-retrospective: optional
 
-  epic-2: in-progress
+  epic-2: done
   2-1-run-the-week-1-spike-and-record-the-pose-backend-decision: done
   2-2-define-the-rule-table-in-rules-yaml-with-one-loader: done
   2-3-film-and-label-the-tuning-and-evaluation-sets: done
@@ -58,7 +58,7 @@ development_status:
   2-9-decide-verified-possible-and-absent-faults-and-pick-the-obse: done
   2-10-build-the-fault-chain-evidence-ids-key-frames-and-overlays: done
   2-11-score-the-engine-with-eval-and-bench: done
-  2-12-tune-thresholds-and-decide-over-the-top-vs-sway-by-2026-12-0: in-progress
+  2-12-tune-thresholds-and-decide-over-the-top-vs-sway-by-2026-12-0: done
   epic-2-retrospective: optional
 
   epic-3: backlog
