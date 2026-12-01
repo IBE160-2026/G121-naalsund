@@ -11,6 +11,10 @@
 #   3 in -> 0.044, 6 in -> 0.087. Over the top has no potential value in the
 #   source, so it starts at half the fault value (0.022).
 # All thresholds are tuned only on the tuning split (OQ3, AD-24).
+# Tuned 2026-12-01 (Story 2.12): container `aicoach-engine tune --split tuning`
+#   (mediapipe, eval/reports/2026-12-01-tune-tuning.txt), each active fault's `fault`
+#   set by the printed selection rule and `potential` = half of it; rows whose chosen
+#   value is the starting value keep it.
 #
 # Outcome rule: strictly past `fault` -> verified; past `potential` -> possible;
 # otherwise absent. direction `above`: larger is worse; `below`: smaller is worse.
@@ -24,8 +28,8 @@ faults:
       label: Hip movement toward the ball
       unit: body_height_ratio
     thresholds:
-      potential: 0.044   # 3 in (addendum §B)
-      fault: 0.087       # 6 in (addendum §B)
+      potential: 0.047   # half the fault value (Story 2.12)
+      fault: 0.094       # tune 2026-12-01: chosen, score 1 (addendum §B start 0.087, 6 in)
     direction: above
     key_frames: [address, impact]
     cause: Restricted hip rotation
@@ -53,8 +57,8 @@ faults:
       label: Posture change in the downswing
       unit: degrees
     thresholds:
-      potential: 5       # addendum §B
-      fault: 10          # addendum §B
+      potential: 14.8    # half the fault value (Story 2.12)
+      fault: 29.5        # tune 2026-12-01: past the largest value, not separable (addendum §B start 10)
     direction: above
     key_frames: [address, impact]
     cause: Weak hip hinge or tight hamstrings
@@ -83,7 +87,7 @@ faults:
       unit: body_height_ratio
     thresholds:
       potential: 0.022   # half the fault value (no potential in addendum §B)
-      fault: 0.044       # 3 in (addendum §B)
+      fault: 0.044       # 3 in (addendum §B); tune 2026-12-01: chosen = current, 2 of 2
     direction: above
     key_frames: [top, impact]
     cause: Upper body starts the downswing

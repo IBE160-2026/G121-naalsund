@@ -1,0 +1,87 @@
+AIcoach evaluation report: split tuning
+Date: 2026-12-01T13:13:12+00:00
+Rules hash: d68f31f4bf45a59867dbe5bd51ad2457738fee3a62cd73d261751187a36561aa
+Pose backend: mediapipe
+EVENT_DETECTOR: wrist
+Schema version: 1
+Clips: 9
+
+Per clip (event errors in frames, detected - labelled)
+- tuning/early-extension/IMG_3359.MOV
+    labelled: early_extension
+    faults: early_extension verified (low), loss_of_posture possible (medium), over_the_top absent
+    main_finding: early_extension
+    events: address -11, top +0, impact +1
+- tuning/early-extension/IMG_3362.MOV
+    labelled: early_extension
+    faults: early_extension possible (medium), loss_of_posture possible (medium), over_the_top absent
+    main_finding: no_fault
+    events: address +2, top +1, impact +0
+- tuning/loss-of-posture/IMG_3365.MOV
+    labelled: loss_of_posture
+    faults: early_extension possible (medium), loss_of_posture possible (low), over_the_top absent
+    main_finding: no_fault
+    events: address +2, top +1, impact +0
+- tuning/loss-of-posture/IMG_3366.MOV
+    labelled: loss_of_posture
+    faults: early_extension possible (low), loss_of_posture possible (low), over_the_top absent
+    main_finding: no_fault
+    events: address -6, top +1, impact +0
+- tuning/over-the-top/IMG_3353.MOV
+    labelled: over_the_top
+    faults: early_extension possible (low), loss_of_posture absent, over_the_top verified (medium)
+    main_finding: over_the_top
+    events: address -28, top +3, impact +2
+- tuning/over-the-top/IMG_3356.MOV
+    labelled: over_the_top
+    faults: early_extension possible (low), loss_of_posture possible (medium), over_the_top verified (medium)
+    main_finding: over_the_top
+    events: address +0, top +4, impact +0
+- tuning/ren/IMG_3373.MOV
+    labelled: clean
+    faults: early_extension absent, loss_of_posture possible (medium), over_the_top possible (medium)
+    main_finding: no_fault
+    events: address +16, top +0, impact +0
+- tuning/sway/IMG_3371.MOV
+    labelled: sway
+    faults: early_extension absent, loss_of_posture possible (low), over_the_top possible (medium)
+    main_finding: no_fault
+    events: address -20, top +2, impact +1
+- tuning/sway/IMG_3372.MOV
+    labelled: sway
+    faults: early_extension absent, loss_of_posture possible (low), over_the_top possible (low)
+    main_finding: no_fault
+    events: address -13, top +2, impact +1
+
+Missing
+- none
+
+Errors
+- none
+
+Events (FR-6)
+- impact within ±1 and top within ±2 frames: 7 of 9 clips with detected events
+- address (described only, 9 clips, labelled address 0 left out): median |error| 11, max |error| 28
+
+SM-1 detection (verified of labelled; possible does not count): not met
+- early_extension: 1 of 2, not met, fewer than 3 clips
+- loss_of_posture: 0 of 2, not met, fewer than 3 clips
+- over_the_top: 2 of 2, not met, fewer than 3 clips
+
+SM-2 clean clips with main_finding no_fault: 1 of 1, not met (fewer than 3 clips)
+
+SM-3 no forced fit (faults outside the decided ones): 2 of 2 clean, met
+- tuning/sway/IMG_3371.MOV (sway): pass
+- tuning/sway/IMG_3372.MOV (sway): pass
+
+SM-4 complete early-extension result: 1 of 2 complete, met
+- tuning/early-extension/IMG_3359.MOV: fault verified present, measurement hip_toward_ball present, fault band present, chain (3 links) present, key frames present, drill present, mobility present
+- tuning/early-extension/IMG_3362.MOV: fault verified absent, measurement hip_toward_ball present, fault band present, chain (3 links) absent, key frames present, drill absent, mobility absent
+  Note: explanation is filled by the app (Epic 4), not the engine.
+
+SM-5 band calibration (correct of verified): counts only
+- high: 0 of 0
+- medium: 2 of 2
+- low: 1 of 1
+
+SM-6 rejections: 0 of 0 pass, not met (no clips)
