@@ -2,7 +2,8 @@
 
 Pipeline: ingest -> pose -> events -> measurements -> rules -> evidence.
 
-- `pose` runs ingest (Story 2.4); an `undecodable` clip stops there and never
+- `pose` runs `window_pose` (shared with the `tune` tool, Story 2.12): ingest
+  (Story 2.4); an `undecodable` clip stops there and never
   loads a model. Every other clip (fps < 30 included) gets a coarse pose pass
   at about `COARSE_RATE_HZ` samples per second (Story 2.6), which also records
   each frame's light statistics as it streams into pose (no second decode),
@@ -53,6 +54,7 @@ The engine never reports `explanation` running or done and always leaves
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 from time import perf_counter
 
@@ -70,7 +72,15 @@ from aicoach_engine.evidence import (
     with_practice,
 )
 from aicoach_engine.formatting import format_display
-from aicoach_engine.ingest import clip_checks, coarse_step, find_swings, ingest, swing_check, swing_window
+from aicoach_engine.ingest import (
+    IngestOutcome,
+    clip_checks,
+    coarse_step,
+    find_swings,
+    ingest,
+    swing_check,
+    swing_window,
+)
 from aicoach_engine.measures import measure_detailed
 from aicoach_engine.pose import PixelTrack, create_estimator, run_pose, smooth, to_px
 from aicoach_engine.result import (
@@ -92,7 +102,7 @@ from aicoach_engine.result import (
 )
 from aicoach_engine.rules import RuleTable
 
-__all__ = ["KEYFRAME_DIR", "KEY_FRAME_LONG_SIDE", "POSE_LONG_SIDE", "OnStep", "analyse"]
+__all__ = ["KEYFRAME_DIR", "KEY_FRAME_LONG_SIDE", "POSE_LONG_SIDE", "OnStep", "WindowPose", "analyse", "window_pose"]
 
 POSE_LONG_SIDE = 1280  # frames are scaled to this long side before pose (spike, AD-13)
 KEY_FRAME_LONG_SIDE = POSE_LONG_SIDE  # key-frame JPEGs: the same size as the pose frames (AD-17)
@@ -116,10 +126,13 @@ def _pose_pass(
     stop: int | None,
     step: int,
     lights: dict[int, FrameLight] | None = None,
+    *,
+    smoothed: bool = True,
 ) -> PixelTrack:
-    """Pose on frames `start <= i < stop` every `step`-th, with a fresh estimator; smoothed pixel track.
+    """Pose on frames `start <= i < stop` every `step`-th, with a fresh estimator; pixel track.
 
-    With `lights`, each frame's light statistics (as fed to pose) are recorded into it.
+    The track is smoothed unless `smoothed` is False. With `lights`, each
+    frame's light statistics (as fed to pose) are recorded into it.
     """
     estimator = create_estimator(config)
     try:
@@ -129,7 +142,55 @@ def _pose_pass(
         sequence = run_pose(estimator, frames, probe.width, probe.height)
     finally:
         estimator.close()
-    return smooth(to_px(sequence, probe.fps / step))
+    track = to_px(sequence, probe.fps / step)
+    return smooth(track) if smoothed else track
+
+
+@dataclass(frozen=True)
+class WindowPose:
+    """What ingest, the coarse pass, the clip checks and the full-rate window pose produced.
+
+    `raw_track` is the *unsmoothed* full-rate window track; it is None when the
+    clip was rejected (`reasons` non-empty). `reader` is None for an
+    undecodable clip.
+    """
+
+    outcome: IngestOutcome
+    reasons: list[ReasonItem]
+    checks: list[ClipCheck] = field(default_factory=list)
+    raw_track: PixelTrack | None = None
+    reader: VideoReader | None = None
+
+    @property
+    def probe(self) -> VideoProbe | None:
+        return self.outcome.probe
+
+
+def window_pose(video_path: str | Path, rules: RuleTable, config: EngineConfig) -> WindowPose:
+    """Ingest -> coarse pose pass -> `find_swings` -> clip checks -> full-rate pose on the swing window.
+
+    The one code path shared by `analyse()` and the `tune` tool (Story 2.12).
+    Only an undecodable clip short-circuits; any failing clip check leaves
+    `raw_track` None and lists its reasons.
+    """
+    outcome = ingest(video_path, rules)
+    probe = outcome.probe
+    if outcome.rejected:  # only undecodable short-circuits
+        return WindowPose(outcome=outcome, reasons=list(outcome.reasons))
+    assert probe is not None and outcome.fps is not None
+    reader = VideoReader(video_path, probe=probe)
+    lights: dict[int, FrameLight] = {}
+    coarse = _pose_pass(config, reader, probe, 0, None, coarse_step(probe.fps), lights)
+    swings = find_swings(coarse)
+    results = clip_checks(coarse, swings, lights, probe, outcome.fps, rules)
+    del coarse, lights
+    checks = [r.check for r in results]
+    reasons = [reason for r in results for reason in r.reasons]
+    raw: PixelTrack | None = None
+    if not reasons:
+        start, stop = swing_window(swings[0], probe.fps, probe.frame_count)
+        raw = _pose_pass(config, reader, probe, start, stop, 1, smoothed=False)
+    return WindowPose(outcome=outcome, reasons=reasons, checks=checks, raw_track=raw, reader=reader)
 
 
 def _write_key_frames(reader: VideoReader, frames: dict[str, int], out: Path) -> dict[str, tuple[int, int]]:
@@ -170,25 +231,13 @@ def analyse(
 
     report("pose", "running")
     started = perf_counter()
-    outcome = ingest(video_path, rules)
-    probe = outcome.probe
-    reasons: list[ReasonItem] = list(outcome.reasons)
-    checks: list[ClipCheck] = []
-
-    track: PixelTrack | None = None  # smoothed full-rate window track
-    if not outcome.rejected:  # only undecodable short-circuits
-        assert probe is not None and outcome.fps is not None
-        reader = VideoReader(video_path, probe=probe)
-        lights: dict[int, FrameLight] = {}
-        coarse = _pose_pass(config, reader, probe, 0, None, coarse_step(probe.fps), lights)
-        swings = find_swings(coarse)
-        results = clip_checks(coarse, swings, lights, probe, outcome.fps, rules)
-        del coarse, lights
-        checks = [r.check for r in results]
-        reasons = [reason for r in results for reason in r.reasons]
-        if not reasons:
-            start, stop = swing_window(swings[0], probe.fps, probe.frame_count)
-            track = _pose_pass(config, reader, probe, start, stop, 1)
+    window = window_pose(video_path, rules, config)
+    outcome, probe, reader = window.outcome, window.probe, window.reader
+    reasons: list[ReasonItem] = list(window.reasons)
+    checks: list[ClipCheck] = list(window.checks)
+    # the smoothed full-rate window track
+    track: PixelTrack | None = smooth(window.raw_track) if window.raw_track is not None else None
+    del window
     timings = [StepTiming(step="pose", ms=round((perf_counter() - started) * 1000, 1))]
 
     clip = (
@@ -216,7 +265,7 @@ def analyse(
         skip_after("pose")
         main_finding = "cannot_analyse"
     else:
-        assert probe is not None
+        assert probe is not None and reader is not None
         ids = evidence_ids(rules)  # fixed before anything is measured (AR-12)
         report("pose", "done", f"Read {probe.frame_count} frames at {format_display(probe.fps, 'fps')}")
         report("events", "running")

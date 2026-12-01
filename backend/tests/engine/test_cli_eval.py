@@ -10,7 +10,7 @@ import pytest
 from aicoach_engine import cli, evaluation
 from aicoach_engine.evaluation import BENCH_NOTE
 
-from .conftest import REPO_ROOT, RULES_PATH, MakeClip
+from .conftest import PINNED_RULES_PATH, REPO_ROOT, MakeClip
 
 REAL_LABELS = REPO_ROOT / "eval" / "labels.yaml"
 
@@ -18,7 +18,7 @@ REAL_LABELS = REPO_ROOT / "eval" / "labels.yaml"
 @pytest.fixture(autouse=True)
 def _isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """No engine variables or EVAL_DATA_DIR from the outer shell; temp folders land under tmp_path."""
-    for name in ("RULES_PATH", "POSE_BACKEND", "MODELS_DIR", "EVENT_DETECTOR", "EVAL_DATA_DIR"):
+    for name in ("PINNED_RULES_PATH", "POSE_BACKEND", "MODELS_DIR", "EVENT_DETECTOR", "EVAL_DATA_DIR"):
         monkeypatch.delenv(name, raising=False)
     temp_root = tmp_path / "tmp"
     temp_root.mkdir()
@@ -85,7 +85,7 @@ def test_eval_without_eval_data_dir_exits_2(
 ) -> None:
     if value is not None:
         monkeypatch.setenv("EVAL_DATA_DIR", value)
-    code, out, err = _main(capsys, "eval", "--split", "tuning", "--rules", str(RULES_PATH))
+    code, out, err = _main(capsys, "eval", "--split", "tuning", "--rules", str(PINNED_RULES_PATH))
     assert code == 2
     assert out == ""
     assert "EVAL_DATA_DIR" in err
@@ -97,10 +97,10 @@ def test_eval_runs_only_the_chosen_split(
 ) -> None:  # fmt: skip
     data, labels = eval_setup
     seen = _record_analyse(monkeypatch)
-    rules_before, labels_before = RULES_PATH.read_bytes(), labels.read_bytes()
+    rules_before, labels_before = PINNED_RULES_PATH.read_bytes(), labels.read_bytes()
     report_path = tmp_path / "r.json"
 
-    code, out, err = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--rules", str(RULES_PATH),
+    code, out, err = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--rules", str(PINNED_RULES_PATH),
                            "--json", str(report_path))  # fmt: skip
 
     assert code == 0, err
@@ -113,7 +113,7 @@ def test_eval_runs_only_the_chosen_split(
     assert written["header"]["split"] == "tuning" and written["header"]["clip_count"] == 2
     assert written["sm2"]["result"] == {"hits": 2, "n": 2}
     evaluation.Report.model_validate(written)
-    assert RULES_PATH.read_bytes() == rules_before and labels.read_bytes() == labels_before
+    assert PINNED_RULES_PATH.read_bytes() == rules_before and labels.read_bytes() == labels_before
     assert list(_isolated.iterdir()) == []  # every per-clip temp out-dir removed
 
 
@@ -123,7 +123,7 @@ def test_eval_missing_clip_exits_1(
     data, labels = eval_setup
     (data / "tuning/clean/b.mp4").unlink()
     seen = _record_analyse(monkeypatch)
-    code, out, _ = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--rules", str(RULES_PATH))
+    code, out, _ = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--rules", str(PINNED_RULES_PATH))
     assert code == 1
     assert [p.name for p in seen] == ["a.mp4"]
     assert "Missing\n- tuning/clean/b.mp4" in out
@@ -138,7 +138,7 @@ def test_eval_engine_error_exits_1(
         raise RuntimeError("engine broke")
 
     monkeypatch.setattr(evaluation, "analyse", boom)
-    code, out, _ = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--rules", str(RULES_PATH))
+    code, out, _ = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--rules", str(PINNED_RULES_PATH))
     assert code == 1
     assert "- tuning/clean/a.mp4: engine broke" in out
 
@@ -150,7 +150,7 @@ def test_eval_json_onto_labels_or_rules_is_refused(
 ) -> None:  # fmt: skip
     _, labels = eval_setup
     rules_copy = tmp_path / "rules.yaml"
-    rules_copy.write_bytes(RULES_PATH.read_bytes())
+    rules_copy.write_bytes(PINNED_RULES_PATH.read_bytes())
     path = labels if target == "labels" else rules_copy
     before = path.read_bytes()
     seen = _record_analyse(monkeypatch)
@@ -168,11 +168,11 @@ def test_eval_json_onto_rules_from_rules_path_is_refused(
 ) -> None:  # fmt: skip
     _, labels = eval_setup
     rules_copy = tmp_path / "rules.yaml"
-    rules_copy.write_bytes(RULES_PATH.read_bytes())
-    monkeypatch.setenv("RULES_PATH", str(rules_copy))
+    rules_copy.write_bytes(PINNED_RULES_PATH.read_bytes())
+    monkeypatch.setenv("PINNED_RULES_PATH", str(rules_copy))
     code, _, _ = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--json", str(rules_copy))
     assert code == 2
-    assert rules_copy.read_bytes() == RULES_PATH.read_bytes()
+    assert rules_copy.read_bytes() == PINNED_RULES_PATH.read_bytes()
 
 
 def test_eval_bad_rules_or_labels_exit_2(
@@ -183,10 +183,10 @@ def test_eval_bad_rules_or_labels_exit_2(
     assert code == 2 and "invalid rule table" in err
     bad = tmp_path / "bad.yaml"
     bad.write_text("clips:\n  - {clip_file: a.mov, split: tuning, faults: []}\n", encoding="utf-8")
-    code, _, err = _main(capsys, "eval", "--split", "tuning", "--labels", str(bad), "--rules", str(RULES_PATH))
+    code, _, err = _main(capsys, "eval", "--split", "tuning", "--labels", str(bad), "--rules", str(PINNED_RULES_PATH))
     assert code == 2 and "invalid labels" in err
     code, _, err = _main(capsys, "eval", "--split", "tuning", "--labels", str(tmp_path / "none.yaml"), "--rules",
-                         str(RULES_PATH))  # fmt: skip
+                         str(PINNED_RULES_PATH))  # fmt: skip
     assert code == 2 and "none.yaml" in err
 
 
@@ -195,7 +195,7 @@ def test_eval_bad_engine_env_exits_2(
 ) -> None:
     _, labels = eval_setup
     monkeypatch.setenv("POSE_BACKEND", "bogus")
-    code, out, err = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--rules", str(RULES_PATH))
+    code, out, err = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--rules", str(PINNED_RULES_PATH))
     assert code == 2
     assert out == ""
     assert "invalid engine configuration" in err
@@ -207,7 +207,7 @@ def test_eval_json_write_failure_exits_1(
     _, labels = eval_setup
     folder = tmp_path / "a-folder"
     folder.mkdir()
-    code, out, err = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--rules", str(RULES_PATH),
+    code, out, err = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--rules", str(PINNED_RULES_PATH),
                            "--json", str(folder))  # fmt: skip
     assert code == 1
     assert "SM-6" in out
@@ -224,7 +224,7 @@ def test_eval_default_labels_path_is_relative_to_cwd(
     (work / "eval" / "labels.yaml").write_bytes(labels.read_bytes())
     monkeypatch.chdir(work)
     seen = _record_analyse(monkeypatch)
-    code, out, _ = _main(capsys, "eval", "--split", "tuning", "--rules", str(RULES_PATH))
+    code, out, _ = _main(capsys, "eval", "--split", "tuning", "--rules", str(PINNED_RULES_PATH))
     assert code == 0
     assert len(seen) == 2 and "Clips: 2" in out
 
@@ -252,7 +252,7 @@ def test_bench_three_runs(
     make_clip: MakeClip, capsys: pytest.CaptureFixture[str], _isolated: Path
 ) -> None:
     clip = make_clip("swing.mp4", fps=120, frames=270, slow_head=15)
-    code, out, err = _main(capsys, "bench", str(clip), "--runs", "3", "--rules", str(RULES_PATH))
+    code, out, err = _main(capsys, "bench", str(clip), "--runs", "3", "--rules", str(PINNED_RULES_PATH))
     assert code == 0, err
     assert [line.split(":")[0] for line in out.splitlines() if line.startswith("Run ")] == ["Run 1", "Run 2", "Run 3"]
     assert "pose " in out and "measurements " in out
@@ -264,7 +264,7 @@ def test_bench_three_runs(
 
 def test_bench_rejected_clip_has_no_verdict(make_clip: MakeClip, capsys: pytest.CaptureFixture[str]) -> None:
     clip = make_clip("c24.mp4", fps=24, frames=6)
-    code, out, _ = _main(capsys, "bench", str(clip), "--runs", "1", "--rules", str(RULES_PATH))
+    code, out, _ = _main(capsys, "bench", str(clip), "--runs", "1", "--rules", str(PINNED_RULES_PATH))
     assert code == 0
     assert "NFR-1 verdict: no verdict (rejected)" in out
 
@@ -272,5 +272,5 @@ def test_bench_rejected_clip_has_no_verdict(make_clip: MakeClip, capsys: pytest.
 def test_bench_errors(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     code, _, err = _main(capsys, "bench", str(tmp_path / "x.mp4"), "--runs", "1", "--rules", str(REAL_LABELS))
     assert code == 2 and "invalid rule table" in err
-    code, out, err = _main(capsys, "bench", str(tmp_path / "x.mp4"), "--runs", "1", "--rules", str(RULES_PATH))
+    code, out, err = _main(capsys, "bench", str(tmp_path / "x.mp4"), "--runs", "1", "--rules", str(PINNED_RULES_PATH))
     assert code == 1 and out == "" and "x.mp4" in err

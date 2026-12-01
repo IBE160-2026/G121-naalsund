@@ -3,6 +3,7 @@
     aicoach-engine analyse <clip> [--rules PATH] [--out DIR]
     aicoach-engine eval --split tuning|evaluation [--json PATH] [--labels PATH] [--rules PATH]
     aicoach-engine bench <clip> --runs N [--rules PATH]
+    aicoach-engine tune --split tuning [--fault KEY] [--labels PATH] [--rules PATH] [--cache DIR] [--report PATH]
 
 Rules (every command): `--rules`, else `RULES_PATH`, else the default rule file
 (`rules.DEFAULT_RULES_PATH`, relative to the working directory).
@@ -24,6 +25,20 @@ environment are invalid, or `--json` points at the rule or labels file.
 `bench` runs `analyse()` `--runs` times (at least 1) and prints each run's wall
 time and step timings, the median and the NFR-1 verdict. Exit codes: 0, 1 on an
 engine error, 2 on an invalid rule file or command line.
+
+`tune` (Story 2.12) measures every clip of the tuning split (labels as for
+`eval`, clips from `EVAL_DATA_DIR`) through a pose cache (`--cache`, else
+`POSE_CACHE_DIR`, else `<temp>/aicoach-pose-cache`; refused inside a Git
+working tree) and prints the events, each fault's per-clip values and its
+threshold grid with the selection rule; `--fault` limits the fault sections,
+`--report` also writes the text there. It never writes the rule file or the
+labels. `--split evaluation` is refused with "Tuning tools never read the
+evaluation split (AD-24)" before any label or clip is read.
+Exit codes: 0 when every clip was measured or rejected, 1 when a clip is
+missing, the engine raised on one or the report could not be written, 2 for
+the evaluation split, an unset `EVAL_DATA_DIR`, invalid rules, labels or
+engine environment, an unknown `--fault`, a cache inside a Git working tree,
+or `--report` pointing at the rule or labels file.
 """
 
 from __future__ import annotations
@@ -35,8 +50,9 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from aicoach_engine import evaluation
-from aicoach_engine.config import EngineConfigError
+from aicoach_engine import evaluation, tuning
+from aicoach_engine.config import EngineConfig, EngineConfigError
+from aicoach_engine.models import ModelFileError
 from aicoach_engine.pipeline import analyse
 from aicoach_engine.rules import DEFAULT_RULES_PATH, RulesError, RuleTable, load_rules
 
@@ -73,6 +89,14 @@ def _parser() -> argparse.ArgumentParser:
     b.add_argument("clip", help="path to the clip")
     b.add_argument("--runs", type=_positive_int, required=True, help="number of runs (at least 1)")
     b.add_argument("--rules", help=RULES_HELP)
+
+    t = sub.add_parser("tune", help="threshold grids on the tuning split (never the evaluation split)")
+    t.add_argument("--split", required=True, choices=("tuning", "evaluation"), help="must be tuning (AD-24)")
+    t.add_argument("--fault", help="only this fault's section (a key of rules.faults)")
+    t.add_argument("--labels", help="labels file (default: " + evaluation.DEFAULT_LABELS_PATH + ")")
+    t.add_argument("--rules", help=RULES_HELP)
+    t.add_argument("--cache", help="pose cache folder (default: $POSE_CACHE_DIR, else <temp>/aicoach-pose-cache)")
+    t.add_argument("--report", help="also write the report text to this path")
     return parser
 
 
@@ -135,6 +159,59 @@ def _eval(args: argparse.Namespace) -> int:
     return 0 if report.complete else 1
 
 
+def _tune(args: argparse.Namespace) -> int:
+    if args.split != "tuning":
+        print(tuning.REFUSAL, file=sys.stderr)  # before any label or clip is read (AD-24)
+        return 2
+    data_dir = (os.environ.get("EVAL_DATA_DIR") or "").strip()
+    if not data_dir:
+        _error("EVAL_DATA_DIR is not set: point it at the folder holding the labelled clips")
+        return 2
+    labels_path = Path(args.labels or evaluation.DEFAULT_LABELS_PATH)
+    rules_path = _rules_path(args)
+    if args.report and any(Path(args.report).resolve() == p.resolve() for p in (labels_path, rules_path)):
+        _error(f"refusing to write the report onto the rule or labels file: {args.report}")
+        return 2
+    try:
+        rules = load_rules(rules_path)
+        labels = evaluation.load_labels(labels_path)
+        config = EngineConfig.from_env()
+        if args.fault is not None and args.fault not in rules.faults:
+            raise tuning.TuneError(f"unknown fault {args.fault!r}: expected one of {', '.join(rules.faults)}")
+        cache = tuning.PoseCache(tuning.check_cache_dir(tuning.resolve_cache_dir(args.cache)), config)
+
+        def progress(name: str, hit: bool | None) -> None:
+            state = "missing" if hit is None else "cache hit" if hit else "pose computed"
+            print(f"aicoach-engine: tuning {name} ({state})", file=sys.stderr, flush=True)
+
+        report = tuning.run_tune("tuning", labels, rules, data_dir, cache, fault=args.fault, config=config,
+                                 on_clip=progress)  # fmt: skip
+    except tuning.EvaluationSplitError:
+        print(tuning.REFUSAL, file=sys.stderr)
+        return 2
+    except RulesError as exc:
+        _error(f"invalid rule table: {exc}")
+        return 2
+    except evaluation.LabelsError as exc:
+        _error(f"invalid labels: {exc}")
+        return 2
+    except (EngineConfigError, ModelFileError) as exc:
+        _error(f"invalid engine configuration: {exc}")
+        return 2
+    except tuning.TuneError as exc:
+        _error(str(exc))
+        return 2
+    text = tuning.render(report)
+    _write_stdout(text)
+    if args.report:
+        try:
+            Path(args.report).write_text(text, encoding="utf-8", newline="\n")
+        except OSError as exc:
+            _error(f"cannot write {args.report}: {exc.strerror or exc}")
+            return 1
+    return 0 if report.complete else 1
+
+
 def _bench(args: argparse.Namespace) -> int:
     try:
         rules = _load_rules(args)
@@ -155,6 +232,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _eval(args)
     if args.command == "bench":
         return _bench(args)
+    if args.command == "tune":
+        return _tune(args)
     try:
         rules = _load_rules(args)
         out_dir = args.out

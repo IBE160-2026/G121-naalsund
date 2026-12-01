@@ -38,7 +38,7 @@ from aicoach_engine.pose import (
 )
 from aicoach_engine.result import ClipCheck
 
-from .conftest import RULES_PATH, golfer_joints
+from .conftest import PINNED_RULES_PATH, golfer_joints
 
 FRAME_W, FRAME_H = 720, 1280  # upright portrait, like the iPhone clips
 FPS = 120
@@ -50,7 +50,7 @@ Joints = Callable[[float], dict[Joint, JointPoint]]
 
 @pytest.fixture(scope="module")
 def rules() -> RuleTable:
-    return load_rules(RULES_PATH)
+    return load_rules(PINNED_RULES_PATH)
 
 
 def _coarse(joints: Joints, duration_ms: float = DURATION_MS) -> PixelTrack:

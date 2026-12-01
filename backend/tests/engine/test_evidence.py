@@ -32,7 +32,7 @@ from aicoach_engine.result import (
     SwingEventItem,
 )
 
-from .conftest import RULES_PATH, golfer_joints
+from .conftest import PINNED_RULES_PATH, golfer_joints
 
 FPS = 120
 SWING = (300.0,)  # takeaway at 300 ms: top 1100 ms, impact 1400 ms
@@ -42,7 +42,7 @@ _INDEX = {j: i for i, j in enumerate(JOINTS)}
 
 @pytest.fixture(scope="module")
 def rules() -> RuleTable:
-    return load_rules(RULES_PATH)
+    return load_rules(PINNED_RULES_PATH)
 
 
 def _track(width: int = 1920, height: int = 1080, hip_shift: float = 0.0, frames: int = 200) -> PixelTrack:

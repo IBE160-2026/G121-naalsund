@@ -27,7 +27,7 @@ from aicoach_engine.evaluation import (
 from aicoach_engine.result import AnalysisResult
 from aicoach_engine.rules import RuleTable, load_rules
 
-from .conftest import REPO_ROOT, RULES_PATH
+from .conftest import PINNED_RULES_PATH, REPO_ROOT
 
 LABELS_PATH = REPO_ROOT / "eval" / "labels.yaml"
 MEASURE = {
@@ -40,7 +40,7 @@ HASH = "a" * 64
 
 @pytest.fixture(scope="module")
 def rules() -> RuleTable:
-    return load_rules(RULES_PATH)
+    return load_rules(PINNED_RULES_PATH)
 
 
 # --------------------------------------------------------------------------- helpers

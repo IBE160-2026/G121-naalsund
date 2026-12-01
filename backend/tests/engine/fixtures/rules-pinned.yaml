@@ -1,0 +1,266 @@
+# Test fixture: a pinned copy of config/rules.yaml at the patent starting thresholds (Story 2.12).
+# Tests that need fixed threshold values load this file, so tuning config/rules.yaml never breaks them.
+#
+# AIcoach rule table (AR-7, AD-11).
+#
+# The single source of every threshold, fault mapping, guide step, rejection
+# reason and piece of coaching copy. It is read only by
+# aicoach_engine.load_rules(), which refuses the whole file on any unknown,
+# misspelt or missing key. Swapping a fault (e.g. sway in for over the top) is
+# a status edit here, never a code change (FR-9). English only (NFR-6).
+#
+# Starting thresholds: addendum §B (2026 Acushnet patent). Inches are converted
+# to body_height_ratio as  in × 2.54 / 175  (175 cm reference height):
+#   3 in -> 0.044, 6 in -> 0.087. Over the top has no potential value in the
+#   source, so it starts at half the fault value (0.022).
+# All thresholds are tuned only on the tuning split (OQ3, AD-24).
+#
+# Outcome rule: strictly past `fault` -> verified; past `potential` -> possible;
+# otherwise absent. direction `above`: larger is worse; `below`: smaller is worse.
+
+faults:
+  early_extension:
+    label: Early extension
+    status: active
+    measurement:
+      key: hip_toward_ball
+      label: Hip movement toward the ball
+      unit: body_height_ratio
+    thresholds:
+      potential: 0.044   # 3 in (addendum §B)
+      fault: 0.087       # 6 in (addendum §B)
+    direction: above
+    key_frames: [address, impact]
+    cause: Restricted hip rotation
+    mechanism: Hips move toward the ball
+    feel_cue: "It may feel like you stay down, but at impact your hips have moved toward the ball."
+    drill:
+      name: Wall drill
+      dose: "3 × 10"
+      instructions:
+        - Set up with your backside lightly touching a wall behind you.
+        - Make slow swings to impact and keep your backside on the wall the whole way.
+    mobility:
+      name: 90/90 hip rotation
+      dose: "2 × 8"
+      instructions:
+        - Sit on the floor with both knees bent, one leg in front of you and one to the side.
+        - Turn both knees over to the other side without using your hands, then turn back.
+        - Move slowly and stop before it hurts.
+
+  loss_of_posture:
+    label: Loss of posture
+    status: active
+    measurement:
+      key: posture_angle_change
+      label: Posture change in the downswing
+      unit: degrees
+    thresholds:
+      potential: 5       # addendum §B
+      fault: 10          # addendum §B
+    direction: above
+    key_frames: [address, impact]
+    cause: Weak hip hinge or tight hamstrings
+    mechanism: Head and chest lift out of posture in the downswing
+    feel_cue: "It may feel like you keep your posture, but in the downswing your head and chest rise."
+    drill:
+      name: Alignment-stick head drill
+      dose: "3 × 10"
+      instructions:
+        - Ask a partner to hold an alignment stick lightly against the top of your head at address.
+        - Make slow swings to impact and keep your head touching the stick.
+    mobility:
+      name: Hip-hinge / hamstring mobility
+      dose: "2 × 8"
+      instructions:
+        - Stand tall with a club along your back, touching your head, upper back and tailbone.
+        - Bend forward from the hips until you feel a stretch behind your legs, keeping all three points on the club.
+        - Stand up slowly and repeat.
+
+  over_the_top:
+    label: Over the top
+    status: active
+    measurement:
+      key: hand_path_over_top
+      label: Hand path above the backswing path
+      unit: body_height_ratio
+    thresholds:
+      potential: 0.022   # half the fault value (no potential in addendum §B)
+      fault: 0.044       # 3 in (addendum §B)
+    direction: above
+    key_frames: [top, impact]
+    cause: Upper body starts the downswing
+    mechanism: Hands move out above the backswing path
+    feel_cue: "It may feel like you swing from the inside, but your hands start the downswing out and over."
+    drill:
+      name: Pump drill
+      dose: "3 × 5"
+      instructions:
+        - Swing to the top, then start down halfway twice, letting your hands drop close to your body.
+        - On the third move, swing all the way through to the finish.
+    mobility:
+      name: Open books
+      dose: "2 × 8 each side"
+      instructions:
+        - Lie on your side with your knees bent and both arms straight out in front of you.
+        - Open the top arm across to the other side and let your chest follow, then close it again.
+
+  sway:
+    label: Sway
+    status: reserve
+    measurement:
+      key: trail_hip_sway
+      label: Trail-hip line change in the backswing
+      unit: degrees
+    thresholds:
+      potential: 0       # addendum §B
+      fault: -3          # addendum §B
+    direction: below
+    key_frames: [address, top]
+    cause: Limited trail-hip internal rotation
+    mechanism: Hips slide away from the target in the backswing
+    feel_cue: "It may feel like a big turn, but your hips slide away from the target instead of turning."
+    drill:
+      name: Alignment stick at the trail hip
+      dose: "3 × 10"
+      instructions:
+        - Push an alignment stick into the ground just outside your trail hip at address.
+        - Make slow backswings that turn your hips without bumping the stick.
+    mobility:
+      name: Trail-hip internal rotation
+      dose: "2 × 8"
+      instructions:
+        - Sit on the floor with your knees bent and your feet wider than your hips.
+        - Let your trail knee fall in toward the floor, hold for a moment, then bring it back.
+
+# Extra measurements (FR-13): measured and reported as at most one unverified
+# observation. A measurement owned by an active or possible_only fault may not
+# appear here.
+observations:
+  trail_hip_sway:
+    threshold: -3
+    direction: below
+    template: "Your hips appear to move away from the target in the backswing."
+
+confidence:
+  reject_below: 30     # fps: under this the clip is rejected
+  high_min: 120        # fps: under this nothing is rated high
+  caps:
+    over_the_top: medium
+  # High/medium cut-offs (0–1) for the three band components; re-tune per pose backend.
+  cutoffs:
+    visibility:
+      high: 0.8
+      medium: 0.5
+    margin:
+      high: 0.5
+      medium: 0.2
+    clarity:
+      high: 0.7
+      medium: 0.4
+
+coach:
+  word_limits:
+    explanation: 150
+    chat: 80
+  blocklist:
+    - kinematic sequence
+    - pelvic thrust
+    - degrees of spine tilt
+  medical_notice: "Generic guidance, not medical advice — see a physiotherapist if you feel pain."
+  refusals:
+    not_measured: "I didn't measure that in this clip, so I can't tell you. Ask a coach."
+    other_swings: "I can only see this swing. Your other swings are in your swing library."
+    pain: "Generic guidance, not medical advice — see a physiotherapist if you feel pain."
+    competition: "AIcoach is a practice tool, not for use during a round."
+    off_topic: "I can only talk about this swing."
+    outside_rule_table: "I have no drill I can stand behind. A coach can check it in person."
+  templates:
+    verified_fault: >-
+      I found {fault_label}, {band_phrase}. The likely cause is {cause}, which shows up as this:
+      {mechanism}. I measured {display} ({evidence_id}). Practise the {drill_name}, and do the
+      {mobility_name} to free up the movement.
+    no_fault: >-
+      No verified fault found. I checked {checked_faults}, and none of them went past my limit in this clip.
+  mock_answers:
+    "How do I know the drill is working?": >-
+      Film the same swing again after a few sessions of the {drill_name} and compare the
+      measurement at {evidence_id}. If the number moves back inside the limit, the drill is
+      working. How it feels alone can fool you.
+    "What does 'likely cause' mean?": >-
+      It is the most common reason for this fault, not something I measured. I measured the
+      movement itself, shown at {evidence_id}. A coach can check the cause in person.
+    "Can I do this drill in a net?": >-
+      Yes, as long as you have room to swing. The {drill_name} is about how you move, not
+      where the ball goes.
+    "What did you check in my swing?": >-
+      I checked three things: how far your hips moved toward the ball, how much your posture
+      changed in the downswing, and your hand path at the start of the downswing. None of them
+      went past my limit in this clip.
+  ui_copy:
+    no_fault_title: No verified fault found
+    rejection_title: Cannot analyse
+    unverified_label: "Unverified — confirm with a coach"
+    no_drill: "No drill: this is not in my rule table."
+    no_observation: "None of my three rules fired, and nothing else stood out that I can measure. That's a real answer."
+  band_phrases:
+    high: "and I'm sure of it"
+    medium: "I'm fairly sure"
+    low: "but I can't be sure from this clip"
+  fps_warning: "Filmed at {fps} fps — nothing can be rated 'high'."
+
+# The six filming-guide steps, in UX order.
+guide_steps:
+  - view
+  - position
+  - distance
+  - frame-rate
+  - framing
+  - one-swing-light
+
+# Rejection reasons and film-better hints (FR-8), each linked to a guide step.
+reasons:
+  not_dtl:
+    guide_step: view
+    label: Face-on view detected
+    detail: "I read only down the line, from behind."
+  body_out_of_frame:
+    guide_step: framing
+    label: Body out of frame
+    detail: "I need to see you from head to feet."
+  club_out_of_frame:
+    guide_step: framing
+    label: Club out of frame
+    detail: "I need to see the club through the whole swing."
+  fps_below_30:
+    guide_step: frame-rate
+    label: "Filmed at {fps} fps"
+    detail: "Impact blurs between frames."
+  undecodable:
+    guide_step: frame-rate
+    label: Video could not be read
+    detail: "I couldn't open this file as a video."
+  no_swing:
+    guide_step: one-swing-light
+    label: No swing found
+    detail: "I couldn't find a full swing in this clip."
+  multiple_swings:
+    guide_step: one-swing-light
+    label: More than one swing
+    detail: "I read one swing per clip."
+  too_dark_or_blurred:
+    guide_step: one-swing-light
+    label: Too dark or blurred
+    detail: "I need good light to see your body clearly."
+  low_visibility:
+    guide_step: framing
+    label: Body hard to see
+    detail: "Parts of your body were hard to see, so I'm less sure."
+  unclear_events:
+    guide_step: frame-rate
+    label: Swing moments unclear
+    detail: "I couldn't pin down the top or impact frame exactly."
+  low_fps:
+    guide_step: frame-rate
+    label: Low frame rate
+    detail: "Film at 120 fps or more so a rating can be 'high'."

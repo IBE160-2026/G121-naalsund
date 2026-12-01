@@ -24,12 +24,12 @@ from aicoach_engine.ingest import SwingCandidate, coarse_step, swing_window
 from aicoach_engine.models import DEFAULT_MANIFEST, ModelFileError
 from aicoach_engine.result import EvidenceItem
 
-from .conftest import RULES_PATH, FakeEstimator, MakeClip
+from .conftest import PINNED_RULES_PATH, FakeEstimator, MakeClip
 
 
 @pytest.fixture(scope="module")
 def rules() -> RuleTable:
-    return load_rules(RULES_PATH)
+    return load_rules(PINNED_RULES_PATH)
 
 
 @pytest.fixture(autouse=True)
@@ -347,7 +347,7 @@ def test_result_snapshots_its_texts(
     """AR-11: editing the rule table after a run changes nothing in the stored result."""
     monkeypatch.setattr(FakeEstimator, "hip_shift", 0.12)
     copy = tmp_path / "rules.yaml"
-    copy.write_bytes(RULES_PATH.read_bytes())
+    copy.write_bytes(PINNED_RULES_PATH.read_bytes())
     table = load_rules(copy)
     clip = make_clip("snap.mp4", fps=120, frames=SWING_FRAMES)
     result, _ = _run(clip, table, tmp_path / "out")

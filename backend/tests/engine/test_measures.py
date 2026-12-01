@@ -26,12 +26,12 @@ from aicoach_engine.measures import (
 from aicoach_engine.pose import JOINTS, Joint, PixelTrack
 from aicoach_engine.rules import RuleTable, load_rules
 
-from .conftest import RULES_PATH
+from .conftest import PINNED_RULES_PATH
 
 
 @pytest.fixture(scope="module")
 def rules() -> RuleTable:
-    return load_rules(RULES_PATH)
+    return load_rules(PINNED_RULES_PATH)
 
 
 # A down-the-line golfer in a 1000 x 1000 px frame, toes toward +x (the ball side).

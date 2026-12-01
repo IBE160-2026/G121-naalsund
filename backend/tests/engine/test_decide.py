@@ -27,7 +27,7 @@ from aicoach_engine.result import (
 )
 from aicoach_engine.rules import Band, Fault, Observation, RuleTable, load_rules, outcome
 
-from .conftest import RULES_PATH
+from .conftest import PINNED_RULES_PATH
 
 FAULT_KEYS = ["early_extension", "loss_of_posture", "over_the_top"]
 SHORT = {"hip_toward_ball": 0.0, "posture_angle_change": 0.0, "hand_path_over_top": 0.0, "trail_hip_sway": 0.0}
@@ -37,7 +37,7 @@ LOW_FPS_HINT = FilmBetter(code="low_fps", guide_step="frame-rate")
 
 @pytest.fixture(scope="module")
 def rules() -> RuleTable:
-    return load_rules(RULES_PATH)
+    return load_rules(PINNED_RULES_PATH)
 
 
 def _item(key: str, value: float, band: Band = "medium") -> MeasurementItem:

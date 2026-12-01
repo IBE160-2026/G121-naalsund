@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-__all__ = ["DEFAULT_MANIFEST", "ModelFileError", "load_model_bytes", "model_path"]
+__all__ = ["DEFAULT_MANIFEST", "ModelFileError", "load_model_bytes", "manifest_sha256", "model_path"]
 
 # backend/engine/src/aicoach_engine/models.py -> backend/models/MANIFEST.yaml
 # (in the image: /app/engine/src/aicoach_engine/models.py -> /app/models/MANIFEST.yaml)
@@ -76,3 +76,8 @@ def load_model_bytes(name: str, models_dir: str | Path, manifest: str | Path = D
 def model_path(name: str, models_dir: str | Path, manifest: str | Path = DEFAULT_MANIFEST) -> Path:
     """The path of manifest entry `name` in `models_dir`, after the same checks."""
     return _read_verified(name, models_dir, manifest)[0]
+
+
+def manifest_sha256(name: str, manifest: str | Path = DEFAULT_MANIFEST) -> str:
+    """The SHA-256 the manifest lists for entry `name` (the file itself is not read)."""
+    return _entry(name, Path(manifest)).sha256

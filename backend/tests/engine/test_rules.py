@@ -67,21 +67,57 @@ def test_safe_dump_round_trip_loads(tmp_path: Path) -> None:
     load_rules(_write(tmp_path, _raw()))
 
 
-def test_fault_statuses_thresholds_directions_units(table: RuleTable) -> None:
+MEASUREMENTS = {
+    "early_extension": ("hip_toward_ball", "body_height_ratio", "above"),
+    "loss_of_posture": ("posture_angle_change", "degrees", "above"),
+    "over_the_top": ("hand_path_over_top", "body_height_ratio", "above"),
+    "sway": ("trail_hip_sway", "degrees", "below"),
+}
+ROUNDING = {"body_height_ratio": 0.001, "degrees": 0.1}  # how tuned values are rounded (Story 2.12)
+
+
+def test_fault_statuses_directions_units(table: RuleTable) -> None:
     f = table.faults
     assert [x.status for x in f.values()] == ["active", "active", "active", "reserve"]
-    expected = {
-        "early_extension": ("hip_toward_ball", "body_height_ratio", "above", 0.044, 0.087),
-        "loss_of_posture": ("posture_angle_change", "degrees", "above", 5, 10),
-        "over_the_top": ("hand_path_over_top", "body_height_ratio", "above", 0.022, 0.044),
-        "sway": ("trail_hip_sway", "degrees", "below", 0, -3),
-    }
-    for key, (mkey, unit, direction, potential, fault) in expected.items():
+    for key, (mkey, unit, direction) in MEASUREMENTS.items():
         assert f[key].measurement.key == mkey
         assert f[key].measurement.unit == unit
         assert f[key].direction == direction
+
+
+def test_committed_thresholds_are_consistent(table: RuleTable) -> None:
+    """Invariants that hold before and after tuning; the values themselves are tuned (Story 2.12)."""
+    for key, fault in table.faults.items():
+        t, unit = fault.thresholds, fault.measurement.unit
+        if fault.direction == "above":
+            assert 0 < t.potential < t.fault, key
+        else:
+            assert t.fault < t.potential, key
+        if fault.status == "active":  # potential = half the fault value, same rounding
+            assert abs(t.potential - t.fault / 2) <= ROUNDING[unit] / 2 + 1e-9, key
+
+
+def test_pinned_fixture_holds_the_patent_starting_values() -> None:
+    """The test fixture keeps the addendum §B starting values, whatever config/rules.yaml is tuned to."""
+    from .conftest import PINNED_RULES_PATH
+
+    f = load_rules(PINNED_RULES_PATH).faults
+    expected = {
+        "early_extension": (0.044, 0.087),
+        "loss_of_posture": (5, 10),
+        "over_the_top": (0.022, 0.044),
+        "sway": (0, -3),
+    }
+    for key, (potential, fault) in expected.items():
         assert f[key].thresholds.potential == pytest.approx(potential)
         assert f[key].thresholds.fault == pytest.approx(fault)
+    pinned = yaml.safe_load(PINNED_RULES_PATH.read_bytes())
+    committed = _raw()
+    for data in (pinned, committed):  # the fixture differs from the committed file in values only
+        for fault in data["faults"].values():
+            fault.pop("thresholds")
+        data["confidence"].pop("cutoffs")
+    assert pinned == committed
 
 
 def test_threshold_source_comment_names_addendum_and_conversion() -> None:
@@ -403,7 +439,9 @@ def test_cross_checks(tmp_path: Path, mutate: Callable[[dict[str, Any]], None], 
 
 
 def test_duplicate_yaml_key_is_refused(tmp_path: Path) -> None:
-    text = RULES_PATH.read_text(encoding="utf-8").replace(
+    from .conftest import PINNED_RULES_PATH
+
+    text = PINNED_RULES_PATH.read_text(encoding="utf-8").replace(
         "      potential: 0.044   # 3 in (addendum §B)\n",
         "      potential: 0.044   # 3 in (addendum §B)\n      potential: 0.01\n",
     )

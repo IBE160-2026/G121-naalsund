@@ -13,11 +13,14 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from aicoach_engine import pipeline
+from aicoach_engine import pipeline, tuning
 from aicoach_engine.pose import Joint, JointPoint
 
 REPO_ROOT = Path(__file__).parents[3]
 RULES_PATH = REPO_ROOT / "config" / "rules.yaml"
+# The patent starting thresholds, pinned for tests that depend on threshold values (Story 2.12):
+# config/rules.yaml is tuned, this copy is not.
+PINNED_RULES_PATH = Path(__file__).parent / "fixtures" / "rules-pinned.yaml"
 
 MakeClip = Callable[..., Path]
 
@@ -266,3 +269,21 @@ def fake_estimator(monkeypatch: pytest.MonkeyPatch) -> list[FakeEstimator]:
 
     monkeypatch.setattr(pipeline, "create_estimator", create)
     return made
+
+
+@pytest.fixture
+def git_check_within_tmp(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """Bound `tuning.inside_git_tree` to `tmp_path` and below.
+
+    The host's temp folder may itself sit in a Git working tree (e.g. a home
+    folder under Git), which the real check rightly refuses; tests then only
+    see `.git` folders they made under `tmp_path`.
+    """
+    root = tmp_path.resolve()
+
+    def bounded(path: str | Path) -> bool:
+        resolved = Path(path).resolve()
+        return any((p / ".git").exists() for p in (resolved, *resolved.parents) if p == root or root in p.parents)
+
+    monkeypatch.setattr(tuning, "inside_git_tree", bounded)
+    return root
