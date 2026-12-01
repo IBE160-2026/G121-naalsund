@@ -8,10 +8,17 @@
 - Rotation is applied exactly once: OpenCV's own auto-rotation is switched off
   and the reader rotates each frame clockwise by `CAP_PROP_ORIENTATION_META`.
 - `frame_index` is 0-based into the full decoded stream.
+- `pose_frames()` reads small frames for pose through an `ffmpeg` pipe that
+  scales inside the decoder (far cheaper than OpenCV's full-size colour
+  conversion of 4K 10-bit clips); without `ffmpeg` on PATH it falls back to
+  `frames()`. Timing and rotation still come from the OpenCV probe.
 """
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import pairwise
@@ -62,22 +69,30 @@ def _normalise_rotation(meta: float) -> Rotation:
     return cast(Rotation, (round(meta / 90.0) * 90) % 360)
 
 
-def _scale_down(image: npt.NDArray[np.uint8], long_side: int) -> npt.NDArray[np.uint8]:
-    h, w = image.shape[:2]
+def _scaled_size(w: int, h: int, long_side: int) -> tuple[int, int]:
+    """(w, h) scaled so the long side is `long_side` px; unchanged if already <= it."""
     longest = max(h, w)
     if longest <= long_side:
-        return image
+        return w, h
     scale = long_side / longest
-    size = (max(1, round(w * scale)), max(1, round(h * scale)))
+    return max(1, round(w * scale)), max(1, round(h * scale))
+
+
+def _scale_down(image: npt.NDArray[np.uint8], long_side: int) -> npt.NDArray[np.uint8]:
+    h, w = image.shape[:2]
+    size = _scaled_size(w, h, long_side)
+    if size == (w, h):
+        return image
     return cast(npt.NDArray[np.uint8], cv2.resize(image, size, interpolation=cv2.INTER_AREA))
 
 
 class VideoReader:
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, probe: VideoProbe | None = None) -> None:
+        """`probe`: this clip's probe if already made (ingest's), so the clip is probed once."""
         self.path = Path(path)
         if not self.path.is_file():
             raise FileNotFoundError(f"clip not found: {self.path}")
-        self._probe: VideoProbe | None = None
+        self._probe: VideoProbe | None = probe
 
     def _open(self) -> tuple[cv2.VideoCapture, int]:
         try:
@@ -172,3 +187,71 @@ class VideoReader:
                 index += 1
         finally:
             cap.release()
+
+    def pose_frames(
+        self, long_side: int, start: int = 0, stop: int | None = None, step: int = 1
+    ) -> Iterator[Frame]:
+        """Yield upright BGR frames `start <= frame_index < stop` with `(frame_index - start) % step == 0`.
+
+        Frames are scaled inside `ffmpeg` so the upright long side is at most
+        `long_side` px (the same size as `frames(long_side=...)`), then rotated
+        like `frames()`. `t_ms` comes from the probe's presentation timestamps.
+        The `ffmpeg` process is stopped after the last wanted frame. Without
+        `ffmpeg` on PATH this falls back to `frames()`.
+        """
+        if start < 0:
+            raise ValueError("start must be >= 0")
+        if step < 1:
+            raise ValueError("step must be >= 1")
+        probe = self._probe if self._probe is not None else self.probe()  # never re-probed
+        end = probe.frame_count if stop is None else min(stop, probe.frame_count)
+        wanted = range(start, end, step)
+        if len(wanted) == 0:
+            return
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg is None:
+            for frame in self.frames(start=start, stop=end, long_side=long_side):
+                if (frame.frame_index - start) % step == 0:
+                    yield frame
+            return
+        yield from self._ffmpeg_frames(ffmpeg, probe, long_side, wanted)
+
+    def _ffmpeg_frames(self, ffmpeg: str, probe: VideoProbe, long_side: int, wanted: range) -> Iterator[Frame]:
+        upright_w, upright_h = _scaled_size(probe.width, probe.height, long_side)
+        # ffmpeg scales the coded (unrotated) frame; the rotation is applied afterwards
+        w, h = (upright_h, upright_w) if probe.rotation in (90, 270) else (upright_w, upright_h)
+        code = _ROTATE_CODES.get(probe.rotation)
+        first, last, step = wanted.start, wanted[-1], wanted.step
+        select = f"select='between(n,{first},{last})*not(mod(n-{first},{step}))'"
+        cmd = [
+            ffmpeg, "-nostdin", "-v", "error", "-noautorotate", "-i", str(self.path),
+            "-map", "0:v:0", "-vf", f"{select},scale={w}:{h}:flags=area",
+            "-fps_mode", "passthrough", "-pix_fmt", "bgr24", "-f", "rawvideo", "pipe:1",
+        ]  # fmt: skip
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        stdout, stderr = proc.stdout, proc.stderr
+        assert stdout is not None and stderr is not None
+        errors: list[bytes] = []
+        drain = threading.Thread(target=lambda: errors.append(stderr.read()), daemon=True)
+        drain.start()
+        size = w * h * 3
+        read = 0
+        try:
+            for index in wanted:
+                data = stdout.read(size)
+                if len(data) < size:
+                    break
+                image = np.frombuffer(data, dtype=np.uint8).reshape(h, w, 3)
+                image = cv2.rotate(image, code) if code is not None else image.copy()
+                read += 1
+                yield Frame(frame_index=index, t_ms=probe.timestamps_ms[index], image=image)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+            stdout.close()
+            exit_code = proc.wait()
+            drain.join(timeout=5)
+            stderr.close()
+        if read == 0 and exit_code != 0:
+            tail = b"".join(errors).decode("utf-8", "replace").strip()[-500:]
+            raise UndecodableError(f"{self.path.name}: ffmpeg could not decode the clip (exit {exit_code}): {tail}")

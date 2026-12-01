@@ -149,3 +149,104 @@ def test_frames_can_be_scaled_to_a_long_side(make_clip: MakeClip) -> None:
     frames = list(portrait.frames(long_side=32))
     assert [f.image.shape for f in frames] == [(32, 24, 3)] * 3
     assert [f.frame_index for f in frames] == [0, 1, 2]
+
+
+# --------------------------------------------------------------------------- Story 2.6: pose_frames
+
+
+def _same_frames(ours: list, theirs: list, max_mean_diff: float) -> None:
+    assert [f.frame_index for f in ours] == [f.frame_index for f in theirs]
+    assert [f.t_ms for f in ours] == pytest.approx([f.t_ms for f in theirs])
+    assert [f.image.shape for f in ours] == [f.image.shape for f in theirs]
+    for a, b in zip(ours, theirs, strict=True):
+        assert a.image.dtype == np.uint8
+        assert np.abs(a.image.astype(int) - b.image.astype(int)).mean() <= max_mean_diff
+
+
+@pytest.mark.parametrize("long_side", [32, 20, 1280])
+@pytest.mark.parametrize(("display_rotation", "expected_rotation"), [(-90, 90), (90, 270), (180, 180)])
+def test_pose_frames_match_frames_on_a_rotated_clip(
+    make_clip: MakeClip, long_side: int, display_rotation: int, expected_rotation: int
+) -> None:
+    clip = make_clip("rot.mp4", fps=30, frames=6, rotation=display_rotation, marker=True)
+    reader = VideoReader(clip)
+    assert reader.probe().rotation == expected_rotation
+    ours = list(reader.pose_frames(long_side))
+    _same_frames(ours, list(reader.frames(long_side=long_side)), 3)
+    h, w = ours[0].image.shape[:2]
+    assert (h > w) is (expected_rotation in (90, 270))  # upright portrait after a quarter turn
+
+
+def test_pose_frames_match_frames_on_a_vfr_clip(make_clip: MakeClip) -> None:
+    # testsrc's sharp edges are area-scaled slightly differently by swscale and OpenCV,
+    # so pixels are compared unscaled; the colour conversion is the same
+    clip = make_clip("vfr.mp4", fps=120, frames=40, slow_head=10)
+    reader = VideoReader(clip)
+    _same_frames(list(reader.pose_frames(1280)), list(reader.frames(long_side=1280)), 3)
+    scaled = list(reader.pose_frames(32))
+    assert [f.image.shape for f in scaled] == [(24, 32, 3)] * 40
+    assert [f.t_ms for f in scaled] == pytest.approx(list(reader.probe().timestamps_ms))
+
+
+def test_pose_frames_select_start_stop_and_step(make_clip: MakeClip) -> None:
+    clip = make_clip("sel.mp4", fps=60, frames=30, slow_head=5)
+    reader = VideoReader(clip)
+    probe = reader.probe()
+    every = list(reader.frames(long_side=1280))
+    picked = list(reader.pose_frames(1280, start=3, stop=20, step=4))
+    assert [f.frame_index for f in picked] == [3, 7, 11, 15, 19]
+    assert [f.t_ms for f in picked] == [probe.timestamps_ms[i] for i in (3, 7, 11, 15, 19)]
+    _same_frames(picked, [every[i] for i in (3, 7, 11, 15, 19)], 0.5)
+    assert [f.frame_index for f in reader.pose_frames(1280, step=7)] == [0, 7, 14, 21, 28]
+    assert [f.frame_index for f in reader.pose_frames(1280, start=25, stop=99)] == [25, 26, 27, 28, 29]  # clamped
+    assert list(reader.pose_frames(1280, start=30)) == []
+    with pytest.raises(ValueError):
+        next(reader.pose_frames(1280, start=-1))
+    with pytest.raises(ValueError):
+        next(reader.pose_frames(1280, step=0))
+
+
+def test_pose_frames_scale_down_size(make_clip: MakeClip) -> None:
+    landscape = VideoReader(make_clip("l.mp4", fps=30, frames=2, size=(100, 60)))
+    assert [f.image.shape for f in landscape.pose_frames(50)] == [(30, 50, 3)] * 2
+    assert [f.image.shape for f in landscape.pose_frames(64)] == [(38, 64, 3)] * 2  # 60 * 0.64 = 38.4
+    assert [f.image.shape for f in landscape.pose_frames(64)] == [f.image.shape for f in landscape.frames(long_side=64)]
+    portrait = VideoReader(make_clip("p.mp4", fps=30, frames=2, size=(100, 60), rotation=-90))
+    assert [f.image.shape for f in portrait.pose_frames(50)] == [(50, 30, 3)] * 2
+
+
+def test_pose_frames_fall_back_to_opencv_without_ffmpeg(make_clip: MakeClip, monkeypatch: pytest.MonkeyPatch) -> None:
+    from aicoach_engine.adapters import video_cv
+
+    clip = make_clip("fb.mp4", fps=30, frames=12, rotation=-90, marker=True)
+    reader = VideoReader(clip)
+    with_ffmpeg = list(reader.pose_frames(32, start=1, stop=11, step=3))
+    monkeypatch.setattr(video_cv.shutil, "which", lambda name: None)
+
+    def no_subprocess(*_: object, **__: object) -> None:
+        raise AssertionError("ffmpeg must not run")
+
+    monkeypatch.setattr(video_cv.subprocess, "Popen", no_subprocess)
+    fallback = list(reader.pose_frames(32, start=1, stop=11, step=3))
+    assert [f.frame_index for f in fallback] == [1, 4, 7, 10]
+    _same_frames(fallback, with_ffmpeg, 3)
+
+
+def test_given_probe_is_not_re_probed(make_clip: MakeClip, monkeypatch: pytest.MonkeyPatch) -> None:
+    clip = make_clip("gp.mp4", fps=30, frames=5)
+    probe = VideoReader(clip).probe()
+
+    def boom(self: VideoReader) -> None:
+        raise AssertionError("probed again")
+
+    monkeypatch.setattr(VideoReader, "probe", boom)
+    frames = list(VideoReader(clip, probe=probe).pose_frames(1280))
+    assert [f.frame_index for f in frames] == [0, 1, 2, 3, 4]
+
+
+def test_pose_frames_raise_undecodable_when_ffmpeg_reads_nothing(make_clip: MakeClip, tmp_path: Path) -> None:
+    probe = VideoReader(make_clip("ok.mp4", fps=30, frames=5)).probe()
+    junk = tmp_path / "junk.mp4"
+    junk.write_bytes(os.urandom(4096))
+    with pytest.raises(UndecodableError, match="ffmpeg"):
+        list(VideoReader(junk, probe=probe).pose_frames(1280))

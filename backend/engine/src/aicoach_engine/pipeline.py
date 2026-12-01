@@ -1,16 +1,27 @@
 """`analyse()`: the engine's one entry point (AD-5, AD-6).
 
-Pipeline: ingest -> pose -> events -> measurements -> rules -> evidence. The
-`pose` step runs ingest (Story 2.4) and, for a readable clip, the pose estimator
-on every frame scaled to a 1280 px long side, then `to_px` + `smooth` (Story
-2.5); Stories 2.6-2.10 add the rest. A rejected clip never loads a model.
+Pipeline: ingest -> pose -> events -> measurements -> rules -> evidence.
+
+- `pose` runs ingest (Story 2.4), then for a readable clip (Story 2.6):
+  a coarse pose pass at about `COARSE_RATE_HZ` samples per second to find the
+  swing (`find_swings`; none -> `no_swing`, more than one -> `multiple_swings`),
+  then full-rate pose only on the swing window (takeaway - 0.5 s ... impact +
+  0.5 s). Each pass has its own estimator instance (MediaPipe VIDEO mode needs
+  increasing timestamps); frames are scaled to a 1280 px long side inside the
+  decoder (`VideoReader.pose_frames`), then `to_px` + `smooth` (Story 2.5).
+- `events` runs the event detector (`EVENT_DETECTOR`, default wrist height) on
+  the window track; a detector that cannot order the events gives `no_swing`
+  and `events` is stopped (AD-6: the step that rejects is stopped).
+Stories 2.7-2.10 add the rest. A clip rejected by ingest never loads a model.
 
 Progress goes through `on_step(step, state, detail, partial_evidence)` (AD-5);
 `partial_evidence` is the evidence known so far (empty until Story 2.10):
-- a readable clip: `pose` running -> done; later steps are not reported yet
-  (they stay pending until their stories add them);
-- a rejection: `pose` running -> stopped, then every later step, `explanation`
-  included, skipped.
+- a readable clip with one swing: `pose` running -> done, `events` running ->
+  done; later steps are not reported yet (they stay pending until their stories);
+- a rejection in `pose` (ingest or swing count): `pose` running -> stopped, then
+  every later step, `explanation` included, skipped;
+- a rejection in `events`: `pose` done, `events` running -> stopped, later steps
+  skipped.
 The engine never reports `explanation` running or done and always leaves
 `explanation` null; the app's worker fills it (AD-6, AD-9).
 """
@@ -21,19 +32,22 @@ from collections.abc import Callable
 from pathlib import Path
 from time import perf_counter
 
-from aicoach_engine.adapters.video_cv import VideoReader
+from aicoach_engine.adapters.video_cv import VideoProbe, VideoReader
 from aicoach_engine.config import EngineConfig
+from aicoach_engine.events import create_event_detector
 from aicoach_engine.formatting import format_display
-from aicoach_engine.ingest import ingest
+from aicoach_engine.ingest import coarse_step, find_swings, ingest, reason_item, swing_window
 from aicoach_engine.pose import PixelTrack, create_estimator, run_pose, smooth, to_px
 from aicoach_engine.result import (
     STEP_IDS,
     AnalysisResult,
     ClipInfo,
     EvidenceItem,
+    ReasonItem,
     StepId,
     StepState,
     StepTiming,
+    SwingEventItem,
 )
 from aicoach_engine.rules import RuleTable
 
@@ -42,6 +56,19 @@ __all__ = ["POSE_LONG_SIDE", "OnStep", "analyse"]
 POSE_LONG_SIDE = 1280  # frames are scaled to this long side before pose (spike, AD-13)
 
 OnStep = Callable[[StepId, StepState, str | None, list[EvidenceItem]], None]
+
+
+def _pose_pass(
+    config: EngineConfig, reader: VideoReader, probe: VideoProbe, start: int, stop: int | None, step: int
+) -> PixelTrack:
+    """Pose on frames `start <= i < stop` every `step`-th, with a fresh estimator; smoothed pixel track."""
+    estimator = create_estimator(config)
+    try:
+        frames = reader.pose_frames(POSE_LONG_SIDE, start=start, stop=stop, step=step)
+        sequence = run_pose(estimator, frames, probe.width, probe.height)
+    finally:
+        estimator.close()
+    return smooth(to_px(sequence, probe.fps / step))
 
 
 def analyse(
@@ -63,21 +90,30 @@ def analyse(
         if on_step is not None:
             on_step(step, state, detail, [])
 
+    def skip_after(step: StepId) -> None:
+        for later in STEP_IDS[STEP_IDS.index(step) + 1 :]:
+            report(later, "skipped")
+
     report("pose", "running")
     started = perf_counter()
     outcome = ingest(video_path, rules)
     probe = outcome.probe
+    reasons: list[ReasonItem] = list(outcome.reasons)
 
-    track: PixelTrack | None = None  # smoothed pixel joints; Story 2.6 reads it
-    if not outcome.rejected:
+    track: PixelTrack | None = None  # smoothed full-rate window track
+    if not reasons:
         assert probe is not None
-        estimator = create_estimator(config)
-        try:
-            frames = VideoReader(video_path).frames(long_side=POSE_LONG_SIDE)
-            sequence = run_pose(estimator, frames, probe.width, probe.height)
-        finally:
-            estimator.close()
-        track = smooth(to_px(sequence, probe.fps))
+        reader = VideoReader(video_path, probe=probe)
+        coarse = _pose_pass(config, reader, probe, 0, None, coarse_step(probe.fps))
+        swings = find_swings(coarse)
+        del coarse
+        if not swings:
+            reasons.append(reason_item(rules, "no_swing"))
+        elif len(swings) > 1:
+            reasons.append(reason_item(rules, "multiple_swings"))
+        else:
+            start, stop = swing_window(swings[0], probe.fps, probe.frame_count)
+            track = _pose_pass(config, reader, probe, start, stop, 1)
     timings = [StepTiming(step="pose", ms=round((perf_counter() - started) * 1000, 1))]
 
     clip = (
@@ -92,27 +128,42 @@ def analyse(
         else None
     )
 
-    if outcome.rejected:
-        report("pose", "stopped", outcome.reasons[0].label)
-        for step in STEP_IDS[1:]:
-            report(step, "skipped")
-        main_finding: str | None = "cannot_analyse"
+    events: list[SwingEventItem] = []
+    main_finding: str | None = None  # set by Story 2.9 (a fault key or "no_fault")
+    if track is None:
+        report("pose", "stopped", reasons[0].label)
+        skip_after("pose")
+        main_finding = "cannot_analyse"
     else:
         assert probe is not None
         report("pose", "done", f"Read {probe.frame_count} frames at {format_display(probe.fps, 'fps')}")
-        main_finding = None  # set by Story 2.9 (a fault key or "no_fault")
-        del track  # consumed by Story 2.6 (events)
+        report("events", "running")
+        started = perf_counter()
+        detected = create_event_detector(config).detect(track)
+        timings.append(StepTiming(step="events", ms=round((perf_counter() - started) * 1000, 1)))
+        if detected is None:
+            reasons.append(reason_item(rules, "no_swing"))
+            report("events", "stopped", reasons[0].label)
+            skip_after("events")
+            main_finding = "cannot_analyse"
+        else:
+            events = [
+                SwingEventItem(event=e.event, frame_index=e.frame_index, t_ms=e.t_ms, clarity=e.clarity)
+                for e in detected
+            ]
+            report("events", "done")
+        del track  # Story 2.8 (measurements) reads it
 
     return AnalysisResult(
         clip=clip,
         clip_checks=outcome.clip_checks,
         fps_warning=outcome.fps_warning,
-        events=[],
+        events=events,
         measurements=[],
         faults=[],
         observation=None,
         film_better=outcome.film_better,
-        reasons=outcome.reasons,
+        reasons=reasons,
         evidence=[],
         key_frames=[],
         explanation=None,

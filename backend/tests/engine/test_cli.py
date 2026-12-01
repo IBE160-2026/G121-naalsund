@@ -37,10 +37,15 @@ def _main(capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str, str
 
 
 def test_analyse_prints_the_result(make_clip: MakeClip, capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
-    clip = make_clip("vfr.mp4", fps=120, frames=60, slow_head=15)
+    clip = make_clip("vfr.mp4", fps=120, frames=270, slow_head=15)  # long enough for the fake swing
     code, out, err = _main(capsys, "analyse", str(clip), "--rules", str(RULES_PATH), "--out", str(tmp_path / "o"))
     assert code == 0
     result = AnalysisResult.model_validate_json(out)
+    assert result.main_finding is None
+    assert result.reasons == []
+    printed = json.loads(out)
+    assert printed["main_finding"] is None
+    assert [e["event"] for e in printed["events"]] == ["address", "top", "impact"]
     assert result.clip is not None and result.clip.fps == 120
     assert result.clip_checks[0].outcome == "pass"
     assert result.explanation is None

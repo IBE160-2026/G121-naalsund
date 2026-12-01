@@ -1,4 +1,4 @@
-"""Stories 2.4/2.5: ingest, the pose step and analyse() (FR-8 decodability and fps, AD-6 steps)."""
+"""Stories 2.4-2.6: ingest, the pose and events steps and analyse() (FR-8, AD-6 steps, NFR-1 window)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,9 @@ from aicoach_engine import (
     pipeline,
     pose,
 )
+from aicoach_engine.adapters.video_cv import VideoReader
 from aicoach_engine.config import EngineConfig, EngineConfigError
+from aicoach_engine.ingest import SwingCandidate, coarse_step, swing_window
 from aicoach_engine.models import DEFAULT_MANIFEST, ModelFileError
 
 from .conftest import RULES_PATH, FakeEstimator, MakeClip
@@ -51,8 +53,11 @@ def _run(clip: Path, rules: RuleTable, out: Path) -> tuple[AnalysisResult, Steps
     return result, steps
 
 
-def _assert_empty_later_sections(result: AnalysisResult) -> None:
-    assert result.events == []
+SWING_FRAMES = 270  # 2.25 s at 120 fps: room for the FakeEstimator's default swing (impact at 1.4 s)
+
+
+def _assert_empty_later_sections(result: AnalysisResult, events: bool = False) -> None:
+    assert (len(result.events) == 3) is events
     assert result.measurements == []
     assert result.faults == []
     assert result.evidence == []
@@ -64,13 +69,19 @@ def _assert_empty_later_sections(result: AnalysisResult) -> None:
 def test_120_fps_vfr_clip(
     make_clip: MakeClip, rules: RuleTable, tmp_path: Path, fake_estimator: list[FakeEstimator]
 ) -> None:
-    clip = make_clip("vfr.mp4", fps=120, frames=60, slow_head=15)
+    clip = make_clip("vfr.mp4", fps=120, frames=SWING_FRAMES, slow_head=15)
+    probe = VideoReader(clip).probe()
     result, steps = _run(clip, rules, tmp_path / "out")
-    # the pose step ran the estimator once per frame, in order, on upright RGB frames, then closed it
-    [estimator] = fake_estimator
-    assert estimator.shapes == [(48, 64, 3)] * 60
-    assert estimator.t_ms == sorted(estimator.t_ms) and estimator.t_ms[0] == 0
-    assert estimator.closed
+    # pose ran twice, each with its own estimator, on upright RGB frames, in order, then closed it:
+    # a coarse pass on every 4th frame, then full rate on the swing window only
+    coarse, window = fake_estimator
+    assert coarse.t_ms == list(probe.timestamps_ms[:: coarse_step(120)])
+    assert coarse.shapes == [(48, 64, 3)] * len(coarse.t_ms)
+    assert window.t_ms[0] == 0  # the takeaway is less than 0.5 s into the clip
+    assert window.t_ms == list(probe.timestamps_ms[: len(window.t_ms)])
+    assert len(window.t_ms) < SWING_FRAMES
+    assert window.shapes == [(48, 64, 3)] * len(window.t_ms)
+    assert coarse.closed and window.closed
     assert result.schema_version == 1
     assert result.clip is not None
     assert result.clip.fps == 120
@@ -80,13 +91,19 @@ def test_120_fps_vfr_clip(
     assert result.main_finding is None
     assert result.film_better == []
     assert result.reasons == []
-    _assert_empty_later_sections(result)
+    _assert_empty_later_sections(result, events=True)
+    assert [e.event for e in result.events] == ["address", "top", "impact"]
     assert result.rules_hash == rules.rules_hash
     assert result.pose_backend == "mediapipe"
-    assert [t.step for t in result.step_timings] == ["pose"]
-    assert result.step_timings[0].ms >= 0
-    # only the pose step is reported on success; the rest stay pending until their stories
-    assert steps == [("pose", "running", None), ("pose", "done", "Read 60 frames at 120 fps")]
+    assert [t.step for t in result.step_timings] == ["pose", "events"]
+    assert all(t.ms >= 0 for t in result.step_timings)
+    # pose and events are reported on success; the rest stay pending until their stories
+    assert steps == [
+        ("pose", "running", None),
+        ("pose", "done", f"Read {SWING_FRAMES} frames at 120 fps"),
+        ("events", "running", None),
+        ("events", "done", None),
+    ]
 
 
 def test_60_fps_clip_gets_the_warning(make_clip: MakeClip, rules: RuleTable, tmp_path: Path) -> None:
@@ -96,10 +113,22 @@ def test_60_fps_clip_gets_the_warning(make_clip: MakeClip, rules: RuleTable, tmp
     assert result.fps_warning == "Filmed at 60 fps — nothing can be rated 'high'."
     assert result.fps_warning == rules.coach.fps_warning.format(fps="60")
     assert [f.model_dump() for f in result.film_better] == [{"code": "low_fps", "guide_step": "frame-rate"}]
-    assert result.reasons == []
-    assert result.main_finding is None
+    # 20 frames hold no swing: the fps warning stays, and the clip is rejected in pose
+    assert [r.code for r in result.reasons] == ["no_swing"]
+    assert result.main_finding == "cannot_analyse"
     _assert_empty_later_sections(result)
-    assert steps[-1] == ("pose", "done", "Read 20 frames at 60 fps")
+    assert steps[:2] == [("pose", "running", None), ("pose", "stopped", "No swing found")]
+
+
+def test_60_fps_clip_with_a_swing_passes_with_the_warning(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, fake_estimator: list[FakeEstimator]
+) -> None:
+    result, _ = _run(make_clip("s60.mp4", fps=60, frames=135), rules, tmp_path / "out")
+    assert result.fps_warning is not None
+    assert result.reasons == [] and result.main_finding is None
+    assert [e.event for e in result.events] == ["address", "top", "impact"]
+    coarse, _window = fake_estimator
+    assert len(coarse.t_ms) == len(range(0, 135, coarse_step(60)))
 
 
 @pytest.mark.parametrize(("fps", "outcome"), [(29, "fail"), (30, "warn"), (119, "warn"), (120, "pass")])
@@ -107,7 +136,8 @@ def test_fps_thresholds(make_clip: MakeClip, rules: RuleTable, tmp_path: Path, f
     result, _ = _run(make_clip(f"c{fps}.mp4", fps=fps, frames=6), rules, tmp_path / "out")
     assert result.clip is not None and result.clip.fps == fps
     assert result.clip_checks[0].outcome == outcome
-    assert (result.main_finding == "cannot_analyse") is (outcome == "fail")
+    # 6 frames hold no swing: a readable fps rejects in pose as no_swing
+    assert [r.code for r in result.reasons] == (["fps_below_30"] if outcome == "fail" else ["no_swing"])
 
 
 def test_24_fps_clip_is_rejected(
@@ -175,7 +205,7 @@ def test_portrait_clip_is_recorded_upright(make_clip: MakeClip, rules: RuleTable
 
 
 def test_on_step_is_optional(make_clip: MakeClip, rules: RuleTable, tmp_path: Path) -> None:
-    ok = analyse(make_clip("a.mp4", fps=120, frames=6), rules, tmp_path / "a")
+    ok = analyse(make_clip("a.mp4", fps=120, frames=SWING_FRAMES), rules, tmp_path / "a")
     bad = analyse(make_clip("b.mp4", fps=24, frames=6), rules, tmp_path / "b")
     assert ok.main_finding is None
     assert bad.main_finding == "cannot_analyse"
@@ -184,8 +214,8 @@ def test_on_step_is_optional(make_clip: MakeClip, rules: RuleTable, tmp_path: Pa
 def test_engine_never_reports_explanation_running_or_done(
     make_clip: MakeClip, rules: RuleTable, tmp_path: Path
 ) -> None:
-    for i, fps in enumerate((120, 60, 24)):
-        _, steps = _run(make_clip(f"e{fps}.mp4", fps=fps, frames=6), rules, tmp_path / f"o{i}")
+    for i, (fps, frames) in enumerate(((120, SWING_FRAMES), (120, 6), (60, 6), (24, 6))):
+        _, steps = _run(make_clip(f"e{i}.mp4", fps=fps, frames=frames), rules, tmp_path / f"o{i}")
         assert all(st not in ("running", "done") for s, st, _ in steps if s == "explanation")
 
 
@@ -239,9 +269,11 @@ def test_pose_runs_on_frames_scaled_to_the_long_side(
     fake_estimator: list[FakeEstimator],
 ) -> None:
     monkeypatch.setattr(pipeline, "POSE_LONG_SIDE", 32)
-    result = analyse(make_clip("s.mp4", fps=120, frames=4), rules, tmp_path / "out")
-    [estimator] = fake_estimator
-    assert estimator.shapes == [(24, 32, 3)] * 4
+    result = analyse(make_clip("s.mp4", fps=120, frames=SWING_FRAMES), rules, tmp_path / "out")
+    coarse, window = fake_estimator
+    assert coarse.shapes and window.shapes
+    assert coarse.shapes == [(24, 32, 3)] * len(coarse.shapes)
+    assert window.shapes == [(24, 32, 3)] * len(window.shapes)
     assert result.clip is not None and (result.clip.width, result.clip.height) == (64, 48)  # full size recorded
 
 
@@ -301,3 +333,134 @@ def test_engine_config() -> None:
         EngineConfig.from_env({"POSE_BACKEND": "yolo"})
     with pytest.raises(EngineConfigError, match="EVENT_DETECTOR"):
         EngineConfig.from_env({"EVENT_DETECTOR": "swingnet"})
+
+
+# --------------------------------------------------------------------------- Story 2.6: swing window and events
+
+
+def _capture_swings(monkeypatch: pytest.MonkeyPatch) -> list[list[SwingCandidate]]:
+    found: list[list[SwingCandidate]] = []
+    real = pipeline.find_swings
+
+    def spy(track: pose.PixelTrack) -> list[SwingCandidate]:
+        swings = real(track)
+        found.append(swings)
+        return swings
+
+    monkeypatch.setattr(pipeline, "find_swings", spy)
+    return found
+
+
+def test_full_rate_pose_runs_only_on_the_swing_window(
+    make_clip: MakeClip,
+    rules: RuleTable,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_estimator: list[FakeEstimator],
+) -> None:
+    monkeypatch.setattr(FakeEstimator, "swing_starts_ms", (4000.0,))
+    found = _capture_swings(monkeypatch)
+    clip = make_clip("ten.mp4", fps=120, frames=1200)  # 10 s
+    probe = VideoReader(clip).probe()
+    result, _ = _run(clip, rules, tmp_path / "out")
+    assert result.main_finding is None
+    [[swing]] = found
+    start, stop = swing_window(swing, 120, 1200)
+    coarse, window = fake_estimator
+    step = coarse_step(120)
+    assert step == 4
+    assert coarse.t_ms == list(probe.timestamps_ms[::step])  # every 4th frame, nothing else
+    assert window.t_ms == list(probe.timestamps_ms[start:stop])  # exactly the window, nothing else
+    assert 0 < start and stop < 1200
+    assert stop - start < 300  # about 2.1 s of a 10 s clip
+    assert all(start <= e.frame_index < stop for e in result.events)
+
+
+def test_swing_late_in_a_240_fps_clip_has_absolute_event_frames(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(FakeEstimator, "swing_starts_ms", (6000.0,))
+    result, _ = _run(make_clip("late.mp4", fps=240, frames=2040), rules, tmp_path / "out")
+    assert result.main_finding is None
+    address, top, impact = result.events
+    assert 6000 * 0.24 - 30 <= address.frame_index < top.frame_index < impact.frame_index
+    assert top.frame_index == pytest.approx(6800 * 0.24, abs=10)  # takeaway 6.0 s, top 0.8 s later
+    assert impact.frame_index == pytest.approx(7100 * 0.24, abs=10)
+    for e in result.events:
+        assert e.t_ms == pytest.approx(e.frame_index * 1000 / 240, abs=0.01)
+        assert 0.0 <= e.clarity <= 1.0
+
+
+def _assert_rejected_in_pose(result: AnalysisResult, steps: Steps, code: str, rules: RuleTable) -> None:
+    reason = rules.reasons[code]
+    assert [r.model_dump() for r in result.reasons] == [
+        {"code": code, "guide_step": "one-swing-light", "label": reason.label, "detail": reason.detail}
+    ]
+    assert result.main_finding == "cannot_analyse"
+    _assert_empty_later_sections(result)
+    assert len(STEP_IDS[1:]) == 4
+    assert steps == [
+        ("pose", "running", None),
+        ("pose", "stopped", reason.label),
+        *[(s, "skipped", None) for s in STEP_IDS[1:]],
+    ]
+    assert [t.step for t in result.step_timings] == ["pose"]
+
+
+def test_no_swing_is_rejected_in_pose(
+    make_clip: MakeClip,
+    rules: RuleTable,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_estimator: list[FakeEstimator],
+) -> None:
+    monkeypatch.setattr(FakeEstimator, "swing_starts_ms", ())
+    result, steps = _run(make_clip("still.mp4", fps=120, frames=SWING_FRAMES), rules, tmp_path / "out")
+    _assert_rejected_in_pose(result, steps, "no_swing", rules)
+    assert len(fake_estimator) == 1  # the full-rate pass never ran
+    assert result.clip_checks[0].outcome == "pass"
+
+
+def test_two_swings_are_rejected_in_pose(
+    make_clip: MakeClip,
+    rules: RuleTable,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_estimator: list[FakeEstimator],
+) -> None:
+    monkeypatch.setattr(FakeEstimator, "swing_starts_ms", (300.0, 3300.0))
+    result, steps = _run(make_clip("two.mp4", fps=120, frames=660), rules, tmp_path / "out")
+    _assert_rejected_in_pose(result, steps, "multiple_swings", rules)
+    assert len(fake_estimator) == 1
+
+
+def test_unorderable_events_stop_the_events_step(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Unorderable:
+        def detect(self, track: object) -> None:
+            return None
+
+    monkeypatch.setattr(pipeline, "create_event_detector", lambda config: Unorderable())
+    result, steps = _run(make_clip("u.mp4", fps=120, frames=SWING_FRAMES), rules, tmp_path / "out")
+    label = rules.reasons["no_swing"].label
+    assert [r.code for r in result.reasons] == ["no_swing"]
+    assert result.main_finding == "cannot_analyse"
+    _assert_empty_later_sections(result)
+    assert steps == [
+        ("pose", "running", None),
+        ("pose", "done", f"Read {SWING_FRAMES} frames at 120 fps"),
+        ("events", "running", None),
+        ("events", "stopped", label),
+        *[(s, "skipped", None) for s in STEP_IDS[2:]],
+    ]
+    assert [t.step for t in result.step_timings] == ["pose", "events"]
+
+
+def test_unknown_event_detector_fails_before_the_clip_is_read(
+    rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_estimator: list[FakeEstimator]
+) -> None:
+    monkeypatch.setenv("EVENT_DETECTOR", "swingnet")
+    with pytest.raises(EngineConfigError, match="EVENT_DETECTOR"):
+        analyse(tmp_path / "missing.mp4", rules, tmp_path / "out")
+    assert fake_estimator == []
