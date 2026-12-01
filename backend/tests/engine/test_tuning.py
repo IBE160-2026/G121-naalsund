@@ -332,3 +332,75 @@ def test_tuning_writes_nothing_but_cache_entries() -> None:
     source = Path(tuning.__file__).read_text(encoding="utf-8")
     assert "write_text" not in source and "open(" not in source.replace('open(path, "rb")', "")
     assert source.count("write_bytes") == 1
+
+
+def test_cache_key_includes_the_fps_limits_but_not_the_thresholds(tmp_path: Path) -> None:
+    cache = PoseCache(tmp_path, EngineConfig())
+    rules = load_rules(PINNED_RULES_PATH)
+    base = cache.key("a" * 64, rules)
+    assert base != cache.key("a" * 64)
+    for field_name, value in (("reject_below", 25), ("high_min", 240)):
+        confidence = rules.confidence.model_copy(update={field_name: value})
+        assert cache.key("a" * 64, rules.model_copy(update={"confidence": confidence})) != base
+    faults = dict(rules.faults)
+    ee = faults["early_extension"]
+    faults["early_extension"] = ee.model_copy(
+        update={"thresholds": ee.thresholds.model_copy(update={"fault": 0.5, "potential": 0.25})}
+    )
+    assert cache.key("a" * 64, rules.model_copy(update={"faults": faults})) == base
+
+
+# --------------------------------------------------------------------------- impact lag
+
+
+def _golfer_pose(duration_ms: float = 2500.0, fps: float = 120.0) -> ClipPose:
+    from aicoach_engine.pose import PoseFrame, PoseSequence, missing_joints, to_px
+
+    from .conftest import golfer_joints
+
+    frames = []
+    for index in range(int(duration_ms * fps / 1000.0)):
+        t = index * 1000.0 / fps
+        joints = missing_joints()
+        joints.update(golfer_joints(t, (300.0,), aspect=1280 / 720))
+        frames.append(PoseFrame(frame_index=index, t_ms=t, joints=joints))
+    raw = to_px(PoseSequence(frame_w=720, frame_h=1280, frames=tuple(frames)), fps)
+    return ClipPose(fps=fps, width=720, height=1280, reasons=(), raw_track=raw)
+
+
+def _label_events(impact: int) -> LabelClip:
+    return LabelClip.model_validate({"clip_file": "tuning/c.mov", "split": "tuning", "faults": [],
+                                     "events": {"address": 10, "top": 100, "impact": impact}})  # fmt: skip
+
+
+def test_measure_clip_impact_lag_sign_and_size() -> None:
+    from aicoach_engine.tuning import measure_clip
+
+    rules, pose = load_rules(PINNED_RULES_PATH), _golfer_pose()
+    probe = measure_clip(_label_events(0), pose, rules, EngineConfig())
+    assert probe.status == "ok"
+    detected = probe.detected["impact"]
+    later = measure_clip(_label_events(detected + 3), pose, rules, EngineConfig())
+    assert later.impact_lag_ms == pytest.approx(25.0)  # labelled 3 frames after detected: positive
+    earlier = measure_clip(_label_events(detected - 2), pose, rules, EngineConfig())
+    assert earlier.impact_lag_ms == pytest.approx(-2 * 1000 / 120)  # labelled before detected: negative
+    # a labelled frame outside the window track: from the fps (`_t_at` fallback)
+    assert pose.raw_track is not None
+    outside = int(pose.raw_track.frame_index[-1]) + 10
+    far = measure_clip(_label_events(outside), pose, rules, EngineConfig())
+    assert far.impact_lag_ms == pytest.approx((outside - detected) * 1000 / 120)
+
+
+def test_median_impact_lag_in_ms_and_frames() -> None:
+    from aicoach_engine.tuning import ClipRun, median_impact_lag
+
+    def run(lag_frames: int, status: str = "ok") -> ClipRun:
+        label = _label_events(140)
+        return ClipRun(label=label, status=status, detected={"impact": 140 - lag_frames},  # type: ignore[arg-type]
+                       impact_lag_ms=lag_frames * 1000 / 120 if status == "ok" else None)  # fmt: skip
+
+    assert median_impact_lag([run(2), run(-1), run(4), run(3, "missing")]) == pytest.approx(
+        (2 * 1000 / 120, 2.0, 3)
+    )
+    assert median_impact_lag([run(-3), run(-1)]) == pytest.approx((-2 * 1000 / 120, -2.0, 2))
+    assert median_impact_lag([run(1, "missing")]) is None

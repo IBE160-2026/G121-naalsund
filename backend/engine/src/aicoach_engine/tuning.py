@@ -15,10 +15,11 @@ Each clip runs the same code path as `analyse()`: `pipeline.window_pose`
 event detector, `measure_detailed` and `decide`. The expensive part, the
 unsmoothed window track, is kept in a pose cache outside the repository (one
 `.npz` file per clip, no pickle), keyed by the clip bytes, the pose backend,
-the model SHA-256 from the manifest, the platform, `POSE_LONG_SIDE` and
-`CACHE_VERSION`. A hit never runs pose; a corrupt entry is recomputed and
-overwritten. A rejected clip is cached with its reason codes (the clip checks'
-cut-offs are code constants, apart from the fps limits in `confidence`).
+the model SHA-256 from the manifest, the platform, `POSE_LONG_SIDE`,
+`CACHE_VERSION` and the rule table's fps limits (`confidence.reject_below`,
+`confidence.high_min`, the only rule values the clip checks read; threshold
+edits still hit the cache). A hit never runs pose; a corrupt entry is
+recomputed and overwritten. A rejected clip is cached with its reason codes.
 
 Grid and selection rule (per fault): the candidates are the current `fault`
 value, every midpoint between consecutive distinct measured values and one
@@ -198,7 +199,8 @@ class PoseCache:
         self.model_shas = tuple(manifest_sha256(name, manifest) for name in names)
         self.compute: Callable[[str | Path, RuleTable, EngineConfig], ClipPose] = compute_clip_pose
 
-    def key(self, clip_sha: str) -> str:
+    def key(self, clip_sha: str, rules: RuleTable | None = None) -> str:
+        """The cache key; with `rules`, also the fps limits the clip checks read (not the thresholds)."""
         parts = [
             f"cache_version={CACHE_VERSION}",
             f"clip={clip_sha}",
@@ -207,6 +209,9 @@ class PoseCache:
             f"platform={sys.platform}/{platform.machine()}",
             f"pose_long_side={POSE_LONG_SIDE}",
         ]
+        if rules is not None:
+            c = rules.confidence
+            parts.append(f"fps_limits={c.reject_below!r}/{c.high_min!r}")
         return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
     def path(self, key: str) -> Path:
@@ -214,7 +219,7 @@ class PoseCache:
 
     def get(self, clip: str | Path, rules: RuleTable) -> tuple[ClipPose, bool]:
         """The clip's pose, from the cache if a valid entry exists; (pose, hit)."""
-        key = self.key(file_sha256(clip))
+        key = self.key(file_sha256(clip), rules)
         path = self.path(key)
         cached = _load(path, key)
         if cached is not None:

@@ -18,7 +18,7 @@ REAL_LABELS = REPO_ROOT / "eval" / "labels.yaml"
 @pytest.fixture(autouse=True)
 def _isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """No engine variables or EVAL_DATA_DIR from the outer shell; temp folders land under tmp_path."""
-    for name in ("PINNED_RULES_PATH", "POSE_BACKEND", "MODELS_DIR", "EVENT_DETECTOR", "EVAL_DATA_DIR"):
+    for name in ("RULES_PATH", "POSE_BACKEND", "MODELS_DIR", "EVENT_DETECTOR", "EVAL_DATA_DIR"):
         monkeypatch.delenv(name, raising=False)
     temp_root = tmp_path / "tmp"
     temp_root.mkdir()
@@ -169,9 +169,10 @@ def test_eval_json_onto_rules_from_rules_path_is_refused(
     _, labels = eval_setup
     rules_copy = tmp_path / "rules.yaml"
     rules_copy.write_bytes(PINNED_RULES_PATH.read_bytes())
-    monkeypatch.setenv("PINNED_RULES_PATH", str(rules_copy))
-    code, _, _ = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--json", str(rules_copy))
+    monkeypatch.setenv("RULES_PATH", str(rules_copy))
+    code, _, err = _main(capsys, "eval", "--split", "tuning", "--labels", str(labels), "--json", str(rules_copy))
     assert code == 2
+    assert "refusing" in err
     assert rules_copy.read_bytes() == PINNED_RULES_PATH.read_bytes()
 
 
