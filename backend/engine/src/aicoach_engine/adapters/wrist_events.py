@@ -5,11 +5,15 @@ On the smoothed full-rate window track:
   heights within `MAX_DOWNSWING_S`; `low` is its lowest frame;
 - top = the highest hand point from the window start to `low` (the backswing
   peak, never the finish, which comes after `low`);
-- impact = the lowest hand point within `MAX_DOWNSWING_S` after the top;
+- impact = the first frame at least `IMPACT_DELAY_MS` after the lowest hand
+  point within `MAX_DOWNSWING_S` after the top (the window's last frame if the
+  window ends sooner): on the tuning split the hands' lowest point comes a
+  little before the labelled impact (Story 2.12);
 - address = going back from the fastest hand frame before the top, the last
   frame whose hand speed is below `STILL_SPEED` (the window's first frame, with
   clarity 0, if there is none).
-Clarity = min(1, prominence / `FULL_PROMINENCE`) x hand visibility at the frame.
+Clarity = min(1, prominence / `FULL_PROMINENCE`) x hand visibility at the frame
+(for impact: at the lowest hand point).
 """
 
 from __future__ import annotations
@@ -22,12 +26,20 @@ from aicoach_engine.ingest import MAX_DOWNSWING_S, MIN_SWING_RISE
 from aicoach_engine.pose import PixelTrack
 from aicoach_engine.rules import SwingEvent
 
-__all__ = ["FULL_PROMINENCE", "STILL_SPEED", "WristEventDetector"]
+__all__ = ["FULL_PROMINENCE", "IMPACT_DELAY_MS", "STILL_SPEED", "WristEventDetector", "impact_row"]
 
 # tuned on the tuning split only
 STILL_SPEED = 0.05  # body heights per second: below this the hands are still (address)
 # tuned on the tuning split only
 FULL_PROMINENCE = 0.5  # body heights of rise/drop that give full clarity
+# tuned on the tuning split only (Story 2.12: median impact lag, labelled - lowest hand point, 17.1 ms)
+IMPACT_DELAY_MS = 17  # impact = the first frame at least this long after the lowest hand point
+
+
+def impact_row(t_ms: npt.NDArray[np.float64], lowest: int, delay_ms: float = IMPACT_DELAY_MS) -> int:
+    """The first row whose `t_ms` is at least `t_ms[lowest] + delay_ms`, clamped to the last row."""
+    row = int(np.searchsorted(t_ms, t_ms[lowest] + delay_ms, side="left"))
+    return min(max(row, lowest), len(t_ms) - 1)
 
 
 def _hand_speed(xy: npt.NDArray[np.float64], track: PixelTrack, body_px: float) -> npt.NDArray[np.float64]:
@@ -77,7 +89,8 @@ class WristEventDetector:
         j1 = int(np.searchsorted(t, t[top] + span_ms, side="right"))
         if j1 <= j0:
             return None
-        impact = j0 + int(np.argmin(h[j0:j1]))
+        lowest = j0 + int(np.argmin(h[j0:j1]))
+        impact = impact_row(t, lowest)
 
         address = 0
         still_found = False
@@ -92,7 +105,7 @@ class WristEventDetector:
             return None
 
         rise = h[top] - h[address]
-        drop = h[top] - h[impact]
+        drop = h[top] - h[lowest]
 
         def clarity(prominence: float, row: int) -> float:
             value = min(1.0, prominence / FULL_PROMINENCE) * float(vis[row])
@@ -106,5 +119,5 @@ class WristEventDetector:
         return [
             event("address", address, clarity(rise, address) if still_found else 0.0),
             event("top", top, clarity(rise, top)),
-            event("impact", impact, clarity(drop, impact)),
+            event("impact", impact, clarity(drop, lowest)),
         ]

@@ -9,7 +9,7 @@ from collections.abc import Callable
 import aicoach_engine.adapters
 import numpy as np
 import pytest
-from aicoach_engine.adapters.wrist_events import WristEventDetector
+from aicoach_engine.adapters.wrist_events import IMPACT_DELAY_MS, WristEventDetector, impact_row
 from aicoach_engine.config import EVENT_DETECTORS, EngineConfig
 from aicoach_engine.events import DetectedEvent, body_scale_px, create_event_detector, hand_signal
 from aicoach_engine.ingest import (
@@ -190,7 +190,7 @@ def test_events_on_one_swing() -> None:
     address, top, impact = events["address"], events["top"], events["impact"]
     assert address.frame_index < top.frame_index < impact.frame_index
     assert abs(top.frame_index - _frame(1100)) <= 2
-    assert abs(impact.frame_index - _frame(1400)) <= 2
+    assert abs(impact.frame_index - _frame(1400 + IMPACT_DELAY_MS)) <= 2
     assert _frame(150) <= address.frame_index <= _frame(320)
     for e in events.values():
         assert 0.0 <= e.clarity <= 1.0
@@ -263,7 +263,7 @@ def test_lead_wrist_hidden_still_works() -> None:
     lead_stuck = JointPoint(0.2, 0.95, 0.05)
     events = _events(_track(_golfer(300.0, l_wrist=lead_stuck), 2500))
     assert abs(events["top"].frame_index - _frame(1100)) <= 2
-    assert abs(events["impact"].frame_index - _frame(1400)) <= 2
+    assert abs(events["impact"].frame_index - _frame(1400 + IMPACT_DELAY_MS)) <= 2
 
 
 def test_no_downswing_cannot_be_ordered() -> None:
@@ -289,3 +289,40 @@ def test_no_swingnet_adapter() -> None:
     names = [m.name for m in pkgutil.iter_modules(aicoach_engine.adapters.__path__)]
     assert "wrist_events" in names
     assert not [n for n in names if "swingnet" in n.lower()]
+
+
+# --------------------------------------------------------------------------- impact delay (Story 2.12)
+
+
+def test_impact_row_is_the_first_frame_past_the_delay() -> None:
+    t = np.array([0.0, 8.3, 16.7, 25.0, 33.3, 41.7, 50.0])
+    assert impact_row(t, 1, 17.0) == 4  # 8.3 + 17 = 25.3: the first t >= 25.3 is 33.3
+    assert impact_row(t, 1, 16.7) == 3  # exactly on a frame: that frame
+    assert impact_row(t, 2, 0.0) == 2
+    assert impact_row(t, 5, 17.0) == 6  # clamped to the window's last row
+    assert impact_row(t, 6, 17.0) == 6
+
+
+def test_impact_row_on_a_slow_head() -> None:
+    t = np.array([0.0, 16.7, 33.3, 41.7, 50.0])  # 60 fps head, then 120 fps
+    assert impact_row(t, 0, 17.0) == 2
+
+
+def test_impact_comes_the_delay_after_the_lowest_hand_point() -> None:
+    track = _track(_golfer(300.0), 2500)
+    signal = hand_signal(track)
+    assert signal is not None
+    events = _events(track)
+    top_row = int(np.flatnonzero(track.frame_index == events["top"].frame_index)[0])
+    lowest = top_row + 1 + int(np.argmin(signal.h[top_row + 1 :]))
+    impact = events["impact"]
+    assert impact.t_ms >= track.t_ms[lowest] + IMPACT_DELAY_MS
+    assert impact.t_ms - track.t_ms[lowest] < IMPACT_DELAY_MS + 1000.0 / 120 + 1e-6
+    assert IMPACT_DELAY_MS == 17
+
+
+def test_impact_delay_is_clamped_to_the_window_end() -> None:
+    # the window ends right after the lowest hand point (1400 ms): impact is the last frame
+    track = _track(_golfer(300.0), 1405)
+    events = _events(track)
+    assert events["impact"].frame_index == track.frame_index[-1]

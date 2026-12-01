@@ -463,3 +463,27 @@ def test_measure_detailed_components_agree_with_confidence(rules: RuleTable, fps
         assert parts == components(measured, rule, evs, measured.visibility, fps)
         if fault_key == "early_extension" and fps >= rules.confidence.high_min:  # uncapped
             assert item.band == lowest(parts.visibility, parts.margin, parts.clarity)
+
+
+# --------------------------------------------------------------------------- body unit (Story 2.12)
+
+
+def _ankle_vis(value: float, row: int = ADDRESS) -> Edit:
+    def edit(r: int, pose: Pose) -> None:
+        if r == row:
+            x, y, _ = pose[Joint.l_ankle]
+            pose[Joint.l_ankle] = (x, y, value)
+
+    return edit
+
+
+@pytest.mark.parametrize("vis", [0.45, MIN_JOINT_VISIBILITY])
+def test_body_unit_reads_an_ankle_at_the_joint_threshold(vis: float) -> None:
+    """The body unit uses the same visibility threshold as every other joint (0.3), not 0.5."""
+    swing = swing_for(make_track(_ankle_vis(vis)), events())
+    assert swing.body_px == pytest.approx(BODY_PX)
+
+
+def test_body_unit_below_the_joint_threshold_is_a_measurement_error() -> None:
+    with pytest.raises(MeasurementError, match=r"body unit: .*l_ankle visibility 0\.20 < 0\.3"):
+        swing_for(make_track(_ankle_vis(0.2)), events())

@@ -4,7 +4,9 @@ Inputs: the smoothed full-rate window `PixelTrack` (pixels of the upright full
 frame, y pointing down) and the detector's `DetectedEvent`s (address, top,
 impact; `frame_index` into the full stream). Lead = left, trail = right.
 
-- Body unit: `pose.body_height_px` at the address frame (nose -> mid-ankle).
+- Body unit: `pose.body_height_px` at the address frame (nose -> mid-ankle),
+  each of the three joints usable from `MIN_JOINT_VISIBILITY` like every other
+  joint here (Story 2.12).
 - A joint is usable at a frame when its visibility is >= `MIN_JOINT_VISIBILITY`.
 - Hands: always the visibility-weighted mean of both wrists
   (`events.hand_points`), with the larger wrist visibility as the hand
@@ -312,7 +314,7 @@ def swing_for(track: PixelTrack, events: Sequence[DetectedEvent]) -> Swing:
     if missing:
         raise MeasurementError(f"events missing: {', '.join(missing)}")
     try:
-        body_px = body_height_px(track, frames["address"])
+        body_px = body_height_px(track, frames["address"], min_visibility=MIN_JOINT_VISIBILITY)
     except PoseError as exc:
         raise MeasurementError(f"body unit: {exc}") from exc
     return Swing(track=track, frames=frames, body_px=body_px, ball=ball_direction(track, frames["address"]))
