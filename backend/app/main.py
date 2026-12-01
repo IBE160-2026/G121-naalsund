@@ -10,11 +10,13 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 
+from app.core import security
 from app.core.csrf import CSRFMiddleware
 from app.core.db import dispose_engine
 from app.core.errors import UnhandledErrorMiddleware, install_error_handlers
 from app.core.logging import RequestLogMiddleware, configure_logging
 from app.core.settings import get_settings
+from app.modules.identity.routes import router as identity_router
 from app.modules.system.routes import router as system_router
 
 log = logging.getLogger("app")
@@ -31,6 +33,8 @@ def run_migrations() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # The JWT secret first: a refused secret stops startup before anything else runs (AR-22).
+    security.init_jwt_secret(get_settings())
     log.info("event=migrations_start")
     await asyncio.to_thread(run_migrations)
     log.info("event=migrations_done")
@@ -58,6 +62,7 @@ def create_app() -> FastAPI:
     app.add_middleware(CSRFMiddleware)
     app.add_middleware(RequestLogMiddleware)
     app.include_router(system_router)
+    app.include_router(identity_router)
     return app
 
 

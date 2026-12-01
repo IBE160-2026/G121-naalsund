@@ -14,14 +14,23 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app.core import db
+from app.core import db, security
 from app.core.settings import get_settings
+
+CSRF = {"X-Requested-With": "aicoach"}
 
 
 def _reset_caches() -> None:
     get_settings.cache_clear()
     db.get_sessionmaker.cache_clear()
     db.get_engine.cache_clear()
+    security.reset_jwt_secret()
+
+
+def _isolate_data(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Tests never touch the real DATA_DIR (`/data`, `D:/aicoach-data`) or a configured secret."""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("JWT_SECRET", "")
 
 
 MODEL_FILE = "pose_landmarker_full.task"  # the MANIFEST.yaml model the `models` tests run
@@ -57,8 +66,9 @@ def database_url(tmp_path: Path) -> str:
 
 
 @pytest.fixture
-def app_env(monkeypatch: pytest.MonkeyPatch, database_url: str) -> Iterator[None]:
+def app_env(monkeypatch: pytest.MonkeyPatch, database_url: str, tmp_path: Path) -> Iterator[None]:
     monkeypatch.setenv("DATABASE_URL", database_url)
+    _isolate_data(monkeypatch, tmp_path)
     monkeypatch.setenv("APP_ENV", "local")
     # All tests run in mock mode; the real env and `.env` never decide it.
     monkeypatch.setenv("LLM_MODE", "mock")
@@ -89,10 +99,29 @@ async def client(app_env: None, database_url: str, monkeypatch: pytest.MonkeyPat
 
 
 @pytest.fixture
-async def pg_client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
-    """App client on the Postgres from TEST_DATABASE_URL (Compose `db`)."""
+async def pg_client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> AsyncIterator[AsyncClient]:
+    """App client on the Postgres from TEST_DATABASE_URL (a scratch database on the Compose `db`)."""
     url = os.environ.get("TEST_DATABASE_URL")
     if not url:
         pytest.skip("TEST_DATABASE_URL not set")
+    _isolate_data(monkeypatch, tmp_path)
+    monkeypatch.setenv("LLM_MODE", "mock")
     async for c in _client_for(url, monkeypatch):
         yield c
+
+
+def signup_body(**overrides: object) -> dict[str, object]:
+    """A valid sign-up body; pass a field to change it, or `field=MISSING` to drop it."""
+    from app.modules.identity.consent import CONSENT_VERSION
+
+    body: dict[str, object] = {
+        "email": " Rory@Example.COM ",
+        "password": "hunter22",
+        "consent": True,
+        "consent_version": CONSENT_VERSION,
+    }
+    body.update(overrides)
+    return {k: v for k, v in body.items() if v is not MISSING}
+
+
+MISSING = object()

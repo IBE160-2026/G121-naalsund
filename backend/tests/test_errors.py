@@ -17,6 +17,7 @@ CSRF = {"X-Requested-With": "aicoach"}
 REQUIRED_CODES = {
     "not_found", "method_not_allowed", "validation_error", "internal_error",
     "database_unavailable", "csrf_header_missing",
+    "email_invalid", "password_invalid", "consent_required", "consent_outdated", "email_taken",
 }  # fmt: skip
 
 

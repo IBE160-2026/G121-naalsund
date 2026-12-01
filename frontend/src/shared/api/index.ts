@@ -8,3 +8,6 @@ export type { components, paths } from "./schema";
 import type { components } from "./schema";
 
 export type ConfigOut = components["schemas"]["ConfigOut"];
+export type ConsentOut = components["schemas"]["ConsentOut"];
+export type MeOut = components["schemas"]["MeOut"];
+export type SignupIn = components["schemas"]["SignupIn"];

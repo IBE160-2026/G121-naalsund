@@ -9,6 +9,8 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import app.modules.identity.models  # noqa: F401 - registers `users` on Base.metadata
+from app.core.db import Base
 from app.core.settings import get_settings
 
 config = context.config
@@ -18,8 +20,8 @@ config = context.config
 if config.config_file_name is not None and not logging.getLogger().handlers:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
-# Models register their tables on this metadata once slices add them (Story 1.4+).
-target_metadata = None
+# Each slice's models register their tables on this metadata (import them above).
+target_metadata = Base.metadata
 
 
 def get_url() -> str:

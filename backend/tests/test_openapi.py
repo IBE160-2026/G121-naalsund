@@ -62,6 +62,34 @@ def test_system_routes_are_in_the_contract() -> None:
     assert set(schema["paths"]) >= {"/api/config", "/api/health"}
     assert set(schema["paths"]["/api/config"]) == {"get"}
     components = schema["components"]["schemas"]
-    assert components["ConfigOut"]["properties"] == {"mock_mode": {"title": "Mock Mode", "type": "boolean"}}
+    assert components["ConfigOut"]["properties"] == {
+        "mock_mode": {"title": "Mock Mode", "type": "boolean"},
+        "consent": {"$ref": "#/components/schemas/ConsentOut"},
+    }
+    assert set(components["ConsentOut"]["properties"]) == {"version", "text"}
     assert components["HealthOut"]["properties"]["status"]["const"] == "ok"
     assert set(components["ErrorCode"]["enum"]) >= {"not_found", "csrf_header_missing"}
+
+
+def test_signup_is_in_the_contract() -> None:
+    schema = _schema()
+    assert set(schema["paths"]["/api/auth/signup"]) == {"post"}
+    operation = schema["paths"]["/api/auth/signup"]["post"]
+    assert operation["operationId"] == "signup"
+    assert operation["requestBody"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/SignupIn"
+    responses = operation["responses"]
+    assert set(responses) == {"201", "403", "409", "422", "500"}
+    assert responses["201"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/MeOut"
+    for status in ("403", "409", "422", "500"):
+        assert responses[status]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
+    for code in ("email_invalid", "password_invalid", "consent_required", "consent_outdated"):
+        assert code in responses["422"]["description"]
+    assert "email_taken" in responses["409"]["description"]
+    components = schema["components"]["schemas"]
+    assert set(components["MeOut"]["properties"]) == {"email", "analyses_count", "clips_count"}
+    assert set(components["MeOut"]["required"]) == {"email", "analyses_count", "clips_count"}
+    assert set(components["SignupIn"]["properties"]) == {"email", "password", "consent", "consent_version"}
+    assert "HTTPValidationError" not in components and "ValidationError" not in components
+    assert set(components["ErrorCode"]["enum"]) >= {
+        "email_invalid", "password_invalid", "consent_required", "consent_outdated", "email_taken",
+    }  # fmt: skip

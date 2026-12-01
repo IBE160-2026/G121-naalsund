@@ -57,6 +57,8 @@ export const cn = createCn<"type-token">({
     classGroups: {
       "font-size": [{ text: [...TYPOGRAPHY_TOKENS] }],
       "type-token": [{ type: [...TYPOGRAPHY_TOKENS] }],
+      // DESIGN.md radius names, so the last rounded-<token> wins.
+      rounded: [{ rounded: ["bar", "pin", "thumb", "frame", "sm", "md", "lg", "device", "full"] }],
     },
   },
 });

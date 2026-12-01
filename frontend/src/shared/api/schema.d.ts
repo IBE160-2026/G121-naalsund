@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/auth/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signup */
+        post: operations["signup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/config": {
         parameters: {
             query?: never;
@@ -44,11 +61,22 @@ export interface components {
     schemas: {
         /**
          * ConfigOut
-         * @description Public runtime config. Only fields whose feature exists (`mock_mode` now).
+         * @description Public runtime config. Only fields whose feature exists.
          */
         ConfigOut: {
+            consent: components["schemas"]["ConsentOut"];
             /** Mock Mode */
             mock_mode: boolean;
+        };
+        /**
+         * ConsentOut
+         * @description The one library consent: its version and the exact label text (AR-22, UX-DR36).
+         */
+        ConsentOut: {
+            /** Text */
+            text: string;
+            /** Version */
+            version: string;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -61,7 +89,7 @@ export interface components {
          * @description The one list of error codes the API may emit.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing";
+        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing" | "email_invalid" | "password_invalid" | "consent_required" | "consent_outdated" | "email_taken";
         /**
          * ErrorResponse
          * @description The error envelope: `{"error": {"code", "message"}}`.
@@ -77,6 +105,41 @@ export interface components {
              */
             status: "ok";
         };
+        /**
+         * MeOut
+         * @description The signed-in player (counts are filled by later epics).
+         */
+        MeOut: {
+            /** Analyses Count */
+            analyses_count: number;
+            /** Clips Count */
+            clips_count: number;
+            /** Email */
+            email: string;
+        };
+        /**
+         * SignupIn
+         * @description Sign-up body. Deliberately lenient: the service decides the specific 422 codes.
+         */
+        SignupIn: {
+            /** Consent */
+            consent?: boolean | null;
+            /**
+             * Consent Version
+             * @default
+             */
+            consent_version: string;
+            /**
+             * Email
+             * @default
+             */
+            email: string;
+            /**
+             * Password
+             * @default
+             */
+            password: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -86,6 +149,66 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    signup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description CSRF header missing (`csrf_header_missing`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict (`email_taken`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_config: {
         parameters: {
             query?: never;

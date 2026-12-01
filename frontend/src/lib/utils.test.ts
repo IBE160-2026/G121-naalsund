@@ -30,6 +30,11 @@ describe("cn", () => {
     expect(cn("type-meta text-ink-2", "type-label")).toBe("text-ink-2 type-label");
   });
 
+  it("keeps only the last rounded-<token>", () => {
+    expect(cn("rounded-frame", "rounded-lg")).toBe("rounded-lg");
+    expect(cn("rounded-pin p-2", "rounded-device")).toBe("p-2 rounded-device");
+  });
+
   it("still joins conditionals like clsx", () => {
     expect(cn("a", false, null, undefined, ["b"], { c: true, d: false })).toBe("a b c");
   });

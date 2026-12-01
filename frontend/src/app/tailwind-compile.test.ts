@@ -49,15 +49,46 @@ describe("Tailwind compiles the token classes", () => {
     ["h-8", "height: var(--spacing-8)"],
     ["measure-in-serif", "font-family: var(--font-mono)"],
     ["shadow-hero", "var(--color-shadow-hero)"],
+    // Story 1.4 form primitives: exact px sizes, token radii and colours.
+    ["h-[50px]", "height: 50px"],
+    ["size-[22px]", "width: 22px"],
+    ["min-h-11", "min-height: calc(var(--spacing) * 11)"],
+    ["min-w-11", "min-width: calc(var(--spacing) * 11)"],
+    ["rounded-sm", "border-radius: var(--radius-sm)"],
+    ["rounded-pin", "border-radius: var(--radius-pin)"],
+    ["rounded-frame", "border-radius: var(--radius-frame)"],
+    ["rounded-lg", "border-radius: var(--radius-lg)"],
+    ["border-hairline", "border-color: var(--color-hairline)"],
+    ["border-ink-2", "border-color: var(--color-ink-2)"],
+    ["border-dashed", "border-style: dashed"],
+    ["border-[1.4px]", "border-width: 1.4px"],
+    ["text-confidence-low", "color: var(--color-confidence-low)"],
+    ["text-confidence-medium", "color: var(--color-confidence-medium)"],
+    ["stroke-ink-on-dark", "stroke: var(--color-ink-on-dark)"],
+    ["appearance-none", "appearance: none"],
   ])("%s -> %s", (candidate, expected) => {
     expect(rule(candidate)).toContain(expected);
+  });
+
+  // Variant classes nest their declarations (e.g. `&:checked { ... }`), so look at the whole output.
+  it.each([
+    ["checked:bg-ink", ":checked", "background-color: var(--color-ink)"],
+    ["peer-checked:block", ":checked", "display: block"],
+    ["has-disabled:cursor-not-allowed", ":has(:disabled)", "cursor: not-allowed"],
+  ])("variant %s generates %s with %s", (candidate, selector, declaration) => {
+    const out = build([candidate]);
+    expect(out).toContain(selector);
+    expect(out).toContain(declaration);
   });
 
   it("keeps the 0.25rem base multiplier, so h-13 = 52px and h-14 = 56px", () => {
     expect(build(["h-13"])).toMatch(/--spacing: 0\.25rem;/);
   });
 
-  it.each(["type-button", "type-meta", "type-wordmark", "type-wordmark-large"])(
+  it.each([
+    "type-button", "type-meta", "type-wordmark", "type-wordmark-large", "type-label-sm", "type-body", "type-label",
+    "type-screen-headline-mobile", "type-page-title",
+  ])(
     "%s applies the token family, size and weight",
     (candidate) => {
       const name = candidate.replace(/^type-/, "");

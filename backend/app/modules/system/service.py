@@ -1,7 +1,8 @@
 """System slice service: runtime config (AR-25)."""
 
 from app.core.settings import Settings
-from app.modules.system.schemas import ConfigOut
+from app.modules.identity import service as identity_service
+from app.modules.system.schemas import ConfigOut, ConsentOut
 
 
 def is_mock_mode(settings: Settings) -> bool:
@@ -10,4 +11,8 @@ def is_mock_mode(settings: Settings) -> bool:
 
 
 def get_config(settings: Settings) -> ConfigOut:
-    return ConfigOut(mock_mode=is_mock_mode(settings))
+    consent = identity_service.current_consent()
+    return ConfigOut(
+        mock_mode=is_mock_mode(settings),
+        consent=ConsentOut(version=consent.version, text=consent.text),
+    )

@@ -28,6 +28,11 @@ class ErrorCode(StrEnum):
     INTERNAL_ERROR = "internal_error"
     DATABASE_UNAVAILABLE = "database_unavailable"
     CSRF_HEADER_MISSING = "csrf_header_missing"
+    EMAIL_INVALID = "email_invalid"
+    PASSWORD_INVALID = "password_invalid"
+    CONSENT_REQUIRED = "consent_required"
+    CONSENT_OUTDATED = "consent_outdated"
+    EMAIL_TAKEN = "email_taken"
 
 
 class ErrorBody(BaseModel):
@@ -59,6 +64,11 @@ MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.INTERNAL_ERROR: "Something went wrong on the server.",
     ErrorCode.DATABASE_UNAVAILABLE: "The database is not reachable.",
     ErrorCode.CSRF_HEADER_MISSING: "The X-Requested-With header is missing or wrong.",
+    ErrorCode.EMAIL_INVALID: "Enter a valid email address.",
+    ErrorCode.PASSWORD_INVALID: "Use a password of 8 to 72 characters.",
+    ErrorCode.CONSENT_REQUIRED: "Tick the box to create your account.",
+    ErrorCode.CONSENT_OUTDATED: "The consent text has changed. Read it and tick the box again.",
+    ErrorCode.EMAIL_TAKEN: "An account with this email already exists.",
 }
 
 
@@ -149,7 +159,11 @@ ERROR_RESPONSES: dict[int, dict[str, Any]] = {
     403: _response("CSRF header missing (`csrf_header_missing`)"),
     404: _response("Not found (`not_found`)"),
     405: _response("Method not allowed (`method_not_allowed`)"),
-    422: _response("Validation error (`validation_error`)"),
+    409: _response("Conflict (`email_taken`)"),
+    422: _response(
+        "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, "
+        "`consent_outdated`)"
+    ),
     500: _response("Internal error (`internal_error`)"),
     503: _response("Database unavailable (`database_unavailable`)"),
 }

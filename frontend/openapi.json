@@ -2,17 +2,40 @@
   "components": {
     "schemas": {
       "ConfigOut": {
-        "description": "Public runtime config. Only fields whose feature exists (`mock_mode` now).",
+        "description": "Public runtime config. Only fields whose feature exists.",
         "properties": {
+          "consent": {
+            "$ref": "#/components/schemas/ConsentOut"
+          },
           "mock_mode": {
             "title": "Mock Mode",
             "type": "boolean"
           }
         },
         "required": [
-          "mock_mode"
+          "mock_mode",
+          "consent"
         ],
         "title": "ConfigOut",
+        "type": "object"
+      },
+      "ConsentOut": {
+        "description": "The one library consent: its version and the exact label text (AR-22, UX-DR36).",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "text"
+        ],
+        "title": "ConsentOut",
         "type": "object"
       },
       "ErrorBody": {
@@ -40,7 +63,12 @@
           "validation_error",
           "internal_error",
           "database_unavailable",
-          "csrf_header_missing"
+          "csrf_header_missing",
+          "email_invalid",
+          "password_invalid",
+          "consent_required",
+          "consent_outdated",
+          "email_taken"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -71,6 +99,63 @@
         ],
         "title": "HealthOut",
         "type": "object"
+      },
+      "MeOut": {
+        "description": "The signed-in player (counts are filled by later epics).",
+        "properties": {
+          "analyses_count": {
+            "title": "Analyses Count",
+            "type": "integer"
+          },
+          "clips_count": {
+            "title": "Clips Count",
+            "type": "integer"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "analyses_count",
+          "clips_count"
+        ],
+        "title": "MeOut",
+        "type": "object"
+      },
+      "SignupIn": {
+        "description": "Sign-up body. Deliberately lenient: the service decides the specific 422 codes.",
+        "properties": {
+          "consent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent"
+          },
+          "consent_version": {
+            "default": "",
+            "title": "Consent Version",
+            "type": "string"
+          },
+          "email": {
+            "default": "",
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "default": "",
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "title": "SignupIn",
+        "type": "object"
       }
     }
   },
@@ -80,6 +165,77 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/auth/signup": {
+      "post": {
+        "operationId": "signup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "CSRF header missing (`csrf_header_missing`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict (`email_taken`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          }
+        },
+        "summary": "Signup",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
     "/api/config": {
       "get": {
         "operationId": "get_config",
