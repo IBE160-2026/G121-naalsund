@@ -37,7 +37,7 @@ story_location: G121-naalsund/docs/_bmad-output/implementation-artifacts
 development_status:
   epic-1: in-progress
   1-1-scaffold-aicoach-and-serve-it-on-the-laptop-and-the-phone-wi: done
-  1-2-give-the-api-one-contract-a-runtime-config-csrf-protection-a: backlog
+  1-2-give-the-api-one-contract-a-runtime-config-csrf-protection-a: in-progress
   1-3-make-aicoach-look-like-itself-design-tokens-self-hosted-font: backlog
   1-4-create-an-account-with-the-library-consent: backlog
   1-5-sign-in-and-reach-my-protected-pages: backlog
