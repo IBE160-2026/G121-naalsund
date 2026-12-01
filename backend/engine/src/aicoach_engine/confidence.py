@@ -15,6 +15,10 @@ Then the caps: under `confidence.high_min` fps nothing is high; a fault listed i
 `confidence.caps` is at most that band; a `reserve` fault is always `low` (its
 measurement can only feed the low-band observation, so they never disagree).
 A band never changes an outcome.
+
+`components()` exposes the three ratings before the caps (Story 2.9 uses them
+for the film-better hints); `band()` is built on it and stays the only band
+producer.
 """
 
 from __future__ import annotations
@@ -25,7 +29,7 @@ from typing import Protocol
 
 from aicoach_engine.rules import Band, Confidence, Cutoffs, Fault, RuleTable
 
-__all__ = ["BAND_ORDER", "FaultRule", "band", "lowest", "margin", "rate"]
+__all__ = ["BAND_ORDER", "BandComponents", "FaultRule", "band", "components", "lowest", "margin", "rate"]
 
 BAND_ORDER: tuple[Band, ...] = ("low", "medium", "high")
 
@@ -78,25 +82,43 @@ def margin(value: float, fault: Fault) -> float:
     return min(abs(value - p), abs(value - f)) / abs(f - p)
 
 
-def band(
+@dataclass(frozen=True)
+class BandComponents:
+    """The three component ratings of one measurement, before the caps."""
+
+    visibility: Band
+    margin: Band
+    clarity: Band
+
+
+def components(
     measurement: MeasurementValue,
     rule: FaultRule,
     events: Iterable[EventClarity],
     visibility: float,
     fps: float,
-) -> Band:
-    """The confidence band of one measurement (see the module docstring)."""
+) -> BandComponents:
+    """The visibility, margin and clarity ratings (same cut-offs as `band`, no caps).
+
+    `fps` is accepted for symmetry with `band()`; the components do not use it.
+    """
+    del fps
     cut = rule.confidence.cutoffs
     named = [e for e in events if e.event in rule.fault.key_frames]
     missing = sorted(set(rule.fault.key_frames) - {e.event for e in named})
     if missing:
         raise ValueError(f"band for {measurement.key}: no event for key frames {', '.join(missing)}")
     clarities = [e.clarity for e in named]
-    result = lowest(
-        rate(visibility, cut.visibility),
-        rate(margin(measurement.value, rule.fault), cut.margin),
-        rate(min(clarities), cut.clarity),
+    return BandComponents(
+        visibility=rate(visibility, cut.visibility),
+        margin=rate(margin(measurement.value, rule.fault), cut.margin),
+        clarity=rate(min(clarities), cut.clarity),
     )
+
+
+def _capped(parts: BandComponents, rule: FaultRule, fps: float) -> Band:
+    """The band from already-rated components: the lowest of the three, then the caps."""
+    result = lowest(parts.visibility, parts.margin, parts.clarity)
     if fps < rule.confidence.high_min:
         result = lowest(result, "medium")
     cap = rule.confidence.caps.get(rule.key)
@@ -105,3 +127,14 @@ def band(
     if rule.fault.status == "reserve":
         result = "low"
     return result
+
+
+def band(
+    measurement: MeasurementValue,
+    rule: FaultRule,
+    events: Iterable[EventClarity],
+    visibility: float,
+    fps: float,
+) -> Band:
+    """The confidence band of one measurement (see the module docstring)."""
+    return _capped(components(measurement, rule, events, visibility, fps), rule, fps)

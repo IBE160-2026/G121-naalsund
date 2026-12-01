@@ -41,10 +41,10 @@ def test_analyse_prints_the_result(make_clip: MakeClip, capsys: pytest.CaptureFi
     code, out, err = _main(capsys, "analyse", str(clip), "--rules", str(RULES_PATH), "--out", str(tmp_path / "o"))
     assert code == 0
     result = AnalysisResult.model_validate_json(out)
-    assert result.main_finding is None
+    assert result.main_finding == "no_fault"
     assert result.reasons == []
     printed = json.loads(out)
-    assert printed["main_finding"] is None
+    assert printed["main_finding"] == "no_fault"
     assert [e["event"] for e in printed["events"]] == ["address", "top", "impact"]
     assert result.clip is not None and result.clip.fps == 120
     assert [(c.key, c.outcome) for c in result.clip_checks] == [

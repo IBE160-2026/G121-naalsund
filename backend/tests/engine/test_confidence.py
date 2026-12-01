@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import NamedTuple
 
 import pytest
-from aicoach_engine.confidence import FaultRule, band, lowest, margin, rate
+from aicoach_engine.confidence import BandComponents, FaultRule, band, components, lowest, margin, rate
 from aicoach_engine.events import DetectedEvent
 from aicoach_engine.rules import RuleTable, load_rules
 
@@ -133,3 +133,44 @@ def test_clarity_uses_only_the_key_frame_events(rules: RuleTable) -> None:
     # loss of posture is [address, impact] too; sway [address, top]: over the top [top, impact]
     assert _band(rules, "over_the_top", events=_events(address=0.0)) == "medium"
     assert _band(rules, "over_the_top", events=_events(top=0.0)) == "low"
+
+
+def _components(rules: RuleTable, fault: str, m: M | None = None, vis: float = 1.0, fps: float = 240,
+                events: list[DetectedEvent] | None = None) -> BandComponents:  # fmt: skip
+    return components(m or FAR[fault], FaultRule.from_table(rules, fault), events or _events(), vis, fps)
+
+
+def test_components_rate_each_part(rules: RuleTable) -> None:
+    assert _components(rules, "early_extension") == BandComponents("high", "high", "high")
+    assert _components(rules, "early_extension", vis=0.6).visibility == "medium"
+    assert _components(rules, "early_extension", vis=0.3).visibility == "low"
+    assert _components(rules, "early_extension", events=_events(impact=0.5)).clarity == "medium"
+    assert _components(rules, "early_extension", events=_events(address=0.1)).clarity == "low"
+    p = rules.faults["early_extension"].thresholds.potential
+    assert _components(rules, "early_extension", M("hip_toward_ball", p)).margin == "low"
+
+
+def test_components_carry_no_caps(rules: RuleTable) -> None:
+    # the caps (fps, over the top, reserve) apply only in band(), never to the components
+    assert _components(rules, "early_extension", fps=60) == BandComponents("high", "high", "high")
+    assert _components(rules, "over_the_top") == BandComponents("high", "high", "high")
+    assert _components(rules, "sway") == BandComponents("high", "high", "high")
+    assert _band(rules, "early_extension", fps=60) == "medium"
+    assert _band(rules, "over_the_top") == "medium"
+    assert _band(rules, "sway") == "low"
+
+
+@pytest.mark.parametrize("vis", [0.3, 0.6, 0.9])
+@pytest.mark.parametrize("clarity", [0.2, 0.5, 0.9])
+@pytest.mark.parametrize("fps", [60, 240])
+def test_band_is_the_lowest_component_then_caps(rules: RuleTable, vis: float, clarity: float, fps: float) -> None:
+    parts = _components(rules, "early_extension", vis=vis, fps=fps, events=_events(impact=clarity))
+    expected = lowest(parts.visibility, parts.margin, parts.clarity)
+    if fps < rules.confidence.high_min:
+        expected = lowest(expected, "medium")
+    assert _band(rules, "early_extension", vis=vis, fps=fps, events=_events(impact=clarity)) == expected
+
+
+def test_components_need_the_key_frame_events(rules: RuleTable) -> None:
+    with pytest.raises(ValueError, match="no event for key frames"):
+        components(FAR["early_extension"], FaultRule.from_table(rules, "early_extension"), _events()[1:], 1.0, 240)

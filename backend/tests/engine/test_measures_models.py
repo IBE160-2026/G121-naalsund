@@ -1,4 +1,4 @@
-"""Story 2.8: the four measurements with the real pose model on the tuning clips.
+"""Stories 2.8-2.9: the four measurements and the fault verdicts with the real pose model on the tuning clips.
 
 A regression guard (no SM targets, no thresholds): every tuning clip gets four
 measurements in rule order, each finite with a band, and none raises. Runs only
@@ -50,3 +50,9 @@ def test_measurements_on_tuning_clips(label: dict, tmp_path: Path, monkeypatch: 
         assert m.band in ("high", "medium", "low")
         assert m.display and m.thresholds.potential.display and m.thresholds.fault.display
     assert "measurements" in [t.step for t in result.step_timings]
+    # Story 2.9: the three decided faults are listed and there is a verdict (no expected verdicts:
+    # scoring against the labels is Story 2.11)
+    decided = [k for k, f in rules.faults.items() if f.status in ("active", "possible_only")]
+    assert [f.key for f in result.faults] == decided and len(decided) == 3
+    assert result.main_finding is not None and result.main_finding != "cannot_analyse"
+    assert "rules" in [t.step for t in result.step_timings]

@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 import numpy as np
 import pytest
+from aicoach_engine.confidence import FaultRule, components, lowest
 from aicoach_engine.events import DetectedEvent
 from aicoach_engine.measures import (
     MIN_JOINT_VISIBILITY,
@@ -15,7 +16,9 @@ from aicoach_engine.measures import (
     ball_direction,
     hand_path_over_top,
     hip_toward_ball,
+    MEASURES,
     measure,
+    measure_detailed,
     posture_angle_change,
     swing_for,
     trail_hip_sway,
@@ -444,3 +447,19 @@ def test_visibility_of_each_measurement(rules: RuleTable) -> None:
     assert posture_angle_change(swing, ["address", "impact"]).visibility == pytest.approx((0.99 * 3 + 0.6) / 4)
     # sway: r_ankle, r_hip
     assert trail_hip_sway(swing, ["address", "top"]).visibility == pytest.approx(0.99)
+
+
+@pytest.mark.parametrize("fps", [240, 60])
+@pytest.mark.parametrize("clarity", [1.0, 0.5, 0.1])
+def test_measure_detailed_components_agree_with_confidence(rules: RuleTable, fps: float, clarity: float) -> None:
+    track = make_track(hips_move(0.07), set_vis(Joint.r_knee, 0.6), over=0.03)
+    evs = events(clarity=clarity)
+    detailed = measure_detailed(track, evs, rules, fps)
+    assert [item for item, _ in detailed] == measure(track, evs, rules, fps)
+    swing = swing_for(track, evs)
+    for (item, parts), (fault_key, fault) in zip(detailed, rules.faults.items(), strict=True):
+        measured = MEASURES[fault.measurement.key](swing, fault.key_frames)
+        rule = FaultRule.from_table(rules, fault_key)
+        assert parts == components(measured, rule, evs, measured.visibility, fps)
+        if fault_key == "early_extension" and fps >= rules.confidence.high_min:  # uncapped
+            assert item.band == lowest(parts.visibility, parts.margin, parts.clarity)

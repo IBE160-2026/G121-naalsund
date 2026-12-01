@@ -22,9 +22,11 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationErr
 __all__ = [
     "ALLOWED_PLACEHOLDERS",
     "DEFAULT_RULES_PATH",
+    "Outcome",
     "RuleTable",
     "RulesError",
     "load_rules",
+    "outcome",
 ]
 
 # The CLI default after `--rules` and `RULES_PATH`. Relative paths resolve against the current
@@ -79,6 +81,7 @@ Unit = Literal["body_height_ratio", "degrees"]
 SwingEvent = Literal["address", "top", "impact"]
 MeasurementKey = Literal["hip_toward_ball", "posture_angle_change", "hand_path_over_top", "trail_hip_sway"]
 Band = Literal["high", "medium", "low"]
+Outcome = Literal["verified", "possible", "absent"]
 ReasonCode = Literal[
     "not_dtl",
     "body_out_of_frame",
@@ -215,6 +218,26 @@ class RuleTable(_Model):
     guide_steps: Annotated[list[Text], Field(min_length=1)]
     reasons: dict[ReasonCode, Reason]
     rules_hash: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+def outcome(value: float, fault: Fault) -> Outcome:
+    """The threshold decision for one fault (FR-9, FR-12): thresholds only, never the band.
+
+    `above`: strictly greater than `fault` -> verified, strictly greater than
+    `potential` -> possible, else absent; `below` mirrors it with "strictly less".
+    A `possible_only` fault is capped at possible. `reserve` faults are never
+    decided or listed; that is the caller's job (`decide.fault_items`).
+    """
+    t = fault.thresholds
+    if fault.direction == "above":
+        past_fault, past_potential = value > t.fault, value > t.potential
+    else:
+        past_fault, past_potential = value < t.fault, value < t.potential
+    if past_fault and fault.status != "possible_only":
+        return "verified"
+    if past_fault or past_potential:
+        return "possible"
+    return "absent"
 
 
 def _loc_to_path(loc: tuple[Any, ...]) -> str:

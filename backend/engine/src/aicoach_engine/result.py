@@ -10,8 +10,12 @@ Story 2.4 fills `clip`, `clip_checks` (Story 2.7: all five, in check order view,
 framing, fps, light, swing), `fps_warning`, `film_better`,
 `reasons`, `main_finding` (rejections only), `step_timings`, `rules_hash` and
 `pose_backend`. Story 2.6 fills `events`; Story 2.8 fills `measurements` (all
-four faults in rule order, each with a band). The other sections are emitted
-empty and filled by Stories 2.9-2.10. `explanation` is always `null` in engine output; the app fills it.
+four faults in rule order, each with a band). Story 2.9 fills `faults`
+(outcome and band; chain/drill/mobility stay empty), `observation`,
+`main_finding` (a fault key or "no_fault" on success) and the low-band
+`film_better` hints. `evidence`, `key_frames` and the verified faults' chain,
+drill and mobility are Story 2.10. `explanation` is always `null` in engine
+output; the app fills it.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from aicoach_engine.rules import Band, MeasurementKey, ReasonCode, SwingEvent
+from aicoach_engine.rules import Band, MeasurementKey, Outcome, ReasonCode, SwingEvent
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -62,7 +66,6 @@ SCHEMA_VERSION: Final = 1
 StepId = Literal["pose", "events", "measurements", "rules", "explanation"]
 STEP_IDS: tuple[StepId, ...] = ("pose", "events", "measurements", "rules", "explanation")
 StepState = Literal["pending", "running", "done", "skipped", "stopped"]
-Outcome = Literal["verified", "possible", "absent"]
 CheckOutcome = Literal["pass", "warn", "fail"]
 CheckKey = Literal["view", "framing", "fps", "light", "swing"]
 MeasurementUnit = Literal["body_height_ratio", "deg", "ms", "frames"]

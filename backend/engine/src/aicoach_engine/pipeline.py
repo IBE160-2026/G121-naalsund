@@ -18,16 +18,18 @@ Pipeline: ingest -> pose -> events -> measurements -> rules -> evidence.
   (appended last, the swing check becomes `fail`) and `events` is stopped
   (AD-6: the step that rejects is stopped).
 - `measurements` (Story 2.8) measures the four faults in rule-table order on
-  the same window track (`measures.measure`), each with its confidence band
+  the same window track (`measures.measure_detailed`), each with its confidence band
   (`confidence.band`); a measurement that cannot be computed raises
   `MeasurementError` (never a guessed value).
-Stories 2.9-2.10 add the rest.
+- `rules` (Story 2.9) decides each active / possible_only fault's outcome from
+  the thresholds only, the main finding (a fault key or "no_fault"), at most one
+  unverified observation and the low-band film-better hints (`decide.decide`).
+Story 2.10 adds the chain, evidence and key frames.
 
 Progress goes through `on_step(step, state, detail, partial_evidence)` (AD-5);
 `partial_evidence` is the evidence known so far (empty until Story 2.10):
 - a readable clip with one swing: `pose` running -> done, `events` running ->
-  done, `measurements` running -> done; `rules` is not reported yet (it stays
-  pending until Story 2.9);
+  done, `measurements` running -> done, `rules` running -> done;
 - a rejection in `pose` (undecodable or any clip check): `pose` running -> stopped, then
   every later step, `explanation` included, skipped;
 - a rejection in `events`: `pose` done, `events` running -> stopped, later steps
@@ -44,10 +46,11 @@ from time import perf_counter
 
 from aicoach_engine.adapters.video_cv import Frame, FrameLight, VideoProbe, VideoReader, frame_light
 from aicoach_engine.config import EngineConfig
+from aicoach_engine.decide import decide
 from aicoach_engine.events import create_event_detector
 from aicoach_engine.formatting import format_display
 from aicoach_engine.ingest import clip_checks, coarse_step, find_swings, ingest, swing_check, swing_window
-from aicoach_engine.measures import measure
+from aicoach_engine.measures import measure_detailed
 from aicoach_engine.pose import PixelTrack, create_estimator, run_pose, smooth, to_px
 from aicoach_engine.result import (
     STEP_IDS,
@@ -55,7 +58,10 @@ from aicoach_engine.result import (
     ClipCheck,
     ClipInfo,
     EvidenceItem,
+    FaultItem,
+    FilmBetter,
     MeasurementItem,
+    ObservationItem,
     ReasonItem,
     StepId,
     StepState,
@@ -162,7 +168,10 @@ def analyse(
 
     events: list[SwingEventItem] = []
     measurements: list[MeasurementItem] = []
-    main_finding: str | None = None  # set by Story 2.9 (a fault key or "no_fault")
+    faults: list[FaultItem] = []
+    observation: ObservationItem | None = None
+    film_better: list[FilmBetter] = list(outcome.film_better)
+    main_finding: str | None = None  # a fault key, "no_fault" or "cannot_analyse" by the end
     if track is None:
         report("pose", "stopped", reasons[0].label)
         skip_after("pose")
@@ -189,9 +198,19 @@ def analyse(
             report("events", "done")
             report("measurements", "running")
             started = perf_counter()
-            measurements = measure(track, detected, rules, probe.fps)
+            detailed = measure_detailed(track, detected, rules, probe.fps)
+            measurements = [item for item, _ in detailed]
             timings.append(StepTiming(step="measurements", ms=round((perf_counter() - started) * 1000, 1)))
             report("measurements", "done")
+            report("rules", "running")
+            started = perf_counter()
+            decision = decide(
+                measurements, {item.key: parts for item, parts in detailed}, rules, probe.fps, film_better
+            )
+            faults, observation, film_better = decision.faults, decision.observation, decision.film_better
+            main_finding = decision.main_finding
+            timings.append(StepTiming(step="rules", ms=round((perf_counter() - started) * 1000, 1)))
+            report("rules", "done")
         del track
 
     return AnalysisResult(
@@ -200,9 +219,9 @@ def analyse(
         fps_warning=outcome.fps_warning,
         events=events,
         measurements=measurements,
-        faults=[],
-        observation=None,
-        film_better=outcome.film_better,
+        faults=faults,
+        observation=observation,
+        film_better=film_better,
         reasons=reasons,
         evidence=[],
         key_frames=[],

@@ -43,7 +43,7 @@ from typing import NamedTuple
 import numpy as np
 import numpy.typing as npt
 
-from aicoach_engine.confidence import FaultRule, band
+from aicoach_engine.confidence import BandComponents, FaultRule, band, components
 from aicoach_engine.events import DetectedEvent, hand_points
 from aicoach_engine.formatting import format_display
 from aicoach_engine.pose import JOINTS, Joint, PixelTrack, PoseError, body_height_px, lead_trail
@@ -59,6 +59,7 @@ __all__ = [
     "hand_path_over_top",
     "hip_toward_ball",
     "measure",
+    "measure_detailed",
     "posture_angle_change",
     "trail_hip_sway",
 ]
@@ -317,10 +318,12 @@ def swing_for(track: PixelTrack, events: Sequence[DetectedEvent]) -> Swing:
     return Swing(track=track, frames=frames, body_px=body_px, ball=ball_direction(track, frames["address"]))
 
 
-def measure(track: PixelTrack, events: Sequence[DetectedEvent], rules: RuleTable, fps: float) -> list[MeasurementItem]:
-    """Every fault's measurement, in `rules.faults` order (reserve included), each with its band."""
+def measure_detailed(
+    track: PixelTrack, events: Sequence[DetectedEvent], rules: RuleTable, fps: float
+) -> list[tuple[MeasurementItem, BandComponents]]:
+    """Like `measure`, but each item comes with its band components (`confidence.components`)."""
     swing = swing_for(track, events)
-    items: list[MeasurementItem] = []
+    items: list[tuple[MeasurementItem, BandComponents]] = []
     for fault_key, fault in rules.faults.items():
         m = fault.measurement
         measured = MEASURES[m.key](swing, fault.key_frames)
@@ -329,18 +332,23 @@ def measure(track: PixelTrack, events: Sequence[DetectedEvent], rules: RuleTable
             raise MeasurementError(f"{m.key}: value is not finite ({value})")
         unit = _UNITS[m.unit]
         t = fault.thresholds
-        items.append(
-            MeasurementItem(
-                key=m.key,
-                label=m.label,
-                value=value,
-                unit=unit,
-                display=format_display(value, unit),
-                band=band(measured, FaultRule.from_table(rules, fault_key), events, measured.visibility, fps),
-                thresholds=MeasurementThresholds(
-                    potential=ThresholdValue(value=float(t.potential), display=format_display(t.potential, unit)),
-                    fault=ThresholdValue(value=float(t.fault), display=format_display(t.fault, unit)),
-                ),
-            )
+        rule = FaultRule.from_table(rules, fault_key)
+        item = MeasurementItem(
+            key=m.key,
+            label=m.label,
+            value=value,
+            unit=unit,
+            display=format_display(value, unit),
+            band=band(measured, rule, events, measured.visibility, fps),
+            thresholds=MeasurementThresholds(
+                potential=ThresholdValue(value=float(t.potential), display=format_display(t.potential, unit)),
+                fault=ThresholdValue(value=float(t.fault), display=format_display(t.fault, unit)),
+            ),
         )
+        items.append((item, components(measured, rule, events, measured.visibility, fps)))
     return items
+
+
+def measure(track: PixelTrack, events: Sequence[DetectedEvent], rules: RuleTable, fps: float) -> list[MeasurementItem]:
+    """Every fault's measurement, in `rules.faults` order (reserve included), each with its band."""
+    return [item for item, _ in measure_detailed(track, events, rules, fps)]

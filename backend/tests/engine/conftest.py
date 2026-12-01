@@ -166,7 +166,8 @@ def golfer_joints(
     `feet_cut`: ankles, heels and toes below the frame with visibility 0.05.
     `hands_out`: the hands leave the frame at the top. Both feet point toward +x
     (the ball side). `hip_shift`: both hips move this many body heights toward +x
-    (the ball), eased over the downswing; `aspect` is the frame's height / width,
+    (the ball), eased over the downswing; the rest of the body (not the hands)
+    moves with them, so only `hip_toward_ball` changes; `aspect` is the frame's height / width,
     needed to turn body heights into normalised x.
     """
     y = hand_y(t_ms, swing_starts_ms) - (HANDS_OUT_SHIFT if hands_out else 0.0)
@@ -177,8 +178,8 @@ def golfer_joints(
         Joint.nose: JointPoint(0.5, 0.1, 0.99),
         Joint.l_shoulder: JointPoint(0.5 - spread[0], 0.25, 0.99),
         Joint.r_shoulder: JointPoint(0.5 + spread[0], 0.25, 0.99),
-        Joint.l_hip: JointPoint(0.5 - spread[1] + hip_dx, 0.5, 0.99),
-        Joint.r_hip: JointPoint(0.5 + spread[1] + hip_dx, 0.5, 0.99),
+        Joint.l_hip: JointPoint(0.5 - spread[1], 0.5, 0.99),
+        Joint.r_hip: JointPoint(0.5 + spread[1], 0.5, 0.99),
         Joint.l_knee: JointPoint(0.47, 0.7, 0.4),
         Joint.r_knee: JointPoint(0.53, 0.7, 0.95),
         Joint.l_ankle: JointPoint(0.45, 0.9, 0.99),
@@ -190,6 +191,12 @@ def golfer_joints(
         Joint.l_wrist: JointPoint(x, y, 0.05),
         Joint.r_wrist: JointPoint(x, y, 0.95),
     }
+    if hip_dx:
+        # the whole body slides with the hips (the hands do not), so the posture angles and the
+        # hand path stay as at address: only the hip measurement moves
+        for joint, p in joints.items():
+            if joint not in (Joint.l_wrist, Joint.r_wrist):
+                joints[joint] = JointPoint(p.x + hip_dx, p.y, p.visibility)
     if feet_cut:
         for joint in (Joint.l_ankle, Joint.r_ankle, Joint.l_heel, Joint.r_heel, Joint.l_foot_index,
                       Joint.r_foot_index):  # fmt: skip
