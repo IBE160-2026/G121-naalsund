@@ -16,5 +16,7 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 2.12 — Remove the pose caches when no longer needed — `D:/IBE160 Prog m KI/aicoach-pose-cache/` (host and container `.npz` tracks of the tuning clips, outside the repo).
 - 2.12 — Default tune cache refused on this laptop — the home folder (`%USERPROFILE%`) is a Git working tree, so `<temp>/aicoach-pose-cache` counts as inside one; pass `--cache` or `POSE_CACHE_DIR` outside it (or remove the stray `%USERPROFILE%/.git` if it is unintended).
 - 1.2 — A real phone on the same Wi-Fi shows the "Mock mode" label — run the README "Dev" terminals (or `docker compose up --build`) with `LLM_MODE=mock`, open `http://<laptop-ip>:8080/` on the phone and check "AIcoach" and "Mock mode" are shown (only a 390×844 browser resize was checked).
+- 1.3 — Fonts render offline on a phone — run the README "Dev" terminals (or `docker compose up --build`), turn mobile data off on a phone on the same Wi-Fi, open `http://<laptop-ip>:8080/` and check the wordmark is in Newsreader (serif, "AI" italic clay) and "Mock mode" in Figtree (only a desktop browser with Google font hosts blocked was checked).
+- 1.3 — Visual sign-off of the coach mark, wordmark and buttons — compare the home page and the `Button` variants (primary, disabled, secondary, dark) with `mockups/02-upload.svg` and DESIGN.md → Buttons; screenshots in `screenshots/1-3-make-aicoach-look-like-itself-design-tokens-self-hosted-font/`.
 
 ## Blocked

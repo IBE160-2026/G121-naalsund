@@ -2,129 +2,494 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * AIcoach design tokens (Story 1.3). Light only.
+ * Every value below comes from the DESIGN.md frontmatter
+ * (docs/_bmad-output/planning-artifacts/ux-designs/ux-AIcoach-2026-11-11/DESIGN.md);
+ * src/app/design-tokens.test.ts fails if they drift apart.
+ * `static` emits every variable, used or not, so they can be inspected in the browser.
+ */
+@theme static {
+  /* No Tailwind default palette, type scale, radii or shadows: only the tokens below exist
+     (rounded-full stays through --radius-full). */
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, monospace;
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* Families: next/font/google variables (self-hosted, see layout.tsx) + fallbacks. */
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-figtree), Arial, sans-serif;
+  --font-mono: var(--font-plex-mono), Consolas, monospace;
+
+  /* The only lift in the product: the landing hero card (mockups/01-landing.svg, 8px offset). */
+  --shadow-hero: 0 8px 0 0 var(--color-shadow-hero);
+
+  /* Colours (DESIGN.md colors) */
+  --color-paper: #F4EFE6;
+  --color-paper-2: #EBE3D5;
+  --color-card: #FFFCF6;
+  --color-hairline: #DAD0BF;
+  --color-ink: #25201B;
+  --color-ink-2: #62584D;
+  --color-ink-on-dark: #F4EFE6;
+  --color-ink-on-dark-2: #CFC5B4;
+  --color-clay: #A4462A;
+  --color-on-clay: #F4EFE6;
+  --color-evidence-teal: #1E5368;
+  --color-evidence-tint: #E2ECEC;
+  --color-on-evidence: #FFFFFF;
+  --color-evidence-idle: #6A6056;
+  --color-ruler-track: #A9BDC0;
+  --color-confidence-high: #2D6A4A;
+  --color-confidence-medium: #8C5D0F;
+  --color-confidence-low: #8E3F33;
+  --color-on-confidence: #FFFFFF;
+  --color-keyframe-ground: #36312B;
+  --color-keyframe-floor: #4A433A;
+  --color-keyframe-floor-line: #5A5246;
+  --color-body-line: #8ED3E6;
+  --color-ghost-body: #D8CCB6;
+  --color-club: #9A907F;
+  --color-ball: #EFE8DA;
+  --color-scrim: #25201B6B;
+  --color-shadow-hero: #25201B0F;
+
+  /* Radii (DESIGN.md rounded) */
+  --radius-bar: 1px;
+  --radius-pin: 4px;
+  --radius-thumb: 6px;
+  --radius-frame: 10px;
+  --radius-sm: 12px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-device: 44px;
+  --radius-full: 9999px;
+
+  /* Spacing (DESIGN.md spacing). Numeric 1-8 follow DESIGN.md, not the 4px formula: 7 = 32px and
+     8 = 64px (so h-8 / size-8 / p-8 are 64px; 9+ fall back to the 4px base, e.g. h-13 = 52px).
+     Stock shadcn sizes (size-7, size-8, h-8) must be restyled through tokens. */
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-7: 32px;
+  --spacing-8: 64px;
+  --spacing-gutter-mobile: 20px;
+  --spacing-panel-padding: 32px;
+  --spacing-card-padding: 24px;
+  --spacing-thread-width: 640px;
+  --spacing-rail-width: 232px;
+  --spacing-evidence-width: 408px;
+  --spacing-section-gap-landing: 120px;
+
+  /* Typography (DESIGN.md typography) */
+  --text-display-hero: 62px;
+  --text-display-hero--line-height: 68px;
+  --text-display-hero--font-weight: 500;
+  --text-display-hero--font-family: var(--font-serif);
+  --text-display-section: 46px;
+  --text-display-section--line-height: 54px;
+  --text-display-section--font-weight: 500;
+  --text-display-section--font-family: var(--font-serif);
+  --text-wordmark: 24px;
+  --text-wordmark--font-weight: 600;
+  --text-wordmark--font-family: var(--font-serif);
+  --text-wordmark-large: 34px;
+  --text-wordmark-large--font-weight: 600;
+  --text-wordmark-large--font-family: var(--font-serif);
+  --text-page-title: 23px;
+  --text-page-title--font-weight: 600;
+  --text-page-title--font-family: var(--font-serif);
+  --text-page-title-mobile: 18.5px;
+  --text-page-title-mobile--font-weight: 600;
+  --text-page-title-mobile--font-family: var(--font-serif);
+  --text-screen-headline-mobile: 28px;
+  --text-screen-headline-mobile--font-weight: 500;
+  --text-screen-headline-mobile--font-family: var(--font-serif);
+  --text-panel-title: 24px;
+  --text-panel-title--font-weight: 600;
+  --text-panel-title--font-family: var(--font-serif);
+  --text-coach-lead: 27px;
+  --text-coach-lead--line-height: 38px;
+  --text-coach-lead--font-weight: 500;
+  --text-coach-lead--font-family: var(--font-serif);
+  --text-coach-lead-mobile: 20px;
+  --text-coach-lead-mobile--line-height: 27px;
+  --text-coach-lead-mobile--font-weight: 500;
+  --text-coach-lead-mobile--font-family: var(--font-serif);
+  --text-coach-body: 18.5px;
+  --text-coach-body--line-height: 29px;
+  --text-coach-body--font-weight: 400;
+  --text-coach-body--font-family: var(--font-serif);
+  --text-coach-name: 17px;
+  --text-coach-name--font-weight: 600;
+  --text-coach-name--font-family: var(--font-serif);
+  --text-coach-name--font-style: italic;
+  --text-feel-cue: 21px;
+  --text-feel-cue--line-height: 30px;
+  --text-feel-cue--font-weight: 400;
+  --text-feel-cue--font-family: var(--font-serif);
+  --text-feel-cue--font-style: italic;
+  --text-feel-cue-mobile: 17px;
+  --text-feel-cue-mobile--line-height: 23px;
+  --text-feel-cue-mobile--font-weight: 400;
+  --text-feel-cue-mobile--font-family: var(--font-serif);
+  --text-feel-cue-mobile--font-style: italic;
+  --text-quote-mark: 60px;
+  --text-quote-mark--font-weight: 400;
+  --text-quote-mark--font-family: var(--font-serif);
+  --text-quote-mark-mobile: 40px;
+  --text-quote-mark-mobile--font-weight: 400;
+  --text-quote-mark-mobile--font-family: var(--font-serif);
+  --text-fault-name: 26px;
+  --text-fault-name--font-weight: 600;
+  --text-fault-name--font-family: var(--font-sans);
+  --text-exercise-name: 23px;
+  --text-exercise-name--font-weight: 600;
+  --text-exercise-name--font-family: var(--font-sans);
+  --text-card-title-lg: 21px;
+  --text-card-title-lg--font-weight: 600;
+  --text-card-title-lg--font-family: var(--font-sans);
+  --text-card-title: 16px;
+  --text-card-title--font-weight: 600;
+  --text-card-title--font-family: var(--font-sans);
+  --text-card-title-sm: 15.5px;
+  --text-card-title-sm--font-weight: 600;
+  --text-card-title-sm--font-family: var(--font-sans);
+  --text-step-name: 15px;
+  --text-step-name--font-weight: 600;
+  --text-step-name--font-family: var(--font-sans);
+  --text-row-title: 14.5px;
+  --text-row-title--font-weight: 600;
+  --text-row-title--font-family: var(--font-sans);
+  --text-label: 14px;
+  --text-label--font-weight: 600;
+  --text-label--font-family: var(--font-sans);
+  --text-frame-label: 13.5px;
+  --text-frame-label--font-weight: 600;
+  --text-frame-label--font-family: var(--font-sans);
+  --text-label-strong: 13px;
+  --text-label-strong--font-weight: 600;
+  --text-label-strong--font-family: var(--font-sans);
+  --text-label-sm: 12.5px;
+  --text-label-sm--font-weight: 600;
+  --text-label-sm--font-family: var(--font-sans);
+  --text-body: 14px;
+  --text-body--line-height: 21px;
+  --text-body--font-weight: 400;
+  --text-body--font-family: var(--font-sans);
+  --text-body-lg: 17px;
+  --text-body-lg--line-height: 27px;
+  --text-body-lg--font-weight: 400;
+  --text-body-lg--font-family: var(--font-sans);
+  --text-button: 15px;
+  --text-button--font-weight: 600;
+  --text-button--font-family: var(--font-sans);
+  --text-chip: 13.5px;
+  --text-chip--font-weight: 500;
+  --text-chip--font-family: var(--font-sans);
+  --text-player-message: 15px;
+  --text-player-message--line-height: 22px;
+  --text-player-message--font-weight: 500;
+  --text-player-message--font-family: var(--font-sans);
+  --text-meta: 12.5px;
+  --text-meta--font-weight: 400;
+  --text-meta--font-family: var(--font-sans);
+  --text-confidence-word: 13px;
+  --text-confidence-word--font-weight: 600;
+  --text-confidence-word--font-family: var(--font-sans);
+  --text-measure-hero: 52px;
+  --text-measure-hero--font-weight: 600;
+  --text-measure-hero--font-family: var(--font-mono);
+  --text-measure-card: 46px;
+  --text-measure-card--font-weight: 600;
+  --text-measure-card--font-family: var(--font-mono);
+  --text-measure-mobile: 40px;
+  --text-measure-mobile--font-weight: 600;
+  --text-measure-mobile--font-family: var(--font-mono);
+  --text-measure-inline: 12.5px;
+  --text-measure-inline--font-weight: 600;
+  --text-measure-inline--font-family: var(--font-mono);
+  --text-dose: 14px;
+  --text-dose--font-weight: 600;
+  --text-dose--font-family: var(--font-mono);
+  --text-pin: 12px;
+  --text-pin--font-weight: 600;
+  --text-pin--font-family: var(--font-mono);
+  --text-mono-meta: 12px;
+  --text-mono-meta--font-weight: 400;
+  --text-mono-meta--font-family: var(--font-mono);
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+/* One class per typography token: family, size, weight, line height (where given) and italic. */
+@utility type-display-hero {
+  font-family: var(--text-display-hero--font-family);
+  font-size: var(--text-display-hero);
+  font-weight: var(--text-display-hero--font-weight);
+  line-height: var(--text-display-hero--line-height);
 }
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+@utility type-display-section {
+  font-family: var(--text-display-section--font-family);
+  font-size: var(--text-display-section);
+  font-weight: var(--text-display-section--font-weight);
+  line-height: var(--text-display-section--line-height);
+}
+@utility type-wordmark {
+  font-family: var(--text-wordmark--font-family);
+  font-size: var(--text-wordmark);
+  font-weight: var(--text-wordmark--font-weight);
+}
+@utility type-wordmark-large {
+  font-family: var(--text-wordmark-large--font-family);
+  font-size: var(--text-wordmark-large);
+  font-weight: var(--text-wordmark-large--font-weight);
+}
+@utility type-page-title {
+  font-family: var(--text-page-title--font-family);
+  font-size: var(--text-page-title);
+  font-weight: var(--text-page-title--font-weight);
+}
+@utility type-page-title-mobile {
+  font-family: var(--text-page-title-mobile--font-family);
+  font-size: var(--text-page-title-mobile);
+  font-weight: var(--text-page-title-mobile--font-weight);
+}
+@utility type-screen-headline-mobile {
+  font-family: var(--text-screen-headline-mobile--font-family);
+  font-size: var(--text-screen-headline-mobile);
+  font-weight: var(--text-screen-headline-mobile--font-weight);
+}
+@utility type-panel-title {
+  font-family: var(--text-panel-title--font-family);
+  font-size: var(--text-panel-title);
+  font-weight: var(--text-panel-title--font-weight);
+}
+@utility type-coach-lead {
+  font-family: var(--text-coach-lead--font-family);
+  font-size: var(--text-coach-lead);
+  font-weight: var(--text-coach-lead--font-weight);
+  line-height: var(--text-coach-lead--line-height);
+}
+@utility type-coach-lead-mobile {
+  font-family: var(--text-coach-lead-mobile--font-family);
+  font-size: var(--text-coach-lead-mobile);
+  font-weight: var(--text-coach-lead-mobile--font-weight);
+  line-height: var(--text-coach-lead-mobile--line-height);
+}
+@utility type-coach-body {
+  font-family: var(--text-coach-body--font-family);
+  font-size: var(--text-coach-body);
+  font-weight: var(--text-coach-body--font-weight);
+  line-height: var(--text-coach-body--line-height);
+}
+@utility type-coach-name {
+  font-family: var(--text-coach-name--font-family);
+  font-size: var(--text-coach-name);
+  font-weight: var(--text-coach-name--font-weight);
+  font-style: var(--text-coach-name--font-style);
+}
+@utility type-feel-cue {
+  font-family: var(--text-feel-cue--font-family);
+  font-size: var(--text-feel-cue);
+  font-weight: var(--text-feel-cue--font-weight);
+  line-height: var(--text-feel-cue--line-height);
+  font-style: var(--text-feel-cue--font-style);
+}
+@utility type-feel-cue-mobile {
+  font-family: var(--text-feel-cue-mobile--font-family);
+  font-size: var(--text-feel-cue-mobile);
+  font-weight: var(--text-feel-cue-mobile--font-weight);
+  line-height: var(--text-feel-cue-mobile--line-height);
+  font-style: var(--text-feel-cue-mobile--font-style);
+}
+@utility type-quote-mark {
+  font-family: var(--text-quote-mark--font-family);
+  font-size: var(--text-quote-mark);
+  font-weight: var(--text-quote-mark--font-weight);
+}
+@utility type-quote-mark-mobile {
+  font-family: var(--text-quote-mark-mobile--font-family);
+  font-size: var(--text-quote-mark-mobile);
+  font-weight: var(--text-quote-mark-mobile--font-weight);
+}
+@utility type-fault-name {
+  font-family: var(--text-fault-name--font-family);
+  font-size: var(--text-fault-name);
+  font-weight: var(--text-fault-name--font-weight);
+}
+@utility type-exercise-name {
+  font-family: var(--text-exercise-name--font-family);
+  font-size: var(--text-exercise-name);
+  font-weight: var(--text-exercise-name--font-weight);
+}
+@utility type-card-title-lg {
+  font-family: var(--text-card-title-lg--font-family);
+  font-size: var(--text-card-title-lg);
+  font-weight: var(--text-card-title-lg--font-weight);
+}
+@utility type-card-title {
+  font-family: var(--text-card-title--font-family);
+  font-size: var(--text-card-title);
+  font-weight: var(--text-card-title--font-weight);
+}
+@utility type-card-title-sm {
+  font-family: var(--text-card-title-sm--font-family);
+  font-size: var(--text-card-title-sm);
+  font-weight: var(--text-card-title-sm--font-weight);
+}
+@utility type-step-name {
+  font-family: var(--text-step-name--font-family);
+  font-size: var(--text-step-name);
+  font-weight: var(--text-step-name--font-weight);
+}
+@utility type-row-title {
+  font-family: var(--text-row-title--font-family);
+  font-size: var(--text-row-title);
+  font-weight: var(--text-row-title--font-weight);
+}
+@utility type-label {
+  font-family: var(--text-label--font-family);
+  font-size: var(--text-label);
+  font-weight: var(--text-label--font-weight);
+}
+@utility type-frame-label {
+  font-family: var(--text-frame-label--font-family);
+  font-size: var(--text-frame-label);
+  font-weight: var(--text-frame-label--font-weight);
+}
+@utility type-label-strong {
+  font-family: var(--text-label-strong--font-family);
+  font-size: var(--text-label-strong);
+  font-weight: var(--text-label-strong--font-weight);
+}
+@utility type-label-sm {
+  font-family: var(--text-label-sm--font-family);
+  font-size: var(--text-label-sm);
+  font-weight: var(--text-label-sm--font-weight);
+}
+@utility type-body {
+  font-family: var(--text-body--font-family);
+  font-size: var(--text-body);
+  font-weight: var(--text-body--font-weight);
+  line-height: var(--text-body--line-height);
+}
+@utility type-body-lg {
+  font-family: var(--text-body-lg--font-family);
+  font-size: var(--text-body-lg);
+  font-weight: var(--text-body-lg--font-weight);
+  line-height: var(--text-body-lg--line-height);
+}
+@utility type-button {
+  font-family: var(--text-button--font-family);
+  font-size: var(--text-button);
+  font-weight: var(--text-button--font-weight);
+}
+@utility type-chip {
+  font-family: var(--text-chip--font-family);
+  font-size: var(--text-chip);
+  font-weight: var(--text-chip--font-weight);
+}
+@utility type-player-message {
+  font-family: var(--text-player-message--font-family);
+  font-size: var(--text-player-message);
+  font-weight: var(--text-player-message--font-weight);
+  line-height: var(--text-player-message--line-height);
+}
+@utility type-meta {
+  font-family: var(--text-meta--font-family);
+  font-size: var(--text-meta);
+  font-weight: var(--text-meta--font-weight);
+}
+@utility type-confidence-word {
+  font-family: var(--text-confidence-word--font-family);
+  font-size: var(--text-confidence-word);
+  font-weight: var(--text-confidence-word--font-weight);
+}
+@utility type-measure-hero {
+  font-family: var(--text-measure-hero--font-family);
+  font-size: var(--text-measure-hero);
+  font-weight: var(--text-measure-hero--font-weight);
+}
+@utility type-measure-card {
+  font-family: var(--text-measure-card--font-family);
+  font-size: var(--text-measure-card);
+  font-weight: var(--text-measure-card--font-weight);
+}
+@utility type-measure-mobile {
+  font-family: var(--text-measure-mobile--font-family);
+  font-size: var(--text-measure-mobile);
+  font-weight: var(--text-measure-mobile--font-weight);
+}
+@utility type-measure-inline {
+  font-family: var(--text-measure-inline--font-family);
+  font-size: var(--text-measure-inline);
+  font-weight: var(--text-measure-inline--font-weight);
+}
+@utility type-dose {
+  font-family: var(--text-dose--font-family);
+  font-size: var(--text-dose);
+  font-weight: var(--text-dose--font-weight);
+}
+@utility type-pin {
+  font-family: var(--text-pin--font-family);
+  font-size: var(--text-pin);
+  font-weight: var(--text-pin--font-weight);
+}
+@utility type-mono-meta {
+  font-family: var(--text-mono-meta--font-family);
+  font-size: var(--text-mono-meta);
+  font-weight: var(--text-mono-meta--font-weight);
+}
+/* A measured value inside serif coach text stays mono at about 0.86x the serif size. */
+@utility measure-in-serif {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
-    @apply font-sans;
+    color-scheme: light;
+  }
+
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-hairline);
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  /* Focus ring on every interactive element (DESIGN.md: 2px evidence-teal at 2px offset). */
+  :focus-visible {
+    outline: 2px solid var(--color-evidence-teal);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::marker {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

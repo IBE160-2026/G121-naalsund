@@ -6,5 +6,5 @@ import { useConfig } from "@/shared/api";
 export function MockModeLabel() {
   const { data } = useConfig();
   if (!data?.mock_mode) return null;
-  return <p>Mock mode</p>;
+  return <p className="type-meta text-ink-2">Mock mode</p>;
 }

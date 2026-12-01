@@ -31,8 +31,12 @@ describe("Home placeholder", () => {
         <Home />
       </Providers>,
     );
-    expect(screen.getByRole("heading", { level: 1, name: "AIcoach" })).toBeTruthy();
-    expect(await screen.findByText("Mock mode")).toBeTruthy();
+    const heading = screen.getByRole("heading", { level: 1, name: "AIcoach" });
+    // The h1 wraps the 34px sign-in wordmark (coach mark + "AI" + "coach").
+    expect(heading.querySelector(".type-wordmark-large")).not.toBeNull();
+    expect(heading.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+    const mock = await screen.findByText("Mock mode");
+    expect(mock.className.split(" ")).toEqual(expect.arrayContaining(["type-meta", "text-ink-2"]));
     expect(fetchMock).toHaveBeenCalledWith("/api/config", expect.objectContaining({ method: "GET" }));
   });
 
