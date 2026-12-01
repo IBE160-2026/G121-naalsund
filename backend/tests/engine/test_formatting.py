@@ -1,0 +1,95 @@
+"""Story 2.4: the one display formatter."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+from aicoach_engine import format_display
+from aicoach_engine.formatting import fps_number
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "expected"),
+    [
+        # the examples from the epic and the spine
+        (0.07, "body_height_ratio", "7% of body height"),
+        (12, "deg", "12°"),
+        (2070, "ms", "2.07 s"),
+        (3, "frames", "3 frames"),
+        (120, "fps", "120 fps"),
+        # whole percents and degrees, half-up
+        (0.044, "body_height_ratio", "4% of body height"),
+        (0.075, "body_height_ratio", "8% of body height"),
+        (0.125, "body_height_ratio", "13% of body height"),
+        (0.0, "body_height_ratio", "0% of body height"),
+        (12.5, "deg", "13°"),
+        (12.49, "deg", "12°"),
+        (-3, "deg", "-3°"),
+        (-2.5, "deg", "-3°"),
+        # seconds with two decimals
+        (2075, "ms", "2.08 s"),
+        (8.333, "ms", "0.01 s"),
+        (0, "ms", "0.00 s"),
+        (1000, "ms", "1.00 s"),
+        # frames: singular and plural
+        (1, "frames", "1 frame"),
+        (0, "frames", "0 frames"),
+        (2, "frames", "2 frames"),
+        (-1, "frames", "-1 frame"),
+        # fps: whole number
+        (119.6, "fps", "120 fps"),
+        (59.94, "fps", "60 fps"),
+        (24, "fps", "24 fps"),
+    ],
+)
+def test_format_display(value: float, unit: str, expected: str) -> None:
+    assert format_display(value, unit) == expected  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "expected"),
+    [
+        (-0.004, "body_height_ratio", "0% of body height"),
+        (-0.4, "deg", "0°"),
+        (-4, "ms", "0.00 s"),
+        (-0.2, "frames", "0 frames"),
+    ],
+)
+def test_no_negative_zero(value: float, unit: str, expected: str) -> None:
+    assert format_display(value, unit) == expected  # type: ignore[arg-type]
+
+
+def test_fps_number() -> None:
+    assert fps_number(120) == "120"
+    assert fps_number(59.5) == "60"
+    assert fps_number(24.0) == "24"
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_non_finite_is_refused(bad: float) -> None:
+    with pytest.raises(ValueError, match="finite"):
+        format_display(bad, "deg")
+
+
+def test_non_numbers_are_refused() -> None:
+    with pytest.raises(TypeError):
+        format_display(True, "frames")
+    with pytest.raises(TypeError):
+        format_display("3", "frames")  # type: ignore[arg-type]
+
+
+def test_unknown_unit_is_refused() -> None:
+    with pytest.raises(ValueError, match="unknown display unit"):
+        format_display(1, "degrees")  # type: ignore[arg-type]
+
+
+def test_numpy_scalars_are_formatted_like_python_numbers() -> None:
+    import numpy as np
+
+    assert format_display(np.float64(0.07), "body_height_ratio") == "7% of body height"
+    assert format_display(np.float32(12.4), "deg") == "12°"
+    assert format_display(np.int64(3), "frames") == "3 frames"
+    assert format_display(np.int32(120), "fps") == "120 fps"
+    with pytest.raises(TypeError):
+        format_display(np.bool_(True), "frames")  # type: ignore[arg-type]

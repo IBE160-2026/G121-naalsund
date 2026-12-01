@@ -46,3 +46,25 @@ dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
 ]
+
+[tool.importlinter]
+root_packages = ["aicoach_engine", "app"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The engine is pure: no web app, web framework, database, HTTP client or LLM library (AD-1)"
+type = "forbidden"
+source_modules = ["aicoach_engine"]
+forbidden_modules = [
+    "app",
+    "fastapi",
+    "starlette",
+    "uvicorn",
+    "sqlalchemy",
+    "asyncpg",
+    "alembic",
+    "pydantic_settings",
+    "jwt",
+    "httpx",
+    "pydantic_ai",
+]

@@ -21,10 +21,15 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationErr
 
 __all__ = [
     "ALLOWED_PLACEHOLDERS",
+    "DEFAULT_RULES_PATH",
     "RuleTable",
     "RulesError",
     "load_rules",
 ]
+
+# The CLI default after `--rules` and `RULES_PATH`. Relative paths resolve against the current
+# working directory, so run the CLI from the repository root or pass `--rules`/`RULES_PATH`.
+DEFAULT_RULES_PATH = "config/rules.yaml"
 
 SECTIONS = ("faults", "observations", "confidence", "coach", "guide_steps", "reasons")
 
