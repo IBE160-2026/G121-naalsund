@@ -44,7 +44,9 @@ async def test_health_db_down_returns_503_without_details(app_env: None, caplog)
     await engine.dispose()
 
     assert response.status_code == 503
-    assert response.json() == {"status": "unavailable"}
+    assert response.json() == {
+        "error": {"code": "database_unavailable", "message": "The database is not reachable."}
+    }
     assert "secretpw" not in response.text
     assert "127.0.0.1" not in response.text
     for record in caplog.records:
@@ -68,3 +70,23 @@ def test_docs_off_in_demo(app_env: None, monkeypatch) -> None:
     app = create_app()
     assert app.docs_url is None
     get_settings.cache_clear()
+
+
+async def test_demo_docs_404_and_openapi_200(app_env: None, monkeypatch) -> None:
+    from app.core.settings import get_settings
+    from app.main import create_app
+
+    monkeypatch.setenv("APP_ENV", "demo")
+    get_settings.cache_clear()
+    app = create_app()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        docs = await c.get("/api/docs")
+        spec = await c.get("/api/openapi.json")
+    get_settings.cache_clear()
+    assert docs.status_code == 404
+    assert docs.json()["error"]["code"] == "not_found"
+    assert spec.status_code == 200
+
+
+async def test_head_health_without_csrf_header(client: AsyncClient) -> None:
+    assert (await client.head("/api/health")).status_code == 200

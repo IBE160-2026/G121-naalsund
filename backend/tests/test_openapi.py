@@ -1,0 +1,67 @@
+"""The typed API contract: named models, one envelope component, a fresh committed export."""
+
+import json
+
+from app.export_openapi import OUTPUT, render
+
+
+def _schema() -> dict:
+    return json.loads(render())
+
+
+def _resolve(schema: dict, node: dict) -> dict:
+    while "$ref" in node:
+        name = node["$ref"].rsplit("/", 1)[-1]
+        node = schema["components"]["schemas"][name]
+    return node
+
+
+def test_openapi_is_fresh() -> None:
+    assert OUTPUT.is_file(), "frontend/openapi.json is missing: run `uv run python -m app.export_openapi`"
+    committed = OUTPUT.read_bytes().decode("utf-8")
+    assert committed == render(), "frontend/openapi.json is stale: run `uv run python -m app.export_openapi`"
+
+
+def test_render_is_deterministic() -> None:
+    first = render()
+    assert first == render()
+    assert first.endswith("}\n") and "\r" not in first
+    assert first.startswith('{\n  "components"')
+
+
+def test_every_2xx_response_is_a_named_model() -> None:
+    schema = _schema()
+    for path, item in schema["paths"].items():
+        for method, operation in item.items():
+            for status, response in operation["responses"].items():
+                if not status.startswith("2") or status == "204":
+                    continue
+                body = response["content"]["application/json"]["schema"]
+                assert "$ref" in body, f"{method.upper()} {path} {status}: use a named response model"
+                target = _resolve(schema, body)
+                assert target.get("type") == "object" and target.get("properties"), f"{path}: bare object"
+                assert target.get("additionalProperties") is not True, f"{path}: additionalProperties"
+
+
+def test_error_responses_reference_the_one_envelope_component() -> None:
+    schema = _schema()
+    names = list(schema["components"]["schemas"])
+    assert names.count("ErrorResponse") == 1
+    assert not [n for n in names if n.startswith("ErrorResponse") and n != "ErrorResponse"]
+    assert "HTTPValidationError" not in names
+    for item in schema["paths"].values():
+        for operation in item.values():
+            for status, response in operation["responses"].items():
+                if status.startswith(("4", "5")):
+                    ref = response["content"]["application/json"]["schema"]["$ref"]
+                    assert ref == "#/components/schemas/ErrorResponse"
+
+
+def test_system_routes_are_in_the_contract() -> None:
+    schema = _schema()
+    assert set(schema["paths"]) >= {"/api/config", "/api/health"}
+    assert set(schema["paths"]["/api/config"]) == {"get"}
+    components = schema["components"]["schemas"]
+    assert components["ConfigOut"]["properties"] == {"mock_mode": {"title": "Mock Mode", "type": "boolean"}}
+    assert components["HealthOut"]["properties"]["status"]["const"] == "ok"
+    assert set(components["ErrorCode"]["enum"]) >= {"not_found", "csrf_header_missing"}

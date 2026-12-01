@@ -1,0 +1,159 @@
+"""The one error envelope and the one list of error codes (AR-23, AR-29).
+
+Every `/api` failure body is exactly `{"error": {"code": "<code>", "message": "<text>"}}`.
+Codes come only from `ErrorCode`; a slice that needs a new code adds it here.
+"""
+
+import logging
+import traceback
+from enum import StrEnum
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+log = logging.getLogger("app.errors")
+
+
+class ErrorCode(StrEnum):
+    """The one list of error codes the API may emit."""
+
+    NOT_FOUND = "not_found"
+    METHOD_NOT_ALLOWED = "method_not_allowed"
+    VALIDATION_ERROR = "validation_error"
+    INTERNAL_ERROR = "internal_error"
+    DATABASE_UNAVAILABLE = "database_unavailable"
+    CSRF_HEADER_MISSING = "csrf_header_missing"
+
+
+class ErrorBody(BaseModel):
+    code: ErrorCode
+    message: str
+
+
+class ErrorResponse(BaseModel):
+    """The error envelope: `{"error": {"code", "message"}}`."""
+
+    error: ErrorBody
+
+
+class ApiError(Exception):
+    """Raise from a route or service to answer with the envelope."""
+
+    def __init__(self, status: int, code: ErrorCode | str, message: str) -> None:
+        # Only members of the one list are accepted (ValueError otherwise).
+        self.code = ErrorCode(code)
+        self.status = status
+        self.message = message
+        super().__init__(f"{status} {self.code}")
+
+
+MESSAGES: dict[ErrorCode, str] = {
+    ErrorCode.NOT_FOUND: "Not found.",
+    ErrorCode.METHOD_NOT_ALLOWED: "Method not allowed.",
+    ErrorCode.VALIDATION_ERROR: "The request is not valid.",
+    ErrorCode.INTERNAL_ERROR: "Something went wrong on the server.",
+    ErrorCode.DATABASE_UNAVAILABLE: "The database is not reachable.",
+    ErrorCode.CSRF_HEADER_MISSING: "The X-Requested-With header is missing or wrong.",
+}
+
+
+def envelope(code: ErrorCode, message: str) -> dict[str, Any]:
+    return ErrorResponse(error=ErrorBody(code=code, message=message)).model_dump(mode="json")
+
+
+def error_json(status: int, code: ErrorCode, message: str | None = None, headers: dict[str, str] | None = None) -> JSONResponse:
+    return JSONResponse(status_code=status, content=envelope(code, message or MESSAGES[code]), headers=headers)
+
+
+def code_for_status(status: int) -> ErrorCode:
+    """Map an HTTP status without a specific code to the closest list member."""
+    if status == 404:
+        return ErrorCode.NOT_FOUND
+    if status == 405:
+        return ErrorCode.METHOD_NOT_ALLOWED
+    if 400 <= status < 500:
+        return ErrorCode.VALIDATION_ERROR
+    return ErrorCode.INTERNAL_ERROR
+
+
+async def _api_error(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, ApiError)
+    return error_json(exc.status, exc.code, exc.message)
+
+
+async def _http_error(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, StarletteHTTPException)
+    # The detail text is never echoed: the message comes from the fixed list.
+    return error_json(exc.status_code, code_for_status(exc.status_code), headers=exc.headers)
+
+
+async def _validation_error(_: Request, exc: Exception) -> JSONResponse:
+    # Never echo the input; the message is fixed.
+    return error_json(422, ErrorCode.VALIDATION_ERROR)
+
+
+def log_unhandled(exc: BaseException) -> None:
+    """Type and traceback frames only: never the exception message (it may hold input or SQL parameters)."""
+    frames = "".join(traceback.format_tb(exc.__traceback__)).rstrip()
+    log.error("event=unhandled_error exc=%s\n%s", type(exc).__name__, frames)
+
+
+class UnhandledErrorMiddleware:
+    """Innermost app middleware: turns an unhandled exception into the 500 envelope.
+
+    The exception never propagates past the app, so neither Starlette's ServerErrorMiddleware
+    nor uvicorn logs it (with its message) a second time.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def send_wrapper(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_wrapper)
+        except Exception as exc:  # noqa: BLE001 - the one place that catches everything
+            log_unhandled(exc)
+            if not started:
+                await error_json(500, ErrorCode.INTERNAL_ERROR)(scope, receive, send)
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(ApiError, _api_error)
+    app.add_exception_handler(StarletteHTTPException, _http_error)
+    app.add_exception_handler(RequestValidationError, _validation_error)
+    # Unhandled exceptions: `UnhandledErrorMiddleware` (added innermost in `create_app`).
+
+
+def _response(description: str) -> dict[str, Any]:
+    return {"model": ErrorResponse, "description": description}
+
+
+# Envelope responses routers declare, e.g. `responses=error_responses(503)`.
+ERROR_RESPONSES: dict[int, dict[str, Any]] = {
+    403: _response("CSRF header missing (`csrf_header_missing`)"),
+    404: _response("Not found (`not_found`)"),
+    405: _response("Method not allowed (`method_not_allowed`)"),
+    422: _response("Validation error (`validation_error`)"),
+    500: _response("Internal error (`internal_error`)"),
+    503: _response("Database unavailable (`database_unavailable`)"),
+}
+
+
+def error_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
+    return {status: ERROR_RESPONSES[status] for status in statuses}

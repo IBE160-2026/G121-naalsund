@@ -1,0 +1,60 @@
+# Import contracts, checked by `uv run lint-imports` and by tests/test_architecture.py.
+# Each new slice under app.modules is covered by the wildcards; name only existing packages.
+
+[importlinter]
+root_packages =
+    aicoach_engine
+    app
+include_external_packages = True
+
+[importlinter:contract:engine-purity]
+name = The engine is pure: no web app, web framework, database, HTTP client or LLM library (AD-1)
+type = forbidden
+source_modules =
+    aicoach_engine
+forbidden_modules =
+    app
+    fastapi
+    starlette
+    uvicorn
+    sqlalchemy
+    asyncpg
+    alembic
+    pydantic_settings
+    jwt
+    httpx
+    pydantic_ai
+    openai
+
+[importlinter:contract:pose-libraries]
+name = Only the engine's adapters import the pose libraries mediapipe and rtmlib (AD-13)
+type = forbidden
+source_modules =
+    aicoach_engine
+forbidden_modules =
+    mediapipe
+    rtmlib
+ignore_imports =
+    aicoach_engine.adapters.** -> mediapipe
+    aicoach_engine.adapters.** -> rtmlib
+
+[importlinter:contract:core-no-slices]
+name = The shared core never imports a slice (app.core -> app.modules is forbidden)
+type = forbidden
+source_modules =
+    app.core
+forbidden_modules =
+    app.modules
+
+[importlinter:contract:slice-boundaries]
+name = A slice never directly imports another slice's routes, repo, models or schemas
+type = forbidden
+source_modules =
+    app.modules.*
+forbidden_modules =
+    app.modules.*.routes
+    app.modules.*.repo
+    app.modules.*.models
+    app.modules.*.schemas
+# Direct imports only: a slice's own service may use its own schemas (same-slice pairs are skipped).
+allow_indirect_imports = True

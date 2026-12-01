@@ -60,6 +60,9 @@ def database_url(tmp_path: Path) -> str:
 def app_env(monkeypatch: pytest.MonkeyPatch, database_url: str) -> Iterator[None]:
     monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("APP_ENV", "local")
+    # All tests run in mock mode; the real env and `.env` never decide it.
+    monkeypatch.setenv("LLM_MODE", "mock")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
     _reset_caches()
     yield
     _reset_caches()

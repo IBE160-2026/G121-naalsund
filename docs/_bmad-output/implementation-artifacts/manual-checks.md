@@ -15,5 +15,6 @@ One line per check that needs a person (D2). Format: story — what to check —
 
 - 2.12 — Remove the pose caches when no longer needed — `D:/IBE160 Prog m KI/aicoach-pose-cache/` (host and container `.npz` tracks of the tuning clips, outside the repo).
 - 2.12 — Default tune cache refused on this laptop — the home folder (`%USERPROFILE%`) is a Git working tree, so `<temp>/aicoach-pose-cache` counts as inside one; pass `--cache` or `POSE_CACHE_DIR` outside it (or remove the stray `%USERPROFILE%/.git` if it is unintended).
+- 1.2 — A real phone on the same Wi-Fi shows the "Mock mode" label — run the README "Dev" terminals (or `docker compose up --build`) with `LLM_MODE=mock`, open `http://<laptop-ip>:8080/` on the phone and check "AIcoach" and "Mock mode" are shown (only a 390×844 browser resize was checked).
 
 ## Blocked

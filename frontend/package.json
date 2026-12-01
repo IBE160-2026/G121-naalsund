@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run",
+    "test": "eslint . && vitest run",
+    "gen:api": "openapi-typescript openapi.json -o src/shared/api/schema.d.ts",
     "test:e2e": "playwright test --pass-with-no-tests"
   },
   "dependencies": {
