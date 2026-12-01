@@ -1,13 +1,14 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
 import { InlineMessage } from "./inline-message";
 import { Input } from "./input";
-import { Placeholder } from "./placeholder";
+import { LoadFailed } from "./load-failed";
+import { Placeholder, RADIUS_PX } from "./placeholder";
 
 afterEach(cleanup);
 
@@ -155,17 +156,61 @@ describe("Button with a describing meta line", () => {
 });
 
 describe("Placeholder", () => {
-  it("is a dashed ink-2 box with a centred meta label", () => {
+  const border = (box: Element) => box.querySelector("[data-slot='placeholder-outline'] rect")!;
+
+  it("is a paper box with a centred meta label and a 1.4px dashed hairline stroke, dash 5 4", () => {
     render(<Placeholder label="Drop zone" className="h-[240px]" />);
     const box = screen.getByText("Drop zone").closest("[data-slot='placeholder']")!;
     expect(classesOf(box)).toEqual(
-      expect.arrayContaining(["border-dashed", "border-ink-2", "type-meta", "text-ink-2", "h-[240px]"]),
+      expect.arrayContaining(["bg-paper", "rounded-frame", "type-meta", "text-ink-2", "h-[240px]", "relative"]),
     );
+    // The pattern lives on the SVG rect: a CSS dashed border cannot set it.
+    expect(classesOf(box)).not.toContain("border-dashed");
+    const svg = box.querySelector("[data-slot='placeholder-outline']")!;
+    expect(svg.getAttribute("aria-hidden")).toBe("true");
+    expect(classesOf(svg)).toEqual(
+      expect.arrayContaining(["absolute", "top-[0.7px]", "left-[0.7px]", "size-[calc(100%-1.4px)]", "pointer-events-none"]),
+    );
+    const rect = border(box);
+    expect(rect.getAttribute("stroke-dasharray")).toBe("5 4");
+    expect(rect.getAttribute("stroke-width")).toBe("1.4");
+    expect(classesOf(rect)).toEqual(["fill-none", "stroke-hairline"]);
+    expect(rect.getAttribute("rx")).toBe("9.3"); // rounded-frame 10px minus half the stroke
     expect(box.getAttribute("aria-hidden")).toBeNull();
+  });
+
+  it("keeps the caller's radius token on the stroke", () => {
+    const { container } = render(<Placeholder label="Drop zone" className="rounded-lg" />);
+    const box = container.querySelector("[data-slot='placeholder']")!;
+    expect(classesOf(box)).toContain("rounded-lg");
+    expect(classesOf(box)).not.toContain("rounded-frame");
+    expect(border(box).getAttribute("rx")).toBe("17.3");
   });
 
   it("is hidden from assistive tech without a label", () => {
     const { container } = render(<Placeholder className="h-[63px]" />);
     expect(container.querySelector("[data-slot='placeholder']")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("knows the radius tokens of globals.css", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const css = fs.readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8");
+    for (const [name, px] of Object.entries(RADIUS_PX)) {
+      expect(css).toContain(`--radius-${name}: ${px}px;`);
+    }
+  });
+});
+
+describe("LoadFailed", () => {
+  it("shows the load-failure line with a secondary Try again that retries", async () => {
+    const onRetry = vi.fn();
+    const user = userEvent.setup();
+    render(<LoadFailed onRetry={onRetry} />);
+    expect(screen.getByRole("alert").textContent).toBe("×Couldn't load this. Try again.");
+    const button = screen.getByRole("button", { name: "Try again" });
+    expect(button.getAttribute("data-variant")).toBe("secondary");
+    await user.click(button);
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

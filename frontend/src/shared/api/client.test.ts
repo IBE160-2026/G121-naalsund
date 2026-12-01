@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, apiGet, apiRequest } from "./client";
+import { ApiError, apiGet, apiRequest, apiSend, isSignedOutError, setUnauthorizedHandler } from "./client";
 
 function stubFetch(response: Response) {
   const fetchMock = vi.fn<typeof fetch>(async () => response);
@@ -97,5 +97,57 @@ describe("api client", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/swings/a%20b");
     await expect(apiRequest("GET", "https://evil.example/api/x")).rejects.toThrow("Not an API path");
     await expect(apiRequest("GET", "/other")).rejects.toThrow("Not an API path");
+  });
+});
+
+describe("401 handling (AR-28)", () => {
+  afterEach(() => setUnauthorizedHandler(null));
+
+  it.each(["not_authenticated", "session_invalid"])("runs the registered handler on 401 %s and still throws", async (code) => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    stubFetch(json({ error: { code, message: "x" } }, 401));
+    const error = await apiGet("/api/me").catch((e: unknown) => e);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401, code });
+    expect(isSignedOutError(error)).toBe(true);
+  });
+
+  it("never runs it for a failed sign-in (401 invalid_credentials)", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    stubFetch(json({ error: { code: "invalid_credentials", message: "x" } }, 401));
+    const error = await apiSend("post", "/api/auth/signin", { body: { email: "a@b", password: "x" } }).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ status: 401, code: "invalid_credentials" });
+    expect(isSignedOutError(error)).toBe(false);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("does not run it when the request passed authRedirect: false", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    stubFetch(json({ error: { code: "not_authenticated", message: "x" } }, 401));
+    await expect(apiGet("/api/me", { authRedirect: false })).rejects.toMatchObject({ status: 401 });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("does not run it for other failures", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    stubFetch(json({ error: { code: "not_found", message: "x" } }, 404));
+    await expect(apiGet("/api/me")).rejects.toMatchObject({ status: 404 });
+    stubFetch(json({ error: { code: "not_authenticated", message: "x" } }, 403));
+    await expect(apiGet("/api/me")).rejects.toMatchObject({ status: 403 });
+    stubFetch(new Response("<html>401</html>", { status: 401 }));
+    await expect(apiGet("/api/me")).rejects.toMatchObject({ status: 401, code: "unknown_error" });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("is safe without a registered handler", async () => {
+    stubFetch(json({ error: { code: "session_invalid", message: "x" } }, 401));
+    await expect(apiGet("/api/me")).rejects.toMatchObject({ code: "session_invalid" });
   });
 });

@@ -23,3 +23,18 @@ export const COPY = {
   tryAgain: "Try again.",
   consentLoading: "Library consent (loading)",
 } as const;
+
+// Sign-in copy (Story 1.5 ACs; approved as written, D1). Lines the AC does not give are the
+// conservative choices recorded in the spec's Design Notes.
+export const SIGNIN_COPY = {
+  title: "Welcome back",
+  subtitle: "Sign in to see your swings.",
+  email: "Email",
+  password: "Password",
+  submit: "Sign in",
+  createAccount: "Create an account",
+  mismatch: "That email and password don't match.",
+  emailInvalid: "Enter a valid email address.",
+  network: "Can't reach AIcoach. Check you're on the same Wi-Fi as the laptop.",
+  failed: "Couldn't sign you in. Try again.",
+} as const;

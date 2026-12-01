@@ -10,12 +10,13 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 
-from app.core import security
+from app.core import auth, security
 from app.core.csrf import CSRFMiddleware
 from app.core.db import dispose_engine
 from app.core.errors import UnhandledErrorMiddleware, install_error_handlers
 from app.core.logging import RequestLogMiddleware, configure_logging
 from app.core.settings import get_settings
+from app.modules.identity import service as identity_service
 from app.modules.identity.routes import router as identity_router
 from app.modules.system.routes import router as system_router
 
@@ -63,6 +64,8 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestLogMiddleware)
     app.include_router(system_router)
     app.include_router(identity_router)
+    # `app.core.auth.current_user` loads the caller through the identity slice (core never imports it).
+    auth.set_user_loader(identity_service.load_user)
     return app
 
 

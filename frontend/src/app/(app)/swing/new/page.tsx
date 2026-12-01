@@ -1,10 +1,14 @@
-// Placeholder for `/swing/new` (Story 1.4): the landing after sign-up. Epic 3's upload module
-// replaces the "Drop zone" box; Story 1.5 puts the route behind sign-in.
+// Placeholder for `/swing/new`: the landing after sign-in and sign-up, behind sign-in (the `(app)`
+// group). Epic 3's upload module replaces the "Drop zone" box.
 import type { Metadata } from "next";
 
 import { Placeholder } from "@/shared/ui";
 
 export const metadata: Metadata = { title: "New swing · AIcoach" };
+
+// Every page under `(app)` sets this: the sign-in guard in `(app)/layout.tsx` keeps the page out of
+// the server-rendered shell, which Next's dev-only instant-navigation check would report as an error.
+export const instant = false;
 
 export default function NewSwingPage() {
   return (

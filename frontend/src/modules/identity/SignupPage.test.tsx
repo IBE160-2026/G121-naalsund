@@ -3,10 +3,13 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { queryKeys } from "@/shared/api";
+
 import { SignupPage } from "./index";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 
 const CONSENT_TEXT =
   "I understand that every swing clip I send is stored in my swing library on the AIcoach server until I delete it.";
@@ -22,6 +25,7 @@ const config = (version = "2026-11-25", text = CONSENT_TEXT) => json({ mock_mode
 
 let configReplies: Reply[];
 let signupReplies: Reply[];
+let meReplies: Reply[];
 let fetchMock: ReturnType<typeof vi.fn>;
 
 async function answer(queue: Reply[], fallback: () => Response): Promise<Response> {
@@ -33,10 +37,13 @@ async function answer(queue: Reply[], fallback: () => Response): Promise<Respons
 
 beforeEach(() => {
   push.mockReset();
+  replace.mockReset();
+  meReplies = [envelope("not_authenticated", 401)];
   configReplies = [config()];
   signupReplies = [json({ email: "rory@example.com", analyses_count: 0, clips_count: 0 }, 201)];
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/api/config") return answer(configReplies, () => config());
+    if (url === "/api/me" && init?.method === "GET") return answer(meReplies, () => envelope("not_authenticated", 401));
     if (url === "/api/auth/signup" && init?.method === "POST") return answer(signupReplies, () => json({}, 500));
     throw new Error(`unexpected ${init?.method} ${url}`);
   });
@@ -190,7 +197,7 @@ describe("sign-up page", () => {
   });
 
   it("posts the sign-up with the consent version and goes to /swing/new", async () => {
-    const { user } = renderPage();
+    const { user, client } = renderPage();
     await fillAndTick(user, " Rory@Example.COM ");
     await user.click(submit());
     await waitFor(() => expect(push).toHaveBeenCalledWith("/swing/new"));
@@ -203,6 +210,9 @@ describe("sign-up page", () => {
     });
     expect(init.headers["X-Requested-With"]).toBe("aicoach");
     expect(submit().disabled).toBe(true);
+    // The protected pages start from the signed-in player at once; no redirect races the push.
+    expect(client.getQueryData(queryKeys.me)).toEqual({ email: "rory@example.com", analyses_count: 0, clips_count: 0 });
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("disables the button while the request is in flight", async () => {
@@ -297,5 +307,20 @@ describe("sign-up page", () => {
     await fillAndTick(user);
     await user.click(submit());
     expect(await screen.findByText("Couldn't create your account. Try again.")).toBeTruthy();
+  });
+
+  it("checks /api/me without the sign-in redirect and shows the form while signed out", async () => {
+    const { user } = renderPage();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === "/api/me")).toBe(true));
+    await user.type(emailInput(), "a");
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { level: 1, name: "Create your account" })).toBeTruthy();
+  });
+
+  it("sends a signed-in visitor to /swing/new", async () => {
+    meReplies = [json({ email: "rory@example.com", analyses_count: 0, clips_count: 0 })];
+    renderPage();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/swing/new"));
+    expect(push).not.toHaveBeenCalled();
   });
 });

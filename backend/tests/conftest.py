@@ -8,10 +8,12 @@ EVAL_DATA_DIR is set and MODELS_DIR holds the model file.
 """
 
 import os
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.core import db, security
@@ -78,24 +80,69 @@ def app_env(monkeypatch: pytest.MonkeyPatch, database_url: str, tmp_path: Path) 
     _reset_caches()
 
 
-async def _client_for(database_url: str, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
+async def _app_for(database_url: str, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FastAPI]:
+    """The app with its lifespan (JWT secret, Alembic upgrade) running."""
     monkeypatch.setenv("DATABASE_URL", database_url)
     _reset_caches()
     from app.main import create_app
 
     app = create_app()
     async with app.router.lifespan_context(app):
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            yield client
+        yield app
     _reset_caches()
 
 
+def _http_client(app: FastAPI) -> AsyncClient:
+    """A client with its own cookie jar for this app."""
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+
+async def _client_for(database_url: str, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
+    async for app in _app_for(database_url, monkeypatch):
+        async with _http_client(app) as client:
+            yield client
+
+
 @pytest.fixture
-async def client(app_env: None, database_url: str, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
-    """App client on SQLite, with the lifespan (Alembic upgrade) run first."""
-    async for c in _client_for(database_url, monkeypatch):
+async def api_app(app_env: None, database_url: str, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FastAPI]:
+    """The app on SQLite, with the lifespan (Alembic upgrade) run first. `client` and
+    `player_client` share it, so they see one database."""
+    async for app in _app_for(database_url, monkeypatch):
+        yield app
+
+
+@pytest.fixture
+async def client(api_app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """Signed-out app client on SQLite."""
+    async with _http_client(api_app) as c:
         yield c
+
+
+PlayerClient = Callable[..., Awaitable[AsyncClient]]
+
+
+@pytest.fixture
+async def player_client(api_app: FastAPI) -> AsyncIterator[PlayerClient]:
+    """Factory for signed-in players (FR-2 isolation tests): `await player_client(email=None)`.
+
+    Each call signs up through `POST /api/auth/signup` (with consent) under a unique email unless
+    one is given, and returns a client with its own cookie jar on the same app and database.
+    All clients are closed at teardown.
+    """
+    clients: list[AsyncClient] = []
+
+    async def make(email: str | None = None) -> AsyncClient:
+        c = _http_client(api_app)
+        clients.append(c)
+        address = email if email is not None else f"player-{uuid4().hex[:12]}@example.com"
+        response = await c.post("/api/auth/signup", json=signup_body(email=address), headers=CSRF)
+        assert response.status_code == 201, response.text
+        assert c.cookies.get(security.SESSION_COOKIE), "sign-up did not set the session cookie"
+        return c
+
+    yield make
+    for c in clients:
+        await c.aclose()
 
 
 @pytest.fixture

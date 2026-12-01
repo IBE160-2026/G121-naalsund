@@ -33,6 +33,9 @@ class ErrorCode(StrEnum):
     CONSENT_REQUIRED = "consent_required"
     CONSENT_OUTDATED = "consent_outdated"
     EMAIL_TAKEN = "email_taken"
+    INVALID_CREDENTIALS = "invalid_credentials"
+    NOT_AUTHENTICATED = "not_authenticated"
+    SESSION_INVALID = "session_invalid"
 
 
 class ErrorBody(BaseModel):
@@ -49,11 +52,15 @@ class ErrorResponse(BaseModel):
 class ApiError(Exception):
     """Raise from a route or service to answer with the envelope."""
 
-    def __init__(self, status: int, code: ErrorCode | str, message: str) -> None:
+    def __init__(
+        self, status: int, code: ErrorCode | str, message: str, headers: dict[str, str] | None = None
+    ) -> None:
         # Only members of the one list are accepted (ValueError otherwise).
         self.code = ErrorCode(code)
         self.status = status
         self.message = message
+        # Extra response headers, e.g. the `Set-Cookie` that clears a dead session.
+        self.headers = headers
         super().__init__(f"{status} {self.code}")
 
 
@@ -69,7 +76,15 @@ MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.CONSENT_REQUIRED: "Tick the box to create your account.",
     ErrorCode.CONSENT_OUTDATED: "The consent text has changed. Read it and tick the box again.",
     ErrorCode.EMAIL_TAKEN: "An account with this email already exists.",
+    ErrorCode.INVALID_CREDENTIALS: "That email and password don't match.",
+    ErrorCode.NOT_AUTHENTICATED: "Sign in to continue.",
+    ErrorCode.SESSION_INVALID: "Your session has ended. Sign in again.",
 }
+
+
+def not_found() -> ApiError:
+    """`404 not_found`: the one answer for a thing that does not exist or is not the caller's (FR-2)."""
+    return ApiError(404, ErrorCode.NOT_FOUND, MESSAGES[ErrorCode.NOT_FOUND])
 
 
 def envelope(code: ErrorCode, message: str) -> dict[str, Any]:
@@ -93,7 +108,7 @@ def code_for_status(status: int) -> ErrorCode:
 
 async def _api_error(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ApiError)
-    return error_json(exc.status, exc.code, exc.message)
+    return error_json(exc.status, exc.code, exc.message, headers=exc.headers)
 
 
 async def _http_error(_: Request, exc: Exception) -> JSONResponse:
@@ -156,6 +171,7 @@ def _response(description: str) -> dict[str, Any]:
 
 # Envelope responses routers declare, e.g. `responses=error_responses(503)`.
 ERROR_RESPONSES: dict[int, dict[str, Any]] = {
+    401: _response("Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"),
     403: _response("CSRF header missing (`csrf_header_missing`)"),
     404: _response("Not found (`not_found`)"),
     405: _response("Method not allowed (`method_not_allowed`)"),

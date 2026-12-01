@@ -9,6 +9,8 @@ import { ApiError, apiSend, queryKeys, useConfig, type SignupIn } from "@/shared
 import { Button, Checkbox, InlineMessage, Input, Placeholder } from "@/shared/ui";
 
 import { COPY } from "./copy";
+import { AFTER_AUTH } from "./next";
+import { useRedirectIfSignedIn } from "./useRedirectIfSignedIn";
 import { validateEmail, validatePassword } from "./validation";
 
 type Errors = {
@@ -19,7 +21,6 @@ type Errors = {
 };
 
 const HINT_ID = "signup-consent-hint";
-const AFTER_SIGNUP = "/swing/new";
 
 const linkClass = "text-ink underline underline-offset-2";
 
@@ -38,7 +39,10 @@ export function SignupForm() {
 
   const signup = useMutation({
     mutationFn: (body: SignupIn) => apiSend("post", "/api/auth/signup", { body }),
-    onSuccess: () => router.push(AFTER_SIGNUP),
+    onSuccess: (me) => {
+      queryClient.setQueryData(queryKeys.me, me);
+      router.push(AFTER_AUTH);
+    },
     onError: async (error) => {
       if (!(error instanceof ApiError)) {
         setErrors({ form: COPY.network });
@@ -90,6 +94,9 @@ export function SignupForm() {
       return next;
     });
   }
+
+  // A signed-in visitor goes to /swing/new, but never while this form's own sign-up runs.
+  useRedirectIfSignedIn(signup.isIdle || signup.isError);
 
   const consent = config.data?.consent;
   const busy = signup.isPending || signup.isSuccess;

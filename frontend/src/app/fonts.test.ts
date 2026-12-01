@@ -15,6 +15,8 @@ vi.mock("next/font/google", () => ({
   Figtree: () => ({ variable: "ft-var", className: "ft-class", style: {} }),
   IBM_Plex_Mono: () => ({ variable: "pm-var", className: "pm-class", style: {} }),
 }));
+// Providers (inside the layout) registers the signed-out redirect with the router.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {} }), usePathname: () => "/" }));
 
 const FRONTEND_DIR = path.resolve(__dirname, "../..");
 const SRC_DIR = path.join(FRONTEND_DIR, "src");

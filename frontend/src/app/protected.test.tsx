@@ -1,0 +1,209 @@
+// The protected (app) group with the real Providers: guard, 401 redirect, placeholders, load failure.
+import { QueryClient } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { apiGet, setUnauthorizedHandler } from "@/shared/api";
+
+import AppLayout from "./(app)/layout";
+import NewSwingPage from "./(app)/swing/new/page";
+import NotFound, { metadata as notFoundMetadata } from "./not-found";
+import { Providers } from "./providers";
+import SigninRoute, { metadata as signinMetadata } from "./signin/page";
+
+const replace = vi.fn();
+const push = vi.fn();
+let pathname = "/swing/new";
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace, push }),
+  usePathname: () => pathname,
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
+const ME = { email: "rory@example.com", analyses_count: 0, clips_count: 0 };
+type Reply = Response | Error;
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+}
+const envelope = (code: string, status: number) => json({ error: { code, message: `server ${code}` } }, status);
+
+let meReplies: Reply[];
+let fetchMock: ReturnType<typeof vi.fn>;
+const meCalls = () => fetchMock.mock.calls.filter(([url]) => url === "/api/me").length;
+
+beforeEach(() => {
+  replace.mockReset();
+  push.mockReset();
+  pathname = "/swing/new";
+  window.history.replaceState(null, "", "/swing/new");
+  meReplies = [json(ME)];
+  fetchMock = vi.fn(async (url: string) => {
+    if (url === "/api/me") {
+      const next = meReplies.length > 1 ? meReplies.shift()! : meReplies[0];
+      if (next instanceof Error) throw next;
+      return next.clone();
+    }
+    if (url === "/api/config") return json({ mock_mode: true, consent: { version: "v", text: "t" } });
+    throw new Error(`unexpected ${url}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  setUnauthorizedHandler(null);
+});
+
+function renderProtected() {
+  return render(
+    <Providers>
+      <AppLayout>
+        <NewSwingPage />
+      </AppLayout>
+    </Providers>,
+  );
+}
+
+const placeholders = (container: HTMLElement) => container.querySelectorAll("[data-slot='placeholder']");
+
+describe("protected (app) pages", () => {
+  it("render the page for a signed-in player", async () => {
+    renderProtected();
+    expect(await screen.findByRole("heading", { level: 1, name: "New swing" })).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("show dashed placeholders shaped like the page while /api/me loads, never a spinner", () => {
+    meReplies = [];
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+    const { container } = renderProtected();
+    const boxes = placeholders(container);
+    expect(boxes).toHaveLength(2); // title line + content box
+    expect(boxes[0].className).toContain("h-[36px]");
+    expect(boxes[1].className).toContain("h-[240px]");
+    for (const box of Array.from(boxes)) {
+      expect(box.querySelector("rect")?.getAttribute("stroke-dasharray")).toBe("5 4");
+    }
+    expect(screen.queryByRole("heading", { name: "New swing" })).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(container.querySelector("[class*='animate-spin']")).toBeNull();
+  });
+
+  it.each([
+    ["/swing/new", "", "/signin?next=%2Fswing%2Fnew"],
+    ["/swing/new", "?x=1", "/signin?next=%2Fswing%2Fnew%3Fx%3D1"],
+    ["/account", "?x=1", "/signin?next=%2Faccount%3Fx%3D1"],
+  ])("signed out on %s%s: clear the cache and go to %s, placeholders meanwhile", async (path, query, target) => {
+    pathname = path;
+    window.history.replaceState(null, "", path + query);
+    meReplies = [envelope("not_authenticated", 401)];
+    const clear = vi.spyOn(QueryClient.prototype, "clear");
+    const { container } = renderProtected();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(target));
+    expect(clear).toHaveBeenCalled();
+    expect(clear.mock.invocationCallOrder[0]).toBeLessThan(replace.mock.invocationCallOrder[0]);
+    expect(placeholders(container).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Couldn't load this. Try again.")).toBeNull();
+    // One redirect per location, however many 401s arrive while it is under way.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-arms the redirect after the path changes away and back", async () => {
+    meReplies = [envelope("not_authenticated", 401)];
+    const tree = () => (
+      <Providers>
+        <AppLayout>
+          <NewSwingPage />
+        </AppLayout>
+      </Providers>
+    );
+    const { rerender } = render(tree());
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    await expect(apiGet("/api/me")).rejects.toMatchObject({ status: 401 });
+    expect(replace).toHaveBeenCalledTimes(1); // still the same location: no second redirect
+
+    pathname = "/signin";
+    window.history.replaceState(null, "", "/signin?next=%2Fswing%2Fnew");
+    rerender(tree());
+    pathname = "/swing/new";
+    window.history.replaceState(null, "", "/swing/new");
+    rerender(tree());
+
+    await expect(apiGet("/api/me")).rejects.toMatchObject({ status: 401 });
+    expect(replace).toHaveBeenCalledTimes(2);
+    expect(replace).toHaveBeenLastCalledWith("/signin?next=%2Fswing%2Fnew");
+  });
+
+  it("treats session_invalid like not_authenticated", async () => {
+    meReplies = [envelope("session_invalid", 401)];
+    renderProtected();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/signin?next=%2Fswing%2Fnew"));
+  });
+
+  it("show the load-failure line on a 500 and refetch on Try again", async () => {
+    meReplies = [envelope("internal_error", 500), envelope("internal_error", 500), json(ME)];
+    const user = userEvent.setup();
+    renderProtected();
+    expect(await screen.findByText("Couldn't load this. Try again.", {}, { timeout: 3000 })).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+    const before = meCalls();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "New swing" })).toBeTruthy();
+    expect(meCalls()).toBeGreaterThan(before);
+  });
+
+  it("show the load-failure line when the network fails", async () => {
+    meReplies = [new TypeError("Failed to fetch")];
+    renderProtected();
+    expect(await screen.findByText("Couldn't load this. Try again.", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" }).getAttribute("data-variant")).toBe("secondary");
+  });
+
+  it("any API call that answers 401 later in the session clears the cache and redirects", async () => {
+    renderProtected();
+    await screen.findByRole("heading", { level: 1, name: "New swing" });
+    const clear = vi.spyOn(QueryClient.prototype, "clear");
+    meReplies = [envelope("not_authenticated", 401)];
+    await expect(apiGet("/api/me")).rejects.toMatchObject({ status: 401 });
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith("/signin?next=%2Fswing%2Fnew");
+  });
+
+  it("never redirects from the sign-in page itself", async () => {
+    pathname = "/signin";
+    window.history.replaceState(null, "", "/signin?next=%2Fswing%2Fnew");
+    render(
+      <Providers>
+        <SigninRoute />
+      </Providers>,
+    );
+    meReplies = [envelope("not_authenticated", 401)];
+    await expect(apiGet("/api/me")).rejects.toMatchObject({ status: 401 });
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { level: 1, name: "Welcome back" })).toBeTruthy();
+  });
+});
+
+describe("app routes", () => {
+  it("/signin renders the sign-in page with its title", () => {
+    render(
+      <Providers>
+        <SigninRoute />
+      </Providers>,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Welcome back" })).toBeTruthy();
+    expect(signinMetadata.title).toBe("Sign in · AIcoach");
+  });
+
+  it("not-found renders the shared view with its title", () => {
+    render(<NotFound />);
+    expect(screen.getByRole("heading", { level: 1, name: "This analysis doesn't exist or isn't yours." })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to your swings" }).getAttribute("href")).toBe("/library");
+    expect(notFoundMetadata.title).toBe("Not found · AIcoach");
+  });
+});

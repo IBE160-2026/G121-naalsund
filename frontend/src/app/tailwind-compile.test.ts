@@ -66,6 +66,16 @@ describe("Tailwind compiles the token classes", () => {
     ["text-confidence-medium", "color: var(--color-confidence-medium)"],
     ["stroke-ink-on-dark", "stroke: var(--color-ink-on-dark)"],
     ["appearance-none", "appearance: none"],
+    // Story 1.5: the placeholder's SVG dashed outline and the page-shaped loading boxes.
+    ["stroke-hairline", "stroke: var(--color-hairline)"],
+    ["fill-none", "fill: none"],
+    ["top-[0.7px]", "top: 0.7px"],
+    ["left-[0.7px]", "left: 0.7px"],
+    ["size-[calc(100%-1.4px)]", "width: calc(100% - 1.4px)"],
+    ["overflow-visible", "overflow: visible"],
+    ["h-[36px]", "height: 36px"],
+    ["h-[78px]", "height: 78px"],
+    ["max-w-[240px]", "max-width: 240px"],
   ])("%s -> %s", (candidate, expected) => {
     expect(rule(candidate)).toContain(expected);
   });

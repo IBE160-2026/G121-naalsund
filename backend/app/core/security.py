@@ -7,6 +7,7 @@ import logging
 import os
 import secrets
 from datetime import timedelta
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -62,6 +63,32 @@ def verify_password(password: str, password_hash: str) -> bool:
         return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("ascii"))
     except ValueError:
         return False
+
+
+# A fixed password the dummy hash is made from; nobody can sign in with it (no row has this hash).
+_DUMMY_PASSWORD = b"aicoach-no-such-account"
+
+
+@lru_cache(maxsize=1)
+def _dummy_hash() -> bytes:
+    """Computed once per process: the hash an unknown email is checked against (same bcrypt cost)."""
+    return bcrypt.hashpw(_DUMMY_PASSWORD, bcrypt.gensalt())
+
+
+def check_password(password: str, password_hash: str | None) -> bool:
+    """Sign-in check that always runs `bcrypt.checkpw` exactly once, so an unknown email (hash
+    None, checked against a fixed dummy hash) costs the same as a wrong password.
+
+    The caller has already refused passwords over 72 bytes or not encodable. Synchronous and
+    slow: call it via `asyncio.to_thread`.
+    """
+    candidate = password.encode("utf-8")
+    stored = password_hash.encode("ascii") if password_hash is not None else _dummy_hash()
+    try:
+        matched = bcrypt.checkpw(candidate, stored)
+    except ValueError:
+        return False
+    return matched and password_hash is not None
 
 
 # --- JWT secret ----------------------------------------------------------------------------
@@ -158,3 +185,21 @@ def set_session_cookie(response: Response, request: Request, token: str) -> None
         samesite="lax",
         secure=request_is_https(request),
     )
+
+
+def clear_session_cookie(response: Response, request: Request) -> None:
+    """Expire the session cookie (`Max-Age=0`) with the same attributes it was set with."""
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=request_is_https(request),
+    )
+
+
+def clear_session_cookie_header(request: Request) -> str:
+    """The `Set-Cookie` value that expires the session cookie (for an error response)."""
+    response = Response()
+    clear_session_cookie(response, request)
+    return response.headers["set-cookie"]

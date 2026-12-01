@@ -29,3 +29,10 @@ class MeOut(ApiModel):
     email: str
     analyses_count: int
     clips_count: int
+
+
+class SigninIn(ApiModel):
+    """Sign-in body. Lenient like `SignupIn`: the service answers `invalid_credentials`."""
+
+    email: str = ""
+    password: str = ""

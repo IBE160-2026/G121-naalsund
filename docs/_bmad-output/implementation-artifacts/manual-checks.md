@@ -21,5 +21,8 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 1.4 — Sign up from a real phone over plain HTTP — run the README "Dev" terminals (or `docker compose up --build`), open `http://<laptop-ip>:8080/signup` on a phone on the same Wi-Fi, create an account and check it lands on "New swing" signed in (the cookie has no `Secure` flag over HTTP), that the form works with the on-screen keyboard, and whether iOS Safari zooms into the 14px inputs.
 - 1.4 — 200 % text on `/signup` — set the browser text size (or zoom) to 200 % and check every line, the consent checkbox and "Create account" stay readable and usable without horizontal scrolling or overlap.
 - 1.4 — Remove verification leftovers when no longer needed — test accounts `d12-…@example.com` / `d12b-…@example.com` in the dev database and the scratch database `aicoach_test` on the Compose `db` (used by `pytest -m pg`; drop with `docker compose exec db dropdb -U aicoach aicoach_test`).
+- 1.5 — Sign in from a real phone over plain HTTP — run the README "Dev" terminals (or `docker compose up --build`), open `http://<laptop-ip>:8080/swing/new` on a phone on the same Wi-Fi, check it goes to `/signin?next=%2Fswing%2Fnew`, sign in and check it lands back on "New swing".
+- 1.5 — 200 % text on `/signin` and the not-found page — set the browser text size (or zoom) to 200 % and check "Welcome back", both inputs, "Sign in", "Create an account" and "This analysis doesn't exist or isn't yours." stay readable and usable without horizontal scrolling.
+- 1.5 — Remove verification leftovers when no longer needed — test account `d12-15-…@example.com` in the dev database.
 
 ## Blocked

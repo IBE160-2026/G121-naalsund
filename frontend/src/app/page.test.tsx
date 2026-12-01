@@ -7,6 +7,8 @@ import { ApiError, queryKeys } from "@/shared/api";
 import Home from "./page";
 import { Providers, shouldRetry } from "./providers";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => "/" }));
+
 function stubConfig(mockMode: boolean) {
   const fetchMock = vi.fn(async () =>
     new Response(JSON.stringify({ mock_mode: mockMode }), {

@@ -93,3 +93,28 @@ def test_signup_is_in_the_contract() -> None:
     assert set(components["ErrorCode"]["enum"]) >= {
         "email_invalid", "password_invalid", "consent_required", "consent_outdated", "email_taken",
     }  # fmt: skip
+
+
+def test_signin_and_me_are_in_the_contract() -> None:
+    schema = _schema()
+    signin = schema["paths"]["/api/auth/signin"]
+    assert set(signin) == {"post"}
+    operation = signin["post"]
+    assert operation["operationId"] == "signin"
+    assert operation["requestBody"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/SigninIn"
+    responses = operation["responses"]
+    assert set(responses) == {"200", "401", "403", "422", "500"}
+    assert responses["200"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/MeOut"
+    assert "invalid_credentials" in responses["401"]["description"]
+
+    me = schema["paths"]["/api/me"]
+    assert set(me) == {"get"}
+    assert me["get"]["operationId"] == "get_me"
+    assert set(me["get"]["responses"]) == {"200", "401", "500"}
+    assert me["get"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/MeOut"
+    for code in ("not_authenticated", "session_invalid"):
+        assert code in me["get"]["responses"]["401"]["description"]
+
+    components = schema["components"]["schemas"]
+    assert set(components["SigninIn"]["properties"]) == {"email", "password"}
+    assert set(components["ErrorCode"]["enum"]) >= {"invalid_credentials", "not_authenticated", "session_invalid"}

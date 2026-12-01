@@ -51,6 +51,31 @@ export interface RequestOptions {
   params?: PathParams;
   body?: unknown;
   signal?: AbortSignal;
+  /**
+   * Whether a `401 not_authenticated` / `401 session_invalid` answer runs the registered
+   * unauthorized handler (clear the cache, go to sign in). Default true; the public auth pages
+   * pass false for their `/api/me` check.
+   */
+  authRedirect?: boolean;
+}
+
+/** Codes that mean "this browser is not signed in (any more)" (AR-28). */
+const SIGNED_OUT_CODES: ReadonlySet<ClientErrorCode> = new Set<ClientErrorCode>(["not_authenticated", "session_invalid"]);
+
+let unauthorizedHandler: (() => void) | null = null;
+
+/**
+ * Register what happens when any request answers 401 `not_authenticated` or `session_invalid`
+ * (the composition root registers: clear the query cache, go to `/signin?next=…`). Pass null to
+ * unregister. `invalid_credentials` (a failed sign-in) never runs it.
+ */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+/** True when `error` is a 401 that means the browser is signed out. */
+export function isSignedOutError(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status === 401 && SIGNED_OUT_CODES.has(error.code);
 }
 
 function fillPath(path: string, params?: PathParams): string {
@@ -112,7 +137,11 @@ export async function apiRequest<T>(method: HttpMethod, path: string, options: R
     credentials: "same-origin",
     signal: options.signal,
   });
-  if (!response.ok) throw await toApiError(response);
+  if (!response.ok) {
+    const error = await toApiError(response);
+    if (options.authRedirect !== false && isSignedOutError(error)) unauthorizedHandler?.();
+    throw error;
+  }
   if (response.status === 204 || method === "HEAD") return undefined as T;
   const text = await response.text();
   if (!text) return undefined as T;

@@ -3,6 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
+from sqlalchemy import select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,3 +40,14 @@ async def insert_user(
     )
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
+
+
+async def get_user(session: AsyncSession, *, user_id: UUID) -> User | None:
+    """The row with this ID, read fresh from the database (never a cached identity-map copy)."""
+    stmt = select(User).where(User.id == user_id).execution_options(populate_existing=True)
+    return (await session.scalars(stmt)).one_or_none()
+
+
+async def get_user_by_email(session: AsyncSession, *, email: str) -> User | None:
+    """The row with this (already normalised) email."""
+    return (await session.scalars(select(User).where(User.email == email))).one_or_none()

@@ -1,4 +1,4 @@
-"""Identity service: the consent, email rules and sign-up (FR-1, AR-22, AR-31).
+"""Identity service: the consent, email rules, sign-up, sign-in and the user loader (FR-1, AR-18, AR-22, AR-31).
 
 Other slices use only this module (and never the repo, models or schemas).
 Logs carry the outcome code and the user ID, never the email, password or token.
@@ -12,11 +12,12 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import security
+from app.core.auth import AuthUser
 from app.core.db import utcnow
 from app.core.errors import MESSAGES, ApiError, ErrorCode
 from app.modules.identity import repo
 from app.modules.identity.consent import CURRENT_CONSENT, Consent
-from app.modules.identity.schemas import SignupIn
+from app.modules.identity.schemas import MeOut, SigninIn, SignupIn
 
 log = logging.getLogger("app.identity")
 
@@ -82,3 +83,44 @@ async def signup(session: AsyncSession, data: SignupIn) -> SignedUp:
     await session.commit()
     log.info("event=signup outcome=created user_id=%s", user_id)
     return SignedUp(user_id=user_id, email=email)
+
+
+# --- Sign in and the signed-in player (Story 1.5) -----------------------------------------
+
+
+def _refuse_signin(status: int, code: ErrorCode) -> ApiError:
+    log.info("event=signin outcome=%s", code.value)
+    return ApiError(status, code, MESSAGES[code])
+
+
+async def signin(session: AsyncSession, data: SigninIn) -> SignedUp:
+    """Check email + password. Unknown email and wrong password answer the same and cost the same
+    (one `bcrypt.checkpw` either way); only an over-long password is refused before bcrypt."""
+    email = normalize_email(data.email)
+    length = security.password_byte_length(data.password)
+    if length is None or length > security.PASSWORD_MAX_BYTES:
+        raise _refuse_signin(422, ErrorCode.PASSWORD_INVALID)
+    # An address no account can have (bad shape, NUL, not encodable) is never looked up: asyncpg
+    # refuses NUL, which would answer 500. bcrypt still runs once below, so the cost is the same.
+    lookup = email_is_valid(email) and chr(0) not in email
+    user = await repo.get_user_by_email(session, email=email) if lookup else None
+    matched = await asyncio.to_thread(
+        security.check_password, data.password, user.password_hash if user is not None else None
+    )
+    if user is None or not matched:
+        raise _refuse_signin(401, ErrorCode.INVALID_CREDENTIALS)
+    log.info("event=signin outcome=signed_in user_id=%s", user.id)
+    return SignedUp(user_id=user.id, email=user.email)
+
+
+async def load_user(session: AsyncSession, user_id: UUID) -> AuthUser | None:
+    """The user loader `app.core.auth.current_user` calls on every request (registered in `create_app`)."""
+    user = await repo.get_user(session, user_id=user_id)
+    if user is None:
+        return None
+    return AuthUser(id=user.id, email=user.email)
+
+
+def me(user: AuthUser) -> MeOut:
+    """`GET /api/me` for the caller. The counts stay 0 until Epic 3 wires `swings.service`."""
+    return MeOut(email=user.email, analyses_count=0, clips_count=0)

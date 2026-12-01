@@ -18,6 +18,7 @@ REQUIRED_CODES = {
     "not_found", "method_not_allowed", "validation_error", "internal_error",
     "database_unavailable", "csrf_header_missing",
     "email_invalid", "password_invalid", "consent_required", "consent_outdated", "email_taken",
+    "invalid_credentials", "not_authenticated", "session_invalid",
 }  # fmt: skip
 
 
@@ -49,6 +50,10 @@ def _test_app() -> FastAPI:
     @app.get("/api/_probe/api-error")
     async def api_error() -> None:
         raise ApiError(404, ErrorCode.NOT_FOUND, "This thing does not exist.")
+
+    @app.get("/api/_probe/api-error-headers")
+    async def api_error_headers() -> None:
+        raise ApiError(401, ErrorCode.SESSION_INVALID, "x", headers={"x-probe": "yes"})
 
     return app
 
@@ -129,6 +134,20 @@ async def test_bad_body_is_422_without_echoing_input(probe: AsyncClient) -> None
     assert response.status_code == 422
     _assert_envelope(response.json(), "validation_error")
     assert "hunter2-xyz" not in response.text
+
+
+async def test_api_error_passes_its_headers_through(probe: AsyncClient) -> None:
+    response = await probe.get("/api/_probe/api-error-headers")
+    assert response.status_code == 401
+    assert response.headers["x-probe"] == "yes"
+    assert response.json()["error"]["code"] == "session_invalid"
+
+
+def test_not_found_helper() -> None:
+    from app.core.errors import not_found
+
+    error = not_found()
+    assert (error.status, error.code, error.message, error.headers) == (404, ErrorCode.NOT_FOUND, "Not found.", None)
 
 
 async def test_api_error_answers_with_its_status_code_and_message(probe: AsyncClient) -> None:
