@@ -264,3 +264,89 @@ def test_frame_light_of_black_flat_and_testsrc_frames(make_clip: MakeClip) -> No
     test = frame_light(frame.image)  # testsrc: mid luma, sharp edges
     assert 80 < test.luma < 180
     assert test.sharpness > 1000
+
+
+# --------------------------------------------------------------------------- Story 2.10: still_frames, write_jpeg
+
+
+@pytest.mark.parametrize(("display_rotation", "expected_rotation"), [(None, 0), (-90, 90)])
+def test_still_frames_reads_exactly_the_wanted_frames_in_one_pass(
+    make_clip: MakeClip, monkeypatch: pytest.MonkeyPatch, display_rotation: int | None, expected_rotation: int
+) -> None:
+    from aicoach_engine.adapters import video_cv
+
+    clip = make_clip("still.mp4", fps=60, frames=30, slow_head=4, size=(100, 60), rotation=display_rotation)
+    reader = VideoReader(clip)
+    probe = reader.probe()
+    assert probe.rotation == expected_rotation
+    every = list(reader.pose_frames(50))  # the same ffmpeg scaling (swscale and OpenCV area-scale edges differently)
+    calls: list[list[str]] = []
+    real_popen = video_cv.subprocess.Popen
+
+    def counting_popen(cmd: list[str], *args: object, **kwargs: object) -> object:
+        calls.append(cmd)
+        return real_popen(cmd, *args, **kwargs)  # type: ignore[call-overload]
+
+    monkeypatch.setattr(video_cv.subprocess, "Popen", counting_popen)
+    stills = reader.still_frames([21, 3, 14, 3], 50)  # unsorted, one duplicate
+    assert len(calls) == 1  # one decoding pass
+    assert "select='eq(n,3)+eq(n,14)+eq(n,21)'" in " ".join(calls[0])
+    assert [f.frame_index for f in stills] == [3, 14, 21]
+    assert [f.t_ms for f in stills] == [probe.timestamps_ms[i] for i in (3, 14, 21)]
+    _same_frames(stills, [every[i] for i in (3, 14, 21)], 3)
+    expected = (50, 30) if expected_rotation in (90, 270) else (30, 50)  # upright, long side 50
+    assert [f.image.shape[:2] for f in stills] == [expected] * 3
+    assert reader.still_frames([], 50) == []
+    with pytest.raises(ValueError):
+        reader.still_frames([30], 50)
+
+
+def test_still_frames_fall_back_to_opencv_without_ffmpeg(make_clip: MakeClip, monkeypatch: pytest.MonkeyPatch) -> None:
+    from aicoach_engine.adapters import video_cv
+
+    clip = make_clip("still-fb.mp4", fps=30, frames=12, rotation=-90, marker=True)
+    reader = VideoReader(clip)
+    with_ffmpeg = reader.still_frames([2, 9, 5], 32)
+    monkeypatch.setattr(video_cv.shutil, "which", lambda name: None)
+
+    def no_subprocess(*_: object, **__: object) -> None:
+        raise AssertionError("ffmpeg must not run")
+
+    monkeypatch.setattr(video_cv.subprocess, "Popen", no_subprocess)
+    opened: list[int] = []
+    real_frames = VideoReader.frames
+
+    def counting_frames(self: VideoReader, *args: object, **kwargs: object) -> object:
+        opened.append(1)
+        return real_frames(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(VideoReader, "frames", counting_frames)
+    fallback = reader.still_frames([2, 9, 5], 32)
+    assert opened == [1]  # one pass
+    assert [f.frame_index for f in fallback] == [2, 5, 9]
+    _same_frames(fallback, with_ffmpeg, 3)
+
+
+def test_still_frames_of_a_large_clip_are_scaled_never_cropped(make_clip: MakeClip) -> None:
+    from aicoach_engine.adapters.video_cv import scaled_size
+
+    reader = VideoReader(make_clip("big.mp4", fps=30, frames=3, size=(1920, 1080)))
+    [still] = reader.still_frames([1], 1280)
+    assert still.image.shape[:2] == (720, 1280)
+    assert scaled_size(1920, 1080, 1280) == (1280, 720)
+    small = VideoReader(make_clip("small.mp4", fps=30, frames=3, size=(64, 48)))
+    assert small.still_frames([2], 1280)[0].image.shape[:2] == (48, 64)  # never upscaled
+
+
+def test_write_jpeg_writes_a_readable_jpeg(make_clip: MakeClip, tmp_path: Path) -> None:
+    import cv2
+    from aicoach_engine.adapters.video_cv import write_jpeg
+
+    [frame] = VideoReader(make_clip("jpeg.mp4", fps=30, frames=2, size=(100, 60))).still_frames([0], 1280)
+    target = tmp_path / "nested" / "key frames" / "frame.jpg"  # parent folders are created
+    write_jpeg(target, frame.image)
+    data = target.read_bytes()
+    assert data[:3] == b"\xff\xd8\xff"  # JPEG magic
+    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+    assert image.shape == frame.image.shape
+    assert np.abs(image.astype(int) - frame.image.astype(int)).mean() < 16  # lossy, testsrc has sharp edges

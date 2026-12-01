@@ -23,11 +23,23 @@ Pipeline: ingest -> pose -> events -> measurements -> rules -> evidence.
   `MeasurementError` (never a guessed value).
 - `rules` (Story 2.9) decides each active / possible_only fault's outcome from
   the thresholds only, the main finding (a fault key or "no_fault"), at most one
-  unverified observation and the low-band film-better hints (`decide.decide`).
-Story 2.10 adds the chain, evidence and key frames.
+  unverified observation and the low-band film-better hints (`decide.decide`),
+  then (Story 2.10) the verified faults' chain, drill and mobility
+  (`evidence.with_practice`).
+- Evidence (Story 2.10): the IDs are fixed from the rule table before anything
+  is measured (`evidence.evidence_ids`). In `events`, after detection, the three
+  key frames are read in one extra decoding pass (`VideoReader.still_frames`)
+  and written to `out_dir/keyframes/{address,top,impact}.jpg` (full upright
+  frame, long side <= 1280 px, never cropped) before `events` is reported done.
+  `evidence` holds every item by ID; inside the timed `rules` step,
+  `key_frames` gets the three frames with their overlay geometry
+  (`evidence.overlays`, from the window track). Rejections keep both empty.
 
 Progress goes through `on_step(step, state, detail, partial_evidence)` (AD-5);
-`partial_evidence` is the evidence known so far (empty until Story 2.10):
+`partial_evidence` is the evidence known so far, the same items and IDs as the
+final `evidence`: `[]` up to and including `events` running, the key-frame
+items from `events` done, every item from `measurements` done; rejections
+always carry `[]`. Step order:
 - a readable clip with one swing: `pose` running -> done, `events` running ->
   done, `measurements` running -> done, `rules` running -> done;
 - a rejection in `pose` (undecodable or any clip check): `pose` running -> stopped, then
@@ -44,10 +56,19 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from time import perf_counter
 
-from aicoach_engine.adapters.video_cv import Frame, FrameLight, VideoProbe, VideoReader, frame_light
+from aicoach_engine.adapters.video_cv import Frame, FrameLight, VideoProbe, VideoReader, frame_light, write_jpeg
 from aicoach_engine.config import EngineConfig
 from aicoach_engine.decide import decide
 from aicoach_engine.events import create_event_detector
+from aicoach_engine.evidence import (
+    KEY_FRAME_EVENTS,
+    evidence_ids,
+    key_frame_items,
+    measurement_items,
+    merge,
+    overlays,
+    with_practice,
+)
 from aicoach_engine.formatting import format_display
 from aicoach_engine.ingest import clip_checks, coarse_step, find_swings, ingest, swing_check, swing_window
 from aicoach_engine.measures import measure_detailed
@@ -60,6 +81,7 @@ from aicoach_engine.result import (
     EvidenceItem,
     FaultItem,
     FilmBetter,
+    KeyFrame,
     MeasurementItem,
     ObservationItem,
     ReasonItem,
@@ -70,9 +92,11 @@ from aicoach_engine.result import (
 )
 from aicoach_engine.rules import RuleTable
 
-__all__ = ["POSE_LONG_SIDE", "OnStep", "analyse"]
+__all__ = ["KEYFRAME_DIR", "KEY_FRAME_LONG_SIDE", "POSE_LONG_SIDE", "OnStep", "analyse"]
 
 POSE_LONG_SIDE = 1280  # frames are scaled to this long side before pose (spike, AD-13)
+KEY_FRAME_LONG_SIDE = POSE_LONG_SIDE  # key-frame JPEGs: the same size as the pose frames (AD-17)
+KEYFRAME_DIR = "keyframes"  # under out_dir
 
 OnStep = Callable[[StepId, StepState, str | None, list[EvidenceItem]], None]
 
@@ -108,6 +132,17 @@ def _pose_pass(
     return smooth(to_px(sequence, probe.fps / step))
 
 
+def _write_key_frames(reader: VideoReader, frames: dict[str, int], out: Path) -> dict[str, tuple[int, int]]:
+    """Read the key frames in one pass and write `out/keyframes/<event>.jpg`; event -> JPEG (width, height)."""
+    stills = {f.frame_index: f for f in reader.still_frames(frames.values(), KEY_FRAME_LONG_SIDE)}
+    sizes: dict[str, tuple[int, int]] = {}
+    for event, index in frames.items():
+        image = stills[index].image
+        write_jpeg(out / KEYFRAME_DIR / f"{event}.jpg", image)
+        sizes[event] = (int(image.shape[1]), int(image.shape[0]))
+    return sizes
+
+
 def analyse(
     video_path: str | Path,
     rules: RuleTable,
@@ -123,9 +158,11 @@ def analyse(
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
 
+    partial: list[EvidenceItem] = []  # the evidence known so far (AD-5)
+
     def report(step: StepId, state: StepState, detail: str | None = None) -> None:
         if on_step is not None:
-            on_step(step, state, detail, [])
+            on_step(step, state, detail, list(partial))
 
     def skip_after(step: StepId) -> None:
         for later in STEP_IDS[STEP_IDS.index(step) + 1 :]:
@@ -169,6 +206,8 @@ def analyse(
     events: list[SwingEventItem] = []
     measurements: list[MeasurementItem] = []
     faults: list[FaultItem] = []
+    evidence: list[EvidenceItem] = []
+    key_frames: list[KeyFrame] = []
     observation: ObservationItem | None = None
     film_better: list[FilmBetter] = list(outcome.film_better)
     main_finding: str | None = None  # a fault key, "no_fault" or "cannot_analyse" by the end
@@ -178,10 +217,14 @@ def analyse(
         main_finding = "cannot_analyse"
     else:
         assert probe is not None
+        ids = evidence_ids(rules)  # fixed before anything is measured (AR-12)
         report("pose", "done", f"Read {probe.frame_count} frames at {format_display(probe.fps, 'fps')}")
         report("events", "running")
         started = perf_counter()
         detected = create_event_detector(config).detect(track)
+        jpeg_sizes: dict[str, tuple[int, int]] = {}
+        if detected is not None:  # the key-frame JPEGs exist before `events` is reported done
+            jpeg_sizes = _write_key_frames(reader, {e.event: e.frame_index for e in detected}, out)
         timings.append(StepTiming(step="events", ms=round((perf_counter() - started) * 1000, 1)))
         if detected is None:
             no_swing = swing_check([], True, False, rules)  # fail "No swing found" + no_swing
@@ -195,20 +238,36 @@ def analyse(
                 SwingEventItem(event=e.event, frame_index=e.frame_index, t_ms=e.t_ms, clarity=e.clarity)
                 for e in detected
             ]
+            frame_evidence = key_frame_items(events, ids)
+            partial[:] = frame_evidence
             report("events", "done")
             report("measurements", "running")
             started = perf_counter()
             detailed = measure_detailed(track, detected, rules, probe.fps)
             measurements = [item for item, _ in detailed]
+            evidence = merge(frame_evidence, measurement_items(measurements, ids))
             timings.append(StepTiming(step="measurements", ms=round((perf_counter() - started) * 1000, 1)))
+            partial[:] = evidence
             report("measurements", "done")
             report("rules", "running")
             started = perf_counter()
             decision = decide(
                 measurements, {item.key: parts for item, parts in detailed}, rules, probe.fps, film_better
             )
-            faults, observation, film_better = decision.faults, decision.observation, decision.film_better
+            faults = with_practice(decision.faults, rules, ids)
+            observation, film_better = decision.observation, decision.film_better
             main_finding = decision.main_finding
+            geometry = overlays(track, detected, measurements, probe.width, probe.height)
+            key_frames = [
+                KeyFrame(
+                    event=event,
+                    image=f"{KEYFRAME_DIR}/{event}.jpg",
+                    width=jpeg_sizes[event][0],
+                    height=jpeg_sizes[event][1],
+                    overlay=geometry[event],
+                )
+                for event in KEY_FRAME_EVENTS
+            ]
             timings.append(StepTiming(step="rules", ms=round((perf_counter() - started) * 1000, 1)))
             report("rules", "done")
         del track
@@ -223,8 +282,8 @@ def analyse(
         observation=observation,
         film_better=film_better,
         reasons=reasons,
-        evidence=[],
-        key_frames=[],
+        evidence=evidence,
+        key_frames=key_frames,
         explanation=None,
         main_finding=main_finding,
         step_timings=timings,

@@ -7,8 +7,9 @@ with its band) and their band components (`confidence.components`).
   with its outcome from `rules.outcome` (thresholds only). The band is the
   deciding measurement's band for verified and possible faults and `None` for
   absent ones; a band never changes an outcome. `reserve` faults are never
-  listed. Chain, drill and mobility stay empty here (Story 2.10 fills them for
-  verified faults; a possible fault never gets them).
+  listed. Chain, drill and mobility stay empty here: the pipeline fills them
+  for verified faults afterwards with `evidence.with_practice` (Story 2.10); a
+  possible or absent fault never gets them.
 - `main_finding`: the verified fault with the highest band (high > medium >
   low), ties by rule order; no verified fault -> `"no_fault"`.
 - `observation` (FR-13): at most one. A candidate is an `observations` entry

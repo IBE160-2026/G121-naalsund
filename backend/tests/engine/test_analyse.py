@@ -1,4 +1,7 @@
-"""Stories 2.4-2.8: ingest, the clip checks, the pose, events and measurements steps and analyse() (FR-8, AD-6, NFR-1)."""
+"""Stories 2.4-2.10: ingest, the clip checks, the pose, events, measurements, rules and evidence steps and analyse().
+
+FR-8, FR-10, FR-11, AD-5, AD-6, AD-17, NFR-1.
+"""
 
 from __future__ import annotations
 
@@ -19,6 +22,7 @@ from aicoach_engine.adapters.video_cv import VideoReader
 from aicoach_engine.config import EngineConfig, EngineConfigError
 from aicoach_engine.ingest import SwingCandidate, coarse_step, swing_window
 from aicoach_engine.models import DEFAULT_MANIFEST, ModelFileError
+from aicoach_engine.result import EvidenceItem
 
 from .conftest import RULES_PATH, FakeEstimator, MakeClip
 
@@ -37,20 +41,48 @@ def _clean_engine_env(monkeypatch: pytest.MonkeyPatch) -> None:
 Steps = list[tuple[str, str, str | None]]
 
 
+KEY_FRAME_FILES = ("address.jpg", "top.jpg", "impact.jpg")
+
+
 def _run(clip: Path, rules: RuleTable, out: Path) -> tuple[AnalysisResult, Steps]:
     steps: Steps = []
-    evidence: list[object] = []
+    evidence: list[list[EvidenceItem]] = []
+    jpegs_at_events_done: list[bool] = []
 
-    def on_step(step: str, state: str, detail: str | None, partial_evidence: list[object]) -> None:
+    def on_step(step: str, state: str, detail: str | None, partial_evidence: list[EvidenceItem]) -> None:
         steps.append((step, state, detail))
         evidence.append(partial_evidence)
+        if (step, state) == ("events", "done"):
+            jpegs_at_events_done.append(all((out / "keyframes" / name).is_file() for name in KEY_FRAME_FILES))
 
     result = analyse(clip, rules, out, on_step=on_step)
-    # Story 2.4 has no evidence yet: every report carries an empty partial_evidence list
-    assert evidence == [[] for _ in steps]
+    _assert_partial_evidence(result, steps, evidence)
+    if ("events", "done", None) in steps:
+        assert jpegs_at_events_done == [True]  # written before `events` is reported done
     # what the engine returns always survives the JSON round trip
     assert AnalysisResult.model_validate_json(result.model_dump_json()) == result
     return result, steps
+
+
+def _assert_partial_evidence(result: AnalysisResult, steps: Steps, evidence: list[list[EvidenceItem]]) -> None:
+    """AD-5: `[]` up to `events` running, key frames from `events` done, all from `measurements` done.
+
+    A rejection carries `[]` on every report. The items are the final `evidence`'s own.
+    """
+    if result.main_finding == "cannot_analyse":
+        assert evidence == [[] for _ in steps]
+        return
+    frames = [e for e in result.evidence if e.kind == "key_frame"]
+    known: list[EvidenceItem] = []
+    expected: list[list[EvidenceItem]] = []
+    for step, state, _ in steps:
+        if (step, state) == ("events", "done"):
+            known = frames
+        elif (step, state) == ("measurements", "done"):
+            known = result.evidence
+        expected.append(known)
+    assert evidence == expected
+    assert [e.id for e in evidence[-1]] == [e.id for e in result.evidence]
 
 
 SWING_FRAMES = 270  # 2.25 s at 120 fps: room for the FakeEstimator's default swing (impact at 1.4 s)
@@ -81,7 +113,9 @@ def _assert_empty_later_sections(result: AnalysisResult, events: bool = False) -
     """`events=True`: a success (events, measurements and faults filled); else a rejection (all empty).
 
     On success the three decided faults are listed in rule order (sway is reserve: never listed),
-    with no chain, drill or mobility yet (Story 2.10), and `main_finding` is set.
+    only verified faults have a chain, drill and mobility (Story 2.10), `main_finding` is set,
+    `evidence` is E1...E7 (E1 address, E2 impact, E3-E6 the measurements, E7 top) and the
+    three key frames are listed address, top, impact.
     """
     assert (len(result.events) == 3) is events
     if events:
@@ -89,15 +123,24 @@ def _assert_empty_later_sections(result: AnalysisResult, events: bool = False) -
         assert all(m.band in ("high", "medium", "low") for m in result.measurements)
         assert [f.key for f in result.faults] == FAULT_KEYS
         for f in result.faults:
-            assert f.chain == [] and f.drill is None and f.mobility is None
+            if f.outcome == "verified":
+                assert [c.role for c in f.chain] == ["cause", "mechanism", "fault"]
+                assert f.drill is not None and f.mobility is not None and f.mobility.notice
+            else:
+                assert f.chain == [] and f.drill is None and f.mobility is None
             assert (f.band is None) is (f.outcome == "absent")
         assert result.main_finding is not None and result.main_finding != "cannot_analyse"
+        assert [e.id for e in result.evidence] == [f"E{n}" for n in range(1, 8)]
+        assert [e.event for e in result.evidence if e.kind == "key_frame"] == ["address", "impact", "top"]
+        assert [e.measurement_key for e in result.evidence if e.kind == "measurement"] == MEASUREMENT_KEYS
+        assert [k.event for k in result.key_frames] == ["address", "top", "impact"]
+        assert [k.image for k in result.key_frames] == [f"keyframes/{n}" for n in KEY_FRAME_FILES]
     else:
         assert result.measurements == []
         assert result.faults == []
         assert result.observation is None
-    assert result.evidence == []
-    assert result.key_frames == []
+        assert result.evidence == []
+        assert result.key_frames == []
     assert result.explanation is None
 
 
@@ -201,8 +244,136 @@ def test_hip_shift_past_the_fault_is_a_verified_early_extension(
     assert hip.value > rules.faults["early_extension"].thresholds.fault
     early = result.faults[0]
     assert (early.key, early.outcome, early.band) == ("early_extension", "verified", hip.band)
-    assert early.chain == [] and early.drill is None and early.mobility is None  # Story 2.10
     assert result.main_finding == "early_extension"
+
+
+def _jpeg_size(path: Path) -> tuple[int, int]:
+    import cv2  # tests may read the JPEG; only the engine's video adapter imports cv2
+    import numpy as np
+
+    image = cv2.imdecode(np.frombuffer(path.read_bytes(), dtype=np.uint8), cv2.IMREAD_COLOR)
+    assert image is not None, path
+    return int(image.shape[1]), int(image.shape[0])
+
+
+def test_sm4_early_extension_full_result(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SM-4: a clear early extension gets a band, a three-link chain with E1, E2, E3, drill and mobility."""
+    monkeypatch.setattr(FakeEstimator, "hip_shift", 0.12)
+    out = tmp_path / "out"
+    result, _ = _run(make_clip("sm4.mp4", fps=120, frames=SWING_FRAMES), rules, out)
+    _assert_empty_later_sections(result, events=True)
+    rule = rules.faults["early_extension"]
+    [hip] = [m for m in result.measurements if m.key == "hip_toward_ball"]
+    early, posture, ott = result.faults
+    assert (early.outcome, early.band) == ("verified", hip.band)
+    assert [(c.role, c.label, c.likely, c.evidence_ids) for c in early.chain] == [
+        ("cause", rule.cause, True, ["E1", "E2", "E3"]),
+        ("mechanism", rule.mechanism, False, ["E1", "E2", "E3"]),
+        ("fault", rule.label, False, ["E1", "E2", "E3"]),
+    ]
+    assert early.drill is not None and early.mobility is not None
+    assert (early.drill.name, early.drill.dose, early.drill.instructions, early.drill.notice) == (
+        rule.drill.name, rule.drill.dose, rule.drill.instructions, None,
+    )  # fmt: skip
+    assert (early.mobility.name, early.mobility.dose, early.mobility.instructions, early.mobility.notice) == (
+        rule.mobility.name, rule.mobility.dose, rule.mobility.instructions, rules.coach.medical_notice,
+    )  # fmt: skip
+    for other in (posture, ott):
+        assert other.chain == [] and other.drill is None and other.mobility is None
+    # evidence: E3 is the hip measurement with its display; the key-frame items match the events
+    by_id = {e.id: e for e in result.evidence}
+    assert (by_id["E3"].kind, by_id["E3"].measurement_key, by_id["E3"].label, by_id["E3"].display) == (
+        "measurement", "hip_toward_ball", hip.label, hip.display,
+    )  # fmt: skip
+    events = {e.event: e for e in result.events}
+    for eid, event, label in (("E1", "address", "Address frame"), ("E2", "impact", "Impact frame"),
+                              ("E7", "top", "Top frame")):  # fmt: skip
+        item = by_id[eid]
+        assert (item.kind, item.event, item.label) == ("key_frame", event, label)
+        assert (item.frame_index, item.t_ms) == (events[event].frame_index, events[event].t_ms)
+    # key frames: plain JPEGs of the full 64x48 frame (never upscaled), with the overlay
+    for kf in result.key_frames:
+        assert _jpeg_size(out / kf.image) == (kf.width, kf.height) == (64, 48)
+    impact = result.key_frames[2]
+    [arrow] = [o for o in impact.overlay if o.kind == "arrow"]
+    assert (arrow.role, arrow.style, arrow.label) == ("dimension", "solid", hip.display)
+    assert arrow.end.x > arrow.start.x  # the hips moved toward the ball (+x)
+    roles = {o.role for o in impact.overlay}
+    assert {"pose", "hip", "address_line", "ghost", "dimension"} <= roles
+    top_roles = {o.role for o in result.key_frames[1].overlay}
+    assert {"backswing_path", "downswing_path"} <= top_roles
+
+
+def test_key_frames_of_a_portrait_clip_keep_its_aspect(
+    make_clip: MakeClip, rules: RuleTable, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+    clip = make_clip("portrait-swing.mp4", fps=120, frames=SWING_FRAMES, size=(96, 64), rotation=-90)
+    result, _ = _run(clip, rules, out)
+    _assert_empty_later_sections(result, events=True)
+    assert result.clip is not None and (result.clip.width, result.clip.height) == (64, 96)
+    for kf in result.key_frames:
+        assert _jpeg_size(out / kf.image) == (kf.width, kf.height) == (64, 96)
+        for item in kf.overlay:
+            points = (
+                [item.at] if item.kind == "point" else item.points if item.kind == "polyline" else [item.start, item.end]
+            )
+            assert all(0 <= p.x <= 1 and 0 <= p.y <= 1 for p in points)
+        assert not any(o.kind == "arrow" for o in kf.overlay) or kf.event == "impact"
+    # normalised by the upright clip size (64 x 96): the FakeEstimator's pixel / that size
+    address = result.key_frames[0]
+    points = {o.joint: o.at for o in address.overlay if o.kind == "point" and o.role == "pose"}
+    assert {"l_heel", "r_heel", "l_foot_index", "r_foot_index", "l_ankle", "r_ankle"} <= points.keys()
+    width, height = result.clip.width, result.clip.height  # upright, not the coded 96 x 64
+    for joint, (x, y) in (("nose", (0.5, 0.1)), ("r_foot_index", (0.58, 0.93))):  # golfer_joints, still at address
+        px, py = x * width, y * height  # the track pixel (`to_px` scales by the upright size)
+        assert points[joint].x == pytest.approx(px / width, abs=1e-6)
+        assert points[joint].y == pytest.approx(py / height, abs=1e-6)
+
+def test_same_clip_twice_gives_the_same_evidence(make_clip: MakeClip, rules: RuleTable, tmp_path: Path) -> None:
+    clip = make_clip("twice.mp4", fps=120, frames=SWING_FRAMES)
+    first, _ = _run(clip, rules, tmp_path / "a")
+    second, _ = _run(clip, rules, tmp_path / "b")
+    assert first.evidence == second.evidence
+    assert first.key_frames == second.key_frames
+    assert [f.chain for f in first.faults] == [f.chain for f in second.faults]
+
+
+def test_result_snapshots_its_texts(
+    make_clip: MakeClip, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AR-11: editing the rule table after a run changes nothing in the stored result."""
+    monkeypatch.setattr(FakeEstimator, "hip_shift", 0.12)
+    copy = tmp_path / "rules.yaml"
+    copy.write_bytes(RULES_PATH.read_bytes())
+    table = load_rules(copy)
+    clip = make_clip("snap.mp4", fps=120, frames=SWING_FRAMES)
+    result, _ = _run(clip, table, tmp_path / "out")
+    stored = result.model_dump_json()
+    early = result.faults[0]
+    assert early.outcome == "verified"
+    # edit the copy (labels, cause, drill) and load it again; also mutate the loaded table in place
+    text = copy.read_text(encoding="utf-8")
+    for old, new in (("label: Early extension", "label: Edited extension"),
+                     ("cause: Restricted hip rotation", "cause: Edited cause"),
+                     ("name: Wall drill", "name: Edited drill"),
+                     ("label: Hip movement toward the ball", "label: Edited hip label")):  # fmt: skip
+        assert old in text
+        text = text.replace(old, new)
+    copy.write_text(text, encoding="utf-8")
+    edited = load_rules(copy)
+    table.faults["early_extension"].drill.instructions.append("Mutated after the run.")  # frozen model, mutable list
+    assert result.model_dump_json() == stored
+    assert early.drill is not None and early.drill.name == "Wall drill"
+    assert "Mutated after the run." not in early.drill.instructions
+    # a new run with the edited table uses the new texts; the stored one is unchanged
+    again, _ = _run(clip, edited, tmp_path / "again")
+    assert again.faults[0].label == "Edited extension"
+    assert again.faults[0].chain[0].label == "Edited cause"
+    assert again.faults[0].drill is not None and again.faults[0].drill.name == "Edited drill"
+    assert AnalysisResult.model_validate_json(stored) == result
 
 
 def test_measurement_error_propagates(

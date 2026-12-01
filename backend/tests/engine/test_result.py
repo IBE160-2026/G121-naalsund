@@ -57,7 +57,9 @@ def _measurement(key: str, label: str, value: float, unit: str, potential: float
 def sample_result() -> AnalysisResult:
     """A result with every section populated (what Stories 2.5-2.10 will fill)."""
     drill = Exercise(name="Chair drill", dose="10 reps", instructions=["Set a chair behind you.", "Keep contact."])
-    mobility = Exercise(name="Hip hinge", dose="2 x 8", instructions=["Hinge.", "Hold.", "Return."])
+    mobility = Exercise(
+        name="Hip hinge", dose="2 x 8", instructions=["Hinge.", "Hold.", "Return."], notice="Not medical advice."
+    )
     hip = _measurement("hip_toward_ball", "Hip toward the ball", 0.093, "body_height_ratio", 0.044, 0.087)
     posture = _measurement("posture_angle_change", "Posture angle change", 6.4, "deg", 5, 10)
     return AnalysisResult(
@@ -134,11 +136,32 @@ def sample_result() -> AnalysisResult:
                 width=720,
                 height=1280,
                 overlay=[
-                    OverlayPoint(kind="point", at=Point2(x=0.5, y=0.25), style="solid"),
-                    OverlaySegment(kind="segment", start=Point2(x=0, y=0), end=Point2(x=1, y=1), style="dashed"),
-                    OverlayArrow(kind="arrow", start=Point2(x=0.4, y=0.6), end=Point2(x=0.45, y=0.6), style="solid"),
+                    OverlayPoint(
+                        kind="point", role="pose", at=Point2(x=0.5, y=0.25), style="solid", joint="nose", visibility=0.9
+                    ),
+                    OverlaySegment(
+                        kind="segment", role="address_line", start=Point2(x=0, y=0), end=Point2(x=1, y=1), style="dashed"
+                    ),
+                    OverlayArrow(
+                        kind="arrow",
+                        role="dimension",
+                        start=Point2(x=0.4, y=0.6),
+                        end=Point2(x=0.45, y=0.6),
+                        style="solid",
+                        label=hip.display,
+                    ),
+                    OverlayPoint(
+                        kind="point",
+                        role="hip",
+                        at=Point2(x=0.45, y=0.6),
+                        style="solid",
+                        joint="mid_hip",
+                        visibility=0.99,
+                        ring=True,
+                    ),
                     OverlayPolyline(
                         kind="polyline",
+                        role="downswing_path",
                         points=[Point2(x=0.1, y=0.2), Point2(x=0.2, y=0.3), Point2(x=0.3, y=0.2)],
                         style="dashed",
                     ),
@@ -294,5 +317,56 @@ def test_invalid_values_are_refused(path: tuple[Any, ...], value: Any) -> None:
 def test_unknown_keys_are_refused() -> None:
     data = sample_result().model_dump()
     data["faults"][0]["extra"] = 1
+    with pytest.raises(ValidationError):
+        AnalysisResult.model_validate(data)
+
+
+# --------------------------------------------------------------------------- Story 2.10: overlay and exercise fields
+
+
+def test_story_2_10_fields_round_trip() -> None:
+    original = sample_result()
+    again = AnalysisResult.model_validate_json(original.model_dump_json())
+    [frame] = again.key_frames
+    point, _, arrow, ring, _ = frame.overlay
+    assert point.kind == "point" and (point.role, point.joint, point.visibility, point.ring) == ("pose", "nose", 0.9, False)
+    assert ring.kind == "point" and (ring.role, ring.joint, ring.ring) == ("hip", "mid_hip", True)
+    assert arrow.kind == "arrow" and (arrow.role, arrow.label) == ("dimension", "9% of body height")
+    early = again.faults[0]
+    assert early.mobility is not None and early.mobility.notice == "Not medical advice."
+    assert early.drill is not None and early.drill.notice is None  # defaults to None
+
+
+def test_overlay_role_enum() -> None:
+    defs = AnalysisResult.model_json_schema()["$defs"]
+    roles = ["pose", "hip", "address_line", "ghost", "dimension", "backswing_path", "downswing_path"]
+    for name in ("OverlayPoint", "OverlaySegment", "OverlayArrow", "OverlayPolyline"):
+        assert defs[name]["properties"]["role"]["enum"] == roles
+        assert "role" in defs[name]["required"]
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("key_frames", 0, "overlay", 0, "role"), "club"),
+        (("key_frames", 0, "overlay", 0, "visibility"), 1.5),
+        (("key_frames", 0, "overlay", 0, "joint"), ""),
+        (("key_frames", 0, "overlay", 2, "label"), ""),
+        (("faults", 0, "mobility", "notice"), ""),
+    ],
+)
+def test_story_2_10_invalid_values_are_refused(path: tuple[Any, ...], value: Any) -> None:
+    data = sample_result().model_dump()
+    node = data
+    for part in path[:-1]:
+        node = node[part]
+    node[path[-1]] = value
+    with pytest.raises(ValidationError):
+        AnalysisResult.model_validate(data)
+
+
+def test_overlay_items_need_a_role() -> None:
+    data = sample_result().model_dump()
+    del data["key_frames"][0]["overlay"][1]["role"]
     with pytest.raises(ValidationError):
         AnalysisResult.model_validate(data)

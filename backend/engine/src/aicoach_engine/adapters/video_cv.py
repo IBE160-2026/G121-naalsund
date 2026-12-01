@@ -12,6 +12,8 @@
   scales inside the decoder (far cheaper than OpenCV's full-size colour
   conversion of 4K 10-bit clips); without `ffmpeg` on PATH it falls back to
   `frames()`. Timing and rotation still come from the OpenCV probe.
+- `still_frames()` reads a few chosen frames (the key frames, Story 2.10) in
+  one pass, scaled like `pose_frames()`; `write_jpeg()` saves one as a JPEG.
 - `frame_light()` gives the light statistics of one frame (Story 2.7): mean
   luma of the grayscale image and the variance of its Laplacian (sharpness).
 """
@@ -21,7 +23,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
@@ -34,7 +36,18 @@ import numpy.typing as npt
 
 from aicoach_engine.result import Rotation
 
-__all__ = ["Frame", "FrameLight", "UndecodableError", "VideoProbe", "VideoReader", "frame_light"]
+__all__ = [
+    "Frame",
+    "FrameLight",
+    "UndecodableError",
+    "VideoProbe",
+    "VideoReader",
+    "frame_light",
+    "scaled_size",
+    "write_jpeg",
+]
+
+JPEG_QUALITY = 90
 
 _ROTATE_CODES = {
     90: cv2.ROTATE_90_CLOCKWISE,
@@ -83,7 +96,7 @@ def _normalise_rotation(meta: float) -> Rotation:
     return cast(Rotation, (round(meta / 90.0) * 90) % 360)
 
 
-def _scaled_size(w: int, h: int, long_side: int) -> tuple[int, int]:
+def scaled_size(w: int, h: int, long_side: int) -> tuple[int, int]:
     """(w, h) scaled so the long side is `long_side` px; unchanged if already <= it."""
     longest = max(h, w)
     if longest <= long_side:
@@ -94,10 +107,24 @@ def _scaled_size(w: int, h: int, long_side: int) -> tuple[int, int]:
 
 def _scale_down(image: npt.NDArray[np.uint8], long_side: int) -> npt.NDArray[np.uint8]:
     h, w = image.shape[:2]
-    size = _scaled_size(w, h, long_side)
+    size = scaled_size(w, h, long_side)
     if size == (w, h):
         return image
     return cast(npt.NDArray[np.uint8], cv2.resize(image, size, interpolation=cv2.INTER_AREA))
+
+
+def write_jpeg(path: str | Path, image: npt.NDArray[np.uint8]) -> None:
+    """Save an upright BGR frame as a plain JPEG (parent folders created).
+
+    Encoded in memory and written with `Path.write_bytes`, so paths with
+    non-ASCII characters work on Windows too.
+    """
+    ok, data = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
+    if not ok:
+        raise ValueError(f"cannot encode a JPEG for {path}")
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data.tobytes())
 
 
 class VideoReader:
@@ -228,15 +255,46 @@ class VideoReader:
                 if (frame.frame_index - start) % step == 0:
                     yield frame
             return
-        yield from self._ffmpeg_frames(ffmpeg, probe, long_side, wanted)
+        first, last = wanted.start, wanted[-1]
+        select = f"select='between(n,{first},{last})*not(mod(n-{first},{step}))'"
+        yield from self._ffmpeg_frames(ffmpeg, probe, long_side, wanted, select)
 
-    def _ffmpeg_frames(self, ffmpeg: str, probe: VideoProbe, long_side: int, wanted: range) -> Iterator[Frame]:
-        upright_w, upright_h = _scaled_size(probe.width, probe.height, long_side)
+    def still_frames(self, indices: Iterable[int], long_side: int) -> list[Frame]:
+        """The upright frames at `indices` (sorted, duplicates once), scaled like `pose_frames`.
+
+        One decoding pass: `ffmpeg` selects exactly those frames
+        (`eq(n,a)+eq(n,b)+...`) and stops after the last; without `ffmpeg`,
+        `frames()` runs once up to the last index. Raises `ValueError` for an
+        index outside the stream and `UndecodableError` if a frame cannot be read.
+        """
+        wanted = sorted(set(indices))
+        if not wanted:
+            return []
+        probe = self._probe if self._probe is not None else self.probe()
+        if wanted[0] < 0 or wanted[-1] >= probe.frame_count:
+            raise ValueError(f"frame indices {wanted} outside the stream (0..{probe.frame_count - 1})")
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg is None:
+            keep = set(wanted)
+            found = [
+                f for f in self.frames(start=wanted[0], stop=wanted[-1] + 1, long_side=long_side) if f.frame_index in keep
+            ]
+        else:
+            select = "select='" + "+".join(f"eq(n,{i})" for i in wanted) + "'"
+            found = list(self._ffmpeg_frames(ffmpeg, probe, long_side, wanted, select))
+        if [f.frame_index for f in found] != wanted:
+            missing = sorted(set(wanted) - {f.frame_index for f in found})
+            raise UndecodableError(f"{self.path.name}: frames {missing} could not be read")
+        return found
+
+    def _ffmpeg_frames(
+        self, ffmpeg: str, probe: VideoProbe, long_side: int, wanted: Sequence[int], select: str
+    ) -> Iterator[Frame]:
+        """Frames `wanted` (ascending), which `select` (an ffmpeg select filter) picks out of the stream."""
+        upright_w, upright_h = scaled_size(probe.width, probe.height, long_side)
         # ffmpeg scales the coded (unrotated) frame; the rotation is applied afterwards
         w, h = (upright_h, upright_w) if probe.rotation in (90, 270) else (upright_w, upright_h)
         code = _ROTATE_CODES.get(probe.rotation)
-        first, last, step = wanted.start, wanted[-1], wanted.step
-        select = f"select='between(n,{first},{last})*not(mod(n-{first},{step}))'"
         cmd = [
             ffmpeg, "-nostdin", "-v", "error", "-noautorotate", "-i", str(self.path),
             "-map", "0:v:0", "-vf", f"{select},scale={w}:{h}:flags=area",

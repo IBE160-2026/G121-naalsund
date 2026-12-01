@@ -13,8 +13,11 @@ framing, fps, light, swing), `fps_warning`, `film_better`,
 four faults in rule order, each with a band). Story 2.9 fills `faults`
 (outcome and band; chain/drill/mobility stay empty), `observation`,
 `main_finding` (a fault key or "no_fault" on success) and the low-band
-`film_better` hints. `evidence`, `key_frames` and the verified faults' chain,
-drill and mobility are Story 2.10. `explanation` is always `null` in engine
+`film_better` hints. Story 2.10 fills `evidence` (stable IDs: E1 address, E2
+impact, E3... one per measurement in rule order, then the top frame), the three
+`key_frames` with their overlay geometry (normalised to the JPEG, every item
+with a `role`) and the verified faults' chain, drill and mobility (the mobility
+exercise carries the medical notice). `explanation` is always `null` in engine
 output; the app fills it.
 """
 
@@ -50,6 +53,7 @@ __all__ = [
     "OverlayItem",
     "OverlayPoint",
     "OverlayPolyline",
+    "OverlayRole",
     "OverlaySegment",
     "Point2",
     "PoseBackend",
@@ -73,6 +77,7 @@ ExplanationSource = Literal["llm", "template", "mock"]
 PoseBackend = Literal["mediapipe", "rtmpose"]
 Rotation = Literal[0, 90, 180, 270]
 LineStyle = Literal["solid", "dashed"]
+OverlayRole = Literal["pose", "hip", "address_line", "ghost", "dimension", "backswing_path", "downswing_path"]
 
 Text = Annotated[str, Field(min_length=1)]
 EvidenceId = Annotated[str, Field(pattern=r"^E[1-9]\d*$")]
@@ -132,6 +137,7 @@ class Exercise(_Model):
     name: Text
     dose: Text
     instructions: list[Text]
+    notice: Text | None = None  # the mobility exercise's medical notice (`coach.medical_notice`)
 
 
 class ChainLink(_Model):
@@ -191,12 +197,17 @@ class Point2(_Model):
 
 class OverlayPoint(_Model):
     kind: Literal["point"]
+    role: OverlayRole
     at: Point2
     style: LineStyle
+    joint: Text  # a `Joint` value or "mid_hip"
+    visibility: Unit01
+    ring: bool = False
 
 
 class OverlaySegment(_Model):
     kind: Literal["segment"]
+    role: OverlayRole
     start: Point2
     end: Point2
     style: LineStyle
@@ -204,13 +215,16 @@ class OverlaySegment(_Model):
 
 class OverlayArrow(_Model):
     kind: Literal["arrow"]
+    role: OverlayRole
     start: Point2
     end: Point2
     style: LineStyle
+    label: Text | None = None
 
 
 class OverlayPolyline(_Model):
     kind: Literal["polyline"]
+    role: OverlayRole
     points: Annotated[list[Point2], Field(min_length=2)]
     style: LineStyle
 
