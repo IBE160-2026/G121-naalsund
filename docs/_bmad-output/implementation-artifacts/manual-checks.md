@@ -28,5 +28,8 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 1.6 — 200 % text on the shell and `/account` — set the browser text size (or zoom) to 200 % at 1440 px and at 390 px and check the rail/menu links, "New swing", the page title, the email and "Sign out" stay readable and usable without horizontal scrolling; check the focus ring on every control and that tab order goes rail → page.
 - 1.6 — Visual sign-off of the rail, top bar, menu sheet and account page against `mockups/02-upload.svg` and `mockups/05-other-pages.svg` — screenshots in `screenshots/1-6-signed-in-app-shell-account-page-sign-out/`.
 - 1.6 — Remove verification leftovers when no longer needed — test account `d12-16-…@example.com` in the dev database.
+- 1.7 — 200 % text on the landing — set the browser text size (or zoom) to 200 % at 1440 px and at 390 px and check the header links, hero, example card, the five sections and the closing band lose no content and need no horizontal scroll; check the focus ring and tab order on the header links and CTAs.
+- 1.7 — Landing on a real phone over plain HTTP, and visual sign-off against `mockups/01-landing.svg` — screenshots in `screenshots/1-7-landing-page-explains-aicoach-honestly/`.
+- 1.7 — Remove verification leftovers when no longer needed — test account `landing17-…@example.com` in the dev database.
 
 ## Blocked

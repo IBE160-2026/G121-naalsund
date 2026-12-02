@@ -8,3 +8,5 @@ export { ShellHeaderProvider, useShellHeader } from "./shellContext";
 export type { ShellHeader } from "./shellContext";
 export { TOP_BAR_COPY, TopBar } from "./TopBar";
 export { WORDMARK_MARK_SIZE, Wordmark } from "./Wordmark";
+export { LANDING_HEADER_COPY, LANDING_HEADER_LINKS, LandingHeader } from "./LandingHeader";
+export type { LandingHeaderLink } from "./LandingHeader";

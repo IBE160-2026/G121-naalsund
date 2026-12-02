@@ -1,59 +1,90 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, queryKeys } from "@/shared/api";
+import { ApiError, queryKeys, setUnauthorizedHandler } from "@/shared/api";
 
 import Home from "./page";
-import { Providers, shouldRetry } from "./providers";
+import { shouldRetry } from "./providers";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => "/" }));
+const replace = vi.fn();
+const onUnauthorized = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }), usePathname: () => "/" }));
 
-function stubConfig(mockMode: boolean) {
-  const fetchMock = vi.fn(async () =>
-    new Response(JSON.stringify({ mock_mode: mockMode }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    }),
-  );
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+/** `/api/config` answers mock mode; `/api/me` answers what `me` returns. */
+function stubApi(me: () => Response | Promise<Response>) {
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url === "/api/me") return me();
+    return json(200, { mock_mode: true });
+  });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 
+function renderHome() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <Home />
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
+beforeEach(() => {
+  replace.mockReset();
+  onUnauthorized.mockReset();
+  setUnauthorizedHandler(onUnauthorized);
+});
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  setUnauthorizedHandler(null);
 });
 
-describe("Home placeholder", () => {
-  it("renders the AIcoach heading and Mock mode from /api/config", async () => {
-    const fetchMock = stubConfig(true);
-    render(
-      <Providers>
-        <Home />
-      </Providers>,
+describe("/ composes the landing and the signed-in redirect", () => {
+  it("renders the landing (header, hero h1, one main)", async () => {
+    stubApi(() => json(401, { error: { code: "not_authenticated", message: "Sign in." } }));
+    renderHome();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Send one swing. Hear what a coach would tell you.",
     );
-    const heading = screen.getByRole("heading", { level: 1, name: "AIcoach" });
-    // The h1 wraps the 34px sign-in wordmark (coach mark + "AI" + "coach").
-    expect(heading.querySelector(".type-wordmark-large")).not.toBeNull();
-    expect(heading.querySelector("svg[aria-hidden='true']")).not.toBeNull();
-    const mock = await screen.findByText("Mock mode");
-    expect(mock.className.split(" ")).toEqual(expect.arrayContaining(["type-meta", "text-ink-2"]));
-    expect(fetchMock).toHaveBeenCalledWith("/api/config", expect.objectContaining({ method: "GET" }));
+    expect(document.querySelectorAll("main")).toHaveLength(1);
+    await screen.findByText("Mock mode");
   });
 
-  it("shows no Mock mode label once the config says mock_mode is false", async () => {
-    stubConfig(false);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <Home />
-      </QueryClientProvider>,
-    );
-    await waitFor(() => expect(client.getQueryState(queryKeys.config)?.status).toBe("success"));
-    expect(client.getQueryData(queryKeys.config)).toEqual({ mock_mode: false });
-    expect(screen.getByRole("heading", { level: 1, name: "AIcoach" })).toBeTruthy();
-    expect(screen.queryByText("Mock mode")).toBeNull();
+  it("sends a signed-in visitor to /swing/new", async () => {
+    const fetchMock = stubApi(() => json(200, { email: "a@example.com" }));
+    renderHome();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/swing/new"));
+    expect(fetchMock).toHaveBeenCalledWith("/api/me", expect.objectContaining({ method: "GET" }));
+  });
+
+  it("leaves a signed-out visitor (401) on the landing with no error and no redirect", async () => {
+    stubApi(() => json(401, { error: { code: "not_authenticated", message: "Sign in." } }));
+    const client = renderHome();
+    await waitFor(() => expect(client.getQueryState(queryKeys.me)?.status).toBe("error"));
+    expect(replace).not.toHaveBeenCalled();
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
+  });
+
+  it("ignores any other /api/me failure (500, network) and keeps the landing", async () => {
+    stubApi(() => json(500, { error: { code: "internal_error", message: "x" } }));
+    const client = renderHome();
+    await waitFor(() => expect(client.getQueryState(queryKeys.me)?.status).toBe("error"));
+    cleanup();
+    stubApi(() => Promise.reject(new TypeError("Failed to fetch")));
+    const client2 = renderHome();
+    await waitFor(() => expect(client2.getQueryState(queryKeys.me)?.status).toBe("error"));
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
   });
 });
 
