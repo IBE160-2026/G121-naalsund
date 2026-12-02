@@ -24,5 +24,9 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 1.5 — Sign in from a real phone over plain HTTP — run the README "Dev" terminals (or `docker compose up --build`), open `http://<laptop-ip>:8080/swing/new` on a phone on the same Wi-Fi, check it goes to `/signin?next=%2Fswing%2Fnew`, sign in and check it lands back on "New swing".
 - 1.5 — 200 % text on `/signin` and the not-found page — set the browser text size (or zoom) to 200 % and check "Welcome back", both inputs, "Sign in", "Create an account" and "This analysis doesn't exist or isn't yours." stay readable and usable without horizontal scrolling.
 - 1.5 — Remove verification leftovers when no longer needed — test account `d12-15-…@example.com` in the dev database.
+- 1.6 — Shell and account on a real phone over plain HTTP — run the README "Dev" terminals (or `docker compose up --build`), sign in on a phone on the same Wi-Fi, open ≡ (menu sheet with "New swing", the three links and "Mock mode"), close it with a swipe down and a scrim tap, open Account and tap "Sign out"; check it lands on `/` and `/account` then asks you to sign in.
+- 1.6 — 200 % text on the shell and `/account` — set the browser text size (or zoom) to 200 % at 1440 px and at 390 px and check the rail/menu links, "New swing", the page title, the email and "Sign out" stay readable and usable without horizontal scrolling; check the focus ring on every control and that tab order goes rail → page.
+- 1.6 — Visual sign-off of the rail, top bar, menu sheet and account page against `mockups/02-upload.svg` and `mockups/05-other-pages.svg` — screenshots in `screenshots/1-6-signed-in-app-shell-account-page-sign-out/`.
+- 1.6 — Remove verification leftovers when no longer needed — test account `d12-16-…@example.com` in the dev database.
 
 ## Blocked

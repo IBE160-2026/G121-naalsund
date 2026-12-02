@@ -1,12 +1,13 @@
 // The protected (app) group with the real Providers: guard, 401 redirect, placeholders, load failure.
 import { QueryClient } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiGet, setUnauthorizedHandler } from "@/shared/api";
 
-import AppLayout from "./(app)/layout";
+import AccountRoute, { instant as accountInstant, metadata as accountMetadata } from "./(app)/account/page";
+import AppLayout, { instant as layoutInstant } from "./(app)/layout";
 import NewSwingPage from "./(app)/swing/new/page";
 import NotFound, { metadata as notFoundMetadata } from "./not-found";
 import { Providers } from "./providers";
@@ -198,6 +199,42 @@ describe("app routes", () => {
     );
     expect(screen.getByRole("heading", { level: 1, name: "Welcome back" })).toBeTruthy();
     expect(signinMetadata.title).toBe("Sign in · AIcoach");
+  });
+
+  it("/account renders the account page inside the shell with its title", async () => {
+    pathname = "/account";
+    window.history.replaceState(null, "", "/account");
+    const { container } = render(
+      <Providers>
+        <AppLayout>
+          <AccountRoute />
+        </AppLayout>
+      </Providers>,
+    );
+    expect(await screen.findByText("rory@example.com")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Account" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "Account" }).getAttribute("aria-current")).toBe("page");
+    expect(await within(nav).findByText("Mock mode")).toBeTruthy();
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+    expect(accountMetadata.title).toBe("Account · AIcoach");
+    expect(accountInstant).toBe(false);
+    expect(layoutInstant).toBe(false);
+  });
+
+  it("shows the shell at once and the guard's placeholders inside its <main>", () => {
+    meReplies = [];
+    fetchMock.mockImplementation((url: string) =>
+      url === "/api/config"
+        ? Promise.resolve(json({ mock_mode: true, consent: { version: "v", text: "t" } }))
+        : new Promise<Response>(() => {}),
+    );
+    const { container } = renderProtected();
+    expect(screen.getByRole("navigation", { name: "Main" })).toBeTruthy();
+    const mains = container.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0].querySelectorAll("[data-slot='placeholder']")).toHaveLength(2);
   });
 
   it("not-found renders the shared view with its title", () => {

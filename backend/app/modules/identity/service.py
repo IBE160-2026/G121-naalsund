@@ -124,3 +124,8 @@ async def load_user(session: AsyncSession, user_id: UUID) -> AuthUser | None:
 def me(user: AuthUser) -> MeOut:
     """`GET /api/me` for the caller. The counts stay 0 until Epic 3 wires `swings.service`."""
     return MeOut(email=user.email, analyses_count=0, clips_count=0)
+
+
+def signout(user: AuthUser) -> None:
+    """Sign the caller out. The session lives only in the cookie, which the route expires; this logs it."""
+    log.info("event=signout outcome=signed_out user_id=%s", user.id)

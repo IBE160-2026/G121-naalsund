@@ -118,3 +118,20 @@ def test_signin_and_me_are_in_the_contract() -> None:
     components = schema["components"]["schemas"]
     assert set(components["SigninIn"]["properties"]) == {"email", "password"}
     assert set(components["ErrorCode"]["enum"]) >= {"invalid_credentials", "not_authenticated", "session_invalid"}
+
+
+def test_signout_is_in_the_contract() -> None:
+    schema = _schema()
+    signout = schema["paths"]["/api/auth/signout"]
+    assert set(signout) == {"post"}
+    operation = signout["post"]
+    assert operation["operationId"] == "signout"
+    assert "requestBody" not in operation
+    responses = operation["responses"]
+    assert set(responses) == {"204", "401", "403", "500"}
+    assert "content" not in responses["204"]
+    for status in ("401", "403", "500"):
+        assert responses[status]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
+    for code in ("not_authenticated", "session_invalid"):
+        assert code in responses["401"]["description"]
+    assert "csrf_header_missing" in responses["403"]["description"]

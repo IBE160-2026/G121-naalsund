@@ -76,6 +76,27 @@ describe("Tailwind compiles the token classes", () => {
     ["h-[36px]", "height: 36px"],
     ["h-[78px]", "height: 78px"],
     ["max-w-[240px]", "max-width: 240px"],
+    // Story 1.6: the app shell, top bar, page header and sheet.
+    ["w-rail-width", "width: var(--spacing-rail-width)"],
+    ["max-w-thread-width", "max-width: var(--spacing-thread-width)"],
+    ["w-evidence-width", "width: var(--spacing-evidence-width)"],
+    ["bg-scrim", "background-color: var(--color-scrim)"],
+    ["rounded-t-lg", "border-top-left-radius: var(--radius-lg)"],
+    ["h-[5px]", "height: 5px"],
+    ["w-10", "width: calc(var(--spacing) * 10)"],
+    ["md:max-w-[480px]", "max-width: 480px"],
+    ["h-dvh", "height: 100dvh"],
+    ["max-h-dvh", "max-height: 100dvh"],
+    ["min-h-dvh", "min-height: 100dvh"],
+    ["size-11", "width: calc(var(--spacing) * 11)"],
+    ["size-6", "width: var(--spacing-6)"],
+    ["min-h-14", "min-height: calc(var(--spacing) * 14)"],
+    ["md:px-8", "padding-inline: var(--spacing-8)"],
+    ["lg:pt-7", "padding-top: var(--spacing-7)"],
+    ["pb-7", "padding-bottom: var(--spacing-7)"],
+    ["h-[21px]", "height: 21px"],
+    ["md:w-[124px]", "width: 124px"],
+    ["min-[1344px]:block", "display: block"],
   ])("%s -> %s", (candidate, expected) => {
     expect(rule(candidate)).toContain(expected);
   });
@@ -85,6 +106,11 @@ describe("Tailwind compiles the token classes", () => {
     ["checked:bg-ink", ":checked", "background-color: var(--color-ink)"],
     ["peer-checked:block", ":checked", "display: block"],
     ["has-disabled:cursor-not-allowed", ":has(:disabled)", "cursor: not-allowed"],
+    ["aria-[current=page]:bg-paper", '[aria-current="page"]', "background-color: var(--color-paper)"],
+    ["*:w-full", ":w-full > *)", "width: 100%"],
+    ["min-[1344px]:block", "@media (width >= 1344px)", "display: block"],
+    ["lg:block", "@media (width >= 64rem)", "display: block"],
+    ["md:hidden", "@media (width >= 48rem)", "display: none"],
   ])("variant %s generates %s with %s", (candidate, selector, declaration) => {
     const out = build([candidate]);
     expect(out).toContain(selector);

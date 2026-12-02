@@ -5,3 +5,4 @@ export { InlineMessage } from "./inline-message";
 export { Input } from "./input";
 export { LOAD_FAILED_COPY, LoadFailed } from "./load-failed";
 export { Placeholder } from "./placeholder";
+export { SWIPE_CLOSE_PX, Sheet } from "./sheet";

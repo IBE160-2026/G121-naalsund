@@ -1,4 +1,5 @@
-"""Identity routes: `POST /api/auth/signup`, `POST /api/auth/signin` (public) and `GET /api/me`."""
+"""Identity routes: `POST /api/auth/signup`, `POST /api/auth/signin` (public), `POST /api/auth/signout`
+and `GET /api/me`."""
 
 from typing import Annotated
 
@@ -54,3 +55,17 @@ async def signin(
 @router.get("/me", response_model=MeOut, responses=error_responses(401, 500), operation_id="get_me")
 async def get_me(user: CurrentUser) -> MeOut:
     return service.me(user)
+
+
+@router.post(
+    "/auth/signout",
+    status_code=204,
+    response_class=Response,
+    responses=error_responses(401, 403, 500),
+    operation_id="signout",
+)
+async def signout(user: CurrentUser, request: Request) -> Response:
+    service.signout(user)
+    response = Response(status_code=204)
+    security.clear_session_cookie(response, request)
+    return response
