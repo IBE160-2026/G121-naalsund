@@ -72,3 +72,6 @@
 - [ ] 2026-12-04 [story-3-7-evidence-panel](986-2026-12-04-20-13-39-story-3-7-evidence-panel.md) — sjekk Evidence-pinner, dialoger og konfidensord med skjermleser
 - [ ] 2026-12-04 [story-3-7-evidence-panel](986-2026-12-04-20-13-39-story-3-7-evidence-panel.md) — se pinnene fylles inn live i en tregere ekte kjøring, og godkjenn visuelt
 - [ ] 2026-12-04 [story-3-7-evidence-panel](986-2026-12-04-20-13-39-story-3-7-evidence-panel.md) — slett testkontoen d12-37-…@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-3-9-proev-igjen-ved-feil](985-2026-12-05-00-39-35-story-3-9-proev-igjen-ved-feil.md) — sjekk feilmelding, fokus etter «Try again» og ny feil etter retry med skjermleser
+- [ ] 2026-12-05 [story-3-9-proev-igjen-ved-feil](985-2026-12-05-00-39-35-story-3-9-proev-igjen-ved-feil.md) — godkjenn feiltråden visuelt (knappehøyder 52/44 px) og se 409-linja i nettleseren
+- [ ] 2026-12-05 [story-3-9-proev-igjen-ved-feil](985-2026-12-05-00-39-35-story-3-9-proev-igjen-ved-feil.md) — slett testkontoen d12-39-a@example.com fra dev-databasen
