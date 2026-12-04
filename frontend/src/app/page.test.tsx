@@ -65,6 +65,32 @@ describe("/ composes the landing and the signed-in redirect", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/me", expect.objectContaining({ method: "GET" }));
   });
 
+  it("ignores a signed-in /api/me left in the cache by the page just left (sign out, delete) when the refetch is 401", async () => {
+    stubApi(() => json(401, { error: { code: "not_authenticated", message: "Sign in." } }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(queryKeys.me, { email: "gone@example.com", analyses_count: 0, clips_count: 0 });
+    render(
+      <QueryClientProvider client={client}>
+        <Home />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(client.getQueryState(queryKeys.me)?.status).toBe("error"));
+    expect(replace).not.toHaveBeenCalled();
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("still sends a visitor with a cached player on once the refetch confirms it", async () => {
+    stubApi(() => json(200, { email: "a@example.com", analyses_count: 0, clips_count: 0 }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(queryKeys.me, { email: "a@example.com", analyses_count: 0, clips_count: 0 });
+    render(
+      <QueryClientProvider client={client}>
+        <Home />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/swing/new"));
+  });
+
   it("leaves a signed-out visitor (401) on the landing with no error and no redirect", async () => {
     stubApi(() => json(401, { error: { code: "not_authenticated", message: "Sign in." } }));
     const client = renderHome();

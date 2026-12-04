@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,3 +51,17 @@ async def get_user(session: AsyncSession, *, user_id: UUID) -> User | None:
 async def get_user_by_email(session: AsyncSession, *, email: str) -> User | None:
     """The row with this (already normalised) email."""
     return (await session.scalars(select(User).where(User.email == email))).one_or_none()
+
+
+async def delete_user(session: AsyncSession, *, user_id: UUID) -> None:
+    """`DELETE FROM users WHERE id = :user_id`. Child rows go by `ON DELETE CASCADE`; the caller commits."""
+    await session.execute(delete(User).where(User.id == user_id))
+
+
+async def lock_user_row(session: AsyncSession, *, user_id: UUID) -> bool:
+    """`SELECT users.id FROM users WHERE id = :user_id FOR UPDATE` in the caller's transaction.
+
+    Returns whether the row exists. `FOR UPDATE` is a no-op on SQLite. Never commits.
+    """
+    stmt = select(User.id).where(User.id == user_id).with_for_update()
+    return (await session.execute(stmt)).scalar_one_or_none() is not None

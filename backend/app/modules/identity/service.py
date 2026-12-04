@@ -1,4 +1,5 @@
-"""Identity service: the consent, email rules, sign-up, sign-in and the user loader (FR-1, AR-18, AR-22, AR-31).
+"""Identity service: the consent, email rules, sign-up, sign-in, the user loader, account deletion and the
+per-user lock (FR-1, FR-3, AR-14, AR-18, AR-22, AR-31, AD-2, AD-8).
 
 Other slices use only this module (and never the repo, models or schemas).
 Logs carry the outcome code and the user ID, never the email, password or token.
@@ -129,3 +130,31 @@ def me(user: AuthUser) -> MeOut:
 def signout(user: AuthUser) -> None:
     """Sign the caller out. The session lives only in the cookie, which the route expires; this logs it."""
     log.info("event=signout outcome=signed_out user_id=%s", user.id)
+
+
+# --- Delete my account and the per-user lock (Story 1.8) -----------------------------------
+
+
+async def delete_account(session: AsyncSession, user_id: UUID) -> None:
+    """Delete the player's account: commit the `users` delete, then run the post-commit steps (FR-3, AD-8).
+
+    Always allowed: there is no in-progress guard. Child tables join the delete through
+    `ON DELETE CASCADE` in their own migrations.
+    """
+    await repo.delete_user(session, user_id=user_id)
+    await session.commit()
+    log.info("event=delete_account outcome=deleted user_id=%s", user_id)
+
+    # --- Post-commit steps (run only after the rows are gone) -------------------------------
+    # None yet: no player files exist in Epic 1. Epic 3's upload story adds
+    # `swings.service.purge_user_files(user_id)` here.
+
+
+async def lock_user(session: AsyncSession, user_id: UUID) -> bool:
+    """Take the per-user lock: `SELECT users.id FROM users WHERE id = :user_id FOR UPDATE` (AD-2, AR-14).
+
+    This is the only per-user lock; Epic 3's upload takes it before writing for a player. It runs
+    inside the caller's transaction and holds until the caller commits or rolls back (this never
+    commits). Returns False when the user row is gone, so the caller can refuse cleanly.
+    """
+    return await repo.lock_user_row(session, user_id=user_id)

@@ -31,5 +31,9 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 1.7 — 200 % text on the landing — set the browser text size (or zoom) to 200 % at 1440 px and at 390 px and check the header links, hero, example card, the five sections and the closing band lose no content and need no horizontal scroll; check the focus ring and tab order on the header links and CTAs.
 - 1.7 — Landing on a real phone over plain HTTP, and visual sign-off against `mockups/01-landing.svg` — screenshots in `screenshots/1-7-landing-page-explains-aicoach-honestly/`.
 - 1.7 — Remove verification leftovers when no longer needed — test account `landing17-…@example.com` in the dev database.
+- 1.8 — Delete account on a real phone over plain HTTP — sign in on a phone on the same Wi-Fi, open Account → "Delete account", close the sheet with a swipe down, reopen it, tap "Delete everything" and check it lands on the landing page `/` signed out.
+- 1.8 — 200 % text on the delete sheet — at 1344 px and 390 px with text at 200 %, check the title, consequences and both actions lose no content; check the focus ring on the title (keyboard open), "Delete everything" and "Keep my account".
+- 1.8 — Visual sign-off of "Delete account" and the delete sheet against `mockups/05-other-pages.svg` — screenshots in `screenshots/1-8-delete-my-account/`.
+- 1.8 — Remove verification leftovers when no longer needed — test accounts `d12-18…@example.com` in the dev database (the re-signed-up `d12-18d-…` and two sign-out-only accounts; the deleted ones are gone).
 
 ## Blocked

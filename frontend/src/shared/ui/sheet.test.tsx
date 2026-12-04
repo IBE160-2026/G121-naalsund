@@ -10,10 +10,10 @@ afterEach(cleanup);
 
 const classesOf = (el: Element) => el.getAttribute("class")?.split(/\s+/) ?? [];
 
-type HarnessProps = { name?: string; busy?: boolean; hideTitle?: boolean };
+type HarnessProps = { name?: string; busy?: boolean; hideTitle?: boolean; initialFocus?: "title" };
 
 /** An opener button plus a sheet with one action that closes it. */
-function Harness({ name = "A", busy = false, hideTitle = false }: HarnessProps) {
+function Harness({ name = "A", busy = false, hideTitle = false, initialFocus }: HarnessProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -27,6 +27,7 @@ function Harness({ name = "A", busy = false, hideTitle = false }: HarnessProps) 
         title={`Sheet ${name}`}
         hideTitle={hideTitle}
         busy={busy}
+        initialFocus={initialFocus}
         description="This cannot be undone."
         actions={
           <>
@@ -96,6 +97,28 @@ describe("Sheet", () => {
     }
     expect([...visited]).toEqual(expect.arrayContaining(["Confirm A", "Cancel A"]));
     await user.click(screen.getByRole("button", { name: "Cancel A" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("by default focuses the first action and leaves the title out of the tab order", async () => {
+    render(<Harness />);
+    await openSheet();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Confirm A"));
+    expect(screen.getByRole("heading", { name: "Sheet A" }).hasAttribute("tabindex")).toBe(false);
+  });
+
+  it('with initialFocus="title" focuses the title on open, then Tab walks the actions in order', async () => {
+    render(<Harness initialFocus="title" />);
+    const { user, opener } = await openSheet();
+    const title = screen.getByRole("heading", { name: "Sheet A" });
+    expect(title.getAttribute("tabindex")).toBe("-1");
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe("Confirm A");
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe("Cancel A");
+    await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });

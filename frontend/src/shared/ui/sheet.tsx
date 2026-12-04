@@ -1,7 +1,15 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { useEffect, useId, useRef, type PointerEvent, type ReactNode, type TouchEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ComponentProps,
+  type PointerEvent,
+  type ReactNode,
+  type TouchEvent,
+} from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -19,6 +27,8 @@ function closeOthers(keep: string) {
   }
 }
 
+type PopupInitialFocus = ComponentProps<typeof Dialog.Popup>["initialFocus"];
+
 type SheetProps = {
   open: boolean;
   /** Called with false on Esc, a scrim tap or a swipe down (never while `busy`), and with false
@@ -35,6 +45,11 @@ type SheetProps = {
   actions?: ReactNode;
   /** While true, Esc, the scrim and a swipe do not close the sheet (an action is in flight). */
   busy?: boolean;
+  /** Where focus lands on open. Default (unset): Base UI's default, the first focusable element.
+   * `"title"` focuses the title (made programmatically focusable), so a destructive first action
+   * is never focused on open and Tab then walks the actions in order. Anything else is passed to
+   * Base UI's `Dialog.Popup initialFocus`. */
+  initialFocus?: PopupInitialFocus | "title";
   className?: string;
 };
 
@@ -54,9 +69,12 @@ export function Sheet({
   children,
   actions,
   busy = false,
+  initialFocus,
   className,
 }: SheetProps) {
   const id = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const focusTitle = initialFocus === "title";
   const busyRef = useRef(busy);
   const onOpenChangeRef = useRef(onOpenChange);
   useEffect(() => {
@@ -119,6 +137,7 @@ export function Sheet({
           data-slot="sheet"
           aria-modal="true"
           aria-busy={busy || undefined}
+          initialFocus={focusTitle ? titleRef : initialFocus}
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
           onPointerDown={onPointerDown}
@@ -138,7 +157,13 @@ export function Sheet({
             data-slot="sheet-body"
             className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-6 pt-4 pb-6"
           >
-            <Dialog.Title className={cn("type-panel-title text-ink", hideTitle && "sr-only")}>{title}</Dialog.Title>
+            <Dialog.Title
+              ref={titleRef}
+              tabIndex={focusTitle ? -1 : undefined}
+              className={cn("type-panel-title text-ink", hideTitle && "sr-only")}
+            >
+              {title}
+            </Dialog.Title>
             {description ? (
               <Dialog.Description render={<div />} className="type-body text-ink-2">
                 {description}

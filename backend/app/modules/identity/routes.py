@@ -1,5 +1,5 @@
-"""Identity routes: `POST /api/auth/signup`, `POST /api/auth/signin` (public), `POST /api/auth/signout`
-and `GET /api/me`."""
+"""Identity routes: `POST /api/auth/signup`, `POST /api/auth/signin` (public), `POST /api/auth/signout`,
+`GET /api/me` and `DELETE /api/me`."""
 
 from typing import Annotated
 
@@ -66,6 +66,24 @@ async def get_me(user: CurrentUser) -> MeOut:
 )
 async def signout(user: CurrentUser, request: Request) -> Response:
     service.signout(user)
+    response = Response(status_code=204)
+    security.clear_session_cookie(response, request)
+    return response
+
+
+@router.delete(
+    "/me",
+    status_code=204,
+    response_class=Response,
+    responses=error_responses(401, 403, 500),
+    operation_id="delete_me",
+)
+async def delete_me(
+    user: CurrentUser,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    await service.delete_account(session, user.id)
     response = Response(status_code=204)
     security.clear_session_cookie(response, request)
     return response

@@ -108,7 +108,7 @@ def test_signin_and_me_are_in_the_contract() -> None:
     assert "invalid_credentials" in responses["401"]["description"]
 
     me = schema["paths"]["/api/me"]
-    assert set(me) == {"get"}
+    assert set(me) == {"get", "delete"}
     assert me["get"]["operationId"] == "get_me"
     assert set(me["get"]["responses"]) == {"200", "401", "500"}
     assert me["get"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/MeOut"
@@ -126,6 +126,21 @@ def test_signout_is_in_the_contract() -> None:
     assert set(signout) == {"post"}
     operation = signout["post"]
     assert operation["operationId"] == "signout"
+    assert "requestBody" not in operation
+    responses = operation["responses"]
+    assert set(responses) == {"204", "401", "403", "500"}
+    assert "content" not in responses["204"]
+    for status in ("401", "403", "500"):
+        assert responses[status]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
+    for code in ("not_authenticated", "session_invalid"):
+        assert code in responses["401"]["description"]
+    assert "csrf_header_missing" in responses["403"]["description"]
+
+
+def test_delete_me_is_in_the_contract() -> None:
+    schema = _schema()
+    operation = schema["paths"]["/api/me"]["delete"]
+    assert operation["operationId"] == "delete_me"
     assert "requestBody" not in operation
     responses = operation["responses"]
     assert set(responses) == {"204", "401", "403", "500"}

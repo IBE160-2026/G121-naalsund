@@ -83,7 +83,7 @@ describe("AccountPage", () => {
     const { container } = renderPage();
     expect(screen.getByRole("heading", { level: 1, name: "Account" })).toBeTruthy();
     const boxes = container.querySelectorAll("[data-slot='placeholder']");
-    expect(boxes).toHaveLength(2); // email line + button
+    expect(boxes).toHaveLength(3); // email line + two buttons
     for (const box of Array.from(boxes)) {
       expect(box.querySelector("rect")?.getAttribute("stroke-dasharray")).toBe("5 4");
     }
@@ -153,6 +153,21 @@ describe("AccountPage", () => {
     expect(replace).not.toHaveBeenCalled();
     unmount();
     expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("disables Delete account while sign-out is in flight, so no dialog opens", async () => {
+    let finish: (r: Response) => void = () => {};
+    signoutReply = () => new Promise<Response>((resolve) => (finish = resolve));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("rory@example.com");
+    await user.click(signOutButton());
+    const deleteButton = screen.getByRole("button", { name: "Delete account" });
+    await waitFor(() => expect(deleteButton.hasAttribute("disabled")).toBe(true));
+    await user.click(deleteButton);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    finish(new Response(null, { status: 204 }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
   });
 
   it("disables Sign out while the request is in flight", async () => {
