@@ -20,7 +20,8 @@ type AppShellProps = {
 };
 
 /**
- * The signed-in app shell (UX-DR4, UX-DR5). Only `src/app/(app)/layout.tsx` fills its slots (AR-28).
+ * The signed-in app shell (UX-DR4, UX-DR5). Only `src/app/(app)/layout.tsx` fills its slots (AR-28);
+ * `PublicOrShellFrame` (the public filming guide, signed in) renders it with every slot empty.
  * - 1344px and wider: rail (232px) · thread (640px content, 64px from the rail) · evidence (408px).
  * - 1024–1343px: rail · thread.
  * - 768–1023px: top bar with ≡ and the wordmark; the thread is full width, at most 640px.

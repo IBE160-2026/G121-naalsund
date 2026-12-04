@@ -15,6 +15,7 @@ from app.core.csrf import CSRFMiddleware
 from app.core.db import dispose_engine
 from app.core.errors import UnhandledErrorMiddleware, install_error_handlers
 from app.core.logging import RequestLogMiddleware, configure_logging
+from app.core.rules import get_rule_table
 from app.core.settings import get_settings
 from app.modules.identity import service as identity_service
 from app.modules.identity.routes import router as identity_router
@@ -36,6 +37,9 @@ def run_migrations() -> None:
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # The JWT secret first: a refused secret stops startup before anything else runs (AR-22).
     security.init_jwt_secret(get_settings())
+    # Then the rule table (AR-7): already loaded when the system schemas were imported (a bad
+    # rules.yaml stops the app at import); kept here as an explicit startup step.
+    get_rule_table()
     log.info("event=migrations_start")
     await asyncio.to_thread(run_migrations)
     log.info("event=migrations_done")

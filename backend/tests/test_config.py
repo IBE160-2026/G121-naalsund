@@ -1,6 +1,9 @@
 """Runtime config: `GET /api/config` (AR-25)."""
 
+from pathlib import Path
+
 import pytest
+from aicoach_engine import load_rules
 from httpx import ASGITransport, AsyncClient
 
 from app.core.settings import Settings
@@ -12,6 +15,9 @@ CONSENT = {
     "text": "I understand that every swing clip I send is stored in my swing library on the AIcoach server "
     "until I delete it.",
 }
+
+REPO_RULES = Path(__file__).resolve().parents[2] / "config" / "rules.yaml"
+GUIDE_STEPS = list(load_rules(REPO_RULES).guide_steps)
 
 
 async def _config(monkeypatch: pytest.MonkeyPatch, mode: str, key: str) -> dict:
@@ -40,14 +46,35 @@ async def _config(monkeypatch: pytest.MonkeyPatch, mode: str, key: str) -> dict:
     ],
 )
 async def test_config_mock_mode(app_env: None, monkeypatch, mode: str, key: str, expected: bool) -> None:
-    assert await _config(monkeypatch, mode, key) == {"mock_mode": expected, "consent": CONSENT}
+    assert await _config(monkeypatch, mode, key) == {
+        "mock_mode": expected,
+        "consent": CONSENT,
+        "guide_steps": GUIDE_STEPS,
+    }
 
 
 async def test_config_is_public_and_holds_mock_mode_and_consent(client: AsyncClient) -> None:
     response = await client.get("/api/config")
     assert response.status_code == 200
-    assert response.json() == {"mock_mode": True, "consent": CONSENT}
-    assert set(ConfigOut.model_fields) == {"mock_mode", "consent"}
+    assert response.json() == {"mock_mode": True, "consent": CONSENT, "guide_steps": GUIDE_STEPS}
+    assert set(ConfigOut.model_fields) == {"mock_mode", "consent", "guide_steps"}
+
+
+async def test_config_guide_steps_equal_the_rule_table_and_cover_every_reason(client: AsyncClient) -> None:
+    """AR-7: `guide_steps` is `load_rules().guide_steps`, in order, and every reason links to one of them."""
+    table = load_rules(REPO_RULES)
+    response = await client.get("/api/config")
+    steps = response.json()["guide_steps"]
+    assert steps == list(table.guide_steps)
+    assert steps == ["view", "position", "distance", "frame-rate", "framing", "one-swing-light"]
+    assert table.reasons, "rules.yaml has reasons"
+    for code, reason in table.reasons.items():
+        assert reason.guide_step in steps, code
+
+
+async def test_config_head_still_answers(client: AsyncClient) -> None:
+    response = await client.head("/api/config")
+    assert response.status_code == 200
 
 
 def test_config_consent_comes_from_the_identity_slice(monkeypatch: pytest.MonkeyPatch) -> None:

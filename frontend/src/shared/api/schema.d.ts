@@ -117,6 +117,8 @@ export interface components {
          */
         ConfigOut: {
             consent: components["schemas"]["ConsentOut"];
+            /** Guide Steps */
+            guide_steps: components["schemas"]["GuideStep"][];
             /** Mock Mode */
             mock_mode: boolean;
         };
@@ -149,6 +151,12 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
         };
+        /**
+         * GuideStep
+         * @description A filming-guide step slug from `rules.yaml` `guide_steps`, in guide order.
+         * @enum {string}
+         */
+        GuideStep: "view" | "position" | "distance" | "frame-rate" | "framing" | "one-swing-light";
         /** HealthOut */
         HealthOut: {
             /**

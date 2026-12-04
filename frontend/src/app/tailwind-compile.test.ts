@@ -170,6 +170,15 @@ describe("Tailwind compiles the token classes", () => {
     ["stroke-confidence-low", "stroke: var(--color-confidence-low)"],
     ["stroke-evidence-teal", "stroke: var(--color-evidence-teal)"],
     ["fill-ink-2", "fill: var(--color-ink-2)"],
+    // Story 3.1: the filming guide (step dots, number circles, placement diagram).
+    ["size-2", "width: var(--spacing-2)"],
+    ["bg-hairline", "background-color: var(--color-hairline)"],
+    ["fill-ink", "fill: var(--color-ink)"],
+    ["fill-card", "fill: var(--color-card)"],
+    ["fill-evidence-teal", "fill: var(--color-evidence-teal)"],
+    ["stroke-ink-2", "stroke: var(--color-ink-2)"],
+    ["type-step-name", "font-size: var(--text-step-name)"],
+    ["type-mono-meta", "font-family: var(--text-mono-meta--font-family)"],
   ])("%s -> %s", (candidate, expected) => {
     expect(rule(candidate)).toContain(expected);
   });
@@ -188,6 +197,8 @@ describe("Tailwind compiles the token classes", () => {
     ["@min-[640px]:border-l", "@container (width >= 640px)", "border-left-width: 1px"],
     ["md:type-display-section", "@media (width >= 48rem)", "font-size: var(--text-display-section)"],
     ["lg:type-display-hero", "@media (width >= 64rem)", "font-size: var(--text-display-hero)"],
+    ["md:type-page-title", "@media (width >= 48rem)", "font-size: var(--text-page-title)"],
+    ["md:self-start", "@media (width >= 48rem)", "align-self: flex-start"],
   ])("variant %s generates %s with %s", (candidate, selector, declaration) => {
     const out = build([candidate]);
     expect(out).toContain(selector);

@@ -10,6 +10,7 @@ import type { components } from "./schema";
 
 export type ConfigOut = components["schemas"]["ConfigOut"];
 export type ConsentOut = components["schemas"]["ConsentOut"];
+export type GuideStep = components["schemas"]["GuideStep"];
 export type MeOut = components["schemas"]["MeOut"];
 export type SigninIn = components["schemas"]["SigninIn"];
 export type SignupIn = components["schemas"]["SignupIn"];

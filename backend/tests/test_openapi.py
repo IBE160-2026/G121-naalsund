@@ -65,7 +65,11 @@ def test_system_routes_are_in_the_contract() -> None:
     assert components["ConfigOut"]["properties"] == {
         "mock_mode": {"title": "Mock Mode", "type": "boolean"},
         "consent": {"$ref": "#/components/schemas/ConsentOut"},
+        "guide_steps": {"items": {"$ref": "#/components/schemas/GuideStep"}, "title": "Guide Steps", "type": "array"},
     }
+    assert "guide_steps" in components["ConfigOut"]["required"]
+    assert components["GuideStep"]["type"] == "string"
+    assert components["GuideStep"]["enum"] == ["view", "position", "distance", "frame-rate", "framing", "one-swing-light"]
     assert set(components["ConsentOut"]["properties"]) == {"version", "text"}
     assert components["HealthOut"]["properties"]["status"]["const"] == "ok"
     assert set(components["ErrorCode"]["enum"]) >= {"not_found", "csrf_header_missing"}

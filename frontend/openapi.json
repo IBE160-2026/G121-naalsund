@@ -7,6 +7,13 @@
           "consent": {
             "$ref": "#/components/schemas/ConsentOut"
           },
+          "guide_steps": {
+            "items": {
+              "$ref": "#/components/schemas/GuideStep"
+            },
+            "title": "Guide Steps",
+            "type": "array"
+          },
           "mock_mode": {
             "title": "Mock Mode",
             "type": "boolean"
@@ -14,7 +21,8 @@
         },
         "required": [
           "mock_mode",
-          "consent"
+          "consent",
+          "guide_steps"
         ],
         "title": "ConfigOut",
         "type": "object"
@@ -88,6 +96,19 @@
         ],
         "title": "ErrorResponse",
         "type": "object"
+      },
+      "GuideStep": {
+        "description": "A filming-guide step slug from `rules.yaml` `guide_steps`, in guide order.",
+        "enum": [
+          "view",
+          "position",
+          "distance",
+          "frame-rate",
+          "framing",
+          "one-swing-light"
+        ],
+        "title": "GuideStep",
+        "type": "string"
       },
       "HealthOut": {
         "properties": {
