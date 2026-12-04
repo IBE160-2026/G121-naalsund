@@ -2,7 +2,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type AnalysisResult, type AnalysisView, type ReasonItem, type StepProgress, queryKeys } from "@/shared/api";
+import {
+  type AnalysisResult,
+  type AnalysisView,
+  type ReasonItem,
+  type StepProgress,
+  queryKeys,
+  setUnauthorizedHandler,
+} from "@/shared/api";
 import { EvidencePanel, EvidenceProvider } from "@/shared/evidence";
 import { ShellHeaderProvider, useShellHeader } from "@/shared/layout";
 
@@ -67,17 +74,27 @@ let configReply: Reply;
 const GUIDE_STEPS = ["view", "position", "distance", "frame-rate", "framing", "one-swing-light"];
 let fetchMock: ReturnType<typeof vi.fn>;
 const calls = () => fetchMock.mock.calls.filter(([url]) => url === URL_).length;
+const RETRY_URL = `${URL_}/retry`;
+/** Replies for `POST …/retry`, in order; a POST with none queued fails the test's fetch. */
+let retryReplies: Reply[];
+const retryCalls = () => fetchMock.mock.calls.filter(([url]) => url === RETRY_URL);
 
 beforeEach(() => {
   notFound.mockReset();
   replies = [];
   fallback = () => json(QUEUED);
   configReply = () => json({ mock_mode: true, guide_steps: GUIDE_STEPS });
-  fetchMock = vi.fn(async (url: string) => {
+  retryReplies = [];
+  fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/api/config") {
       const config = await configReply();
       if (config instanceof Error) throw config;
       return config;
+    }
+    if (url === RETRY_URL && init?.method === "POST") {
+      const settled = await (retryReplies.shift() ?? (() => new Error("no retry reply queued")))();
+      if (settled instanceof Error) throw settled;
+      return settled;
     }
     if (url !== URL_) throw new Error(`unexpected ${url}`);
     const settled = await (replies.shift() ?? fallback)();
@@ -676,5 +693,307 @@ describe("SwingThread outcome (Story 3.8)", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     await tick(5000);
     expect(calls()).toBe(1);
+  });
+});
+
+const FAILURE = "Something went wrong on my side, not with your clip. Nothing was analysed.";
+/** The worker stopped the running step (Swing events) and wrote `failed`; the clip is kept. */
+const FAILED = view({
+  status: "failed",
+  started_at: STARTED,
+  finished_at: FINISHED,
+  fps: 119.6,
+  progress: { steps: steps(["done"], ["stopped"]), partial_evidence: [], fps: 120, fps_warning: null },
+});
+const tryAgain = () => screen.queryByRole("button", { name: "Try again" });
+const press = async (button: HTMLElement | null) => {
+  await act(async () => button!.click());
+  await tick(0);
+};
+
+describe("SwingThread failed outcome (Story 3.9)", () => {
+  it("on a live failure: stops polling, no typing, stopped row, coach message, Try again + New swing, announced once", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    replies = [() => json(POSE_DONE)];
+    fallback = () => json(FAILED);
+    const { container } = renderThread();
+    await tick(0);
+    expect(screen.queryByText(FAILURE)).toBeNull();
+    await tick();
+    expect(calls()).toBe(2);
+
+    expect(screen.queryByText("Coach is watching your swing…")).toBeNull();
+    expect(screen.getByTestId("top-bar").textContent).toBe("Fri 4 Dec 2026|");
+    expect(container.querySelector("[data-circle='done']")).not.toBeNull();
+    expect(container.querySelector("[data-circle='stopped']")).not.toBeNull();
+    expect(container.querySelectorAll("[data-circle='pending']")).toHaveLength(3);
+
+    const message = thread().getByText(FAILURE).closest("[data-slot='coach-message']");
+    expect(message).not.toBeNull();
+    const button = tryAgain()!;
+    expect(button.getAttribute("data-variant")).toBe("primary");
+    expect(button.className).toContain("bg-clay");
+    const newSwing = screen.getByRole("link", { name: "New swing" });
+    expect(newSwing.getAttribute("href")).toBe("/swing/new");
+    expect(newSwing.className).toContain("bg-ink");
+
+    // The exchange stays unfolded; nothing of a rejection or result shows.
+    expect(screen.getByText(REQUEST)).toBeTruthy();
+    expect(container.querySelector("[data-slot='collapsed-system-line']")).toBeNull();
+    expect(container.querySelector("[data-slot='rejection-reason']")).toBeNull();
+    expect(container.querySelector("a[href^='/guide/']")).toBeNull();
+    expect(screen.queryByText("Cannot analyse")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Film again" })).toBeNull();
+    expect(container.querySelector("[data-slot='verdict-summary']")).toBeNull();
+    expect(container.querySelector("[data-slot='confidence-band']")).toBeNull();
+    expect(container.querySelector("[data-slot='disabled-composer']")).toBeNull();
+    expect(screen.queryByText("Before you film")).toBeNull();
+
+    expect(announcer().textContent).toBe(`Swing events stopped. ${FAILURE}`);
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    await tick(5000);
+    expect(calls()).toBe(2);
+    expect(announcer().textContent).toBe(`Swing events stopped. ${FAILURE}`);
+  });
+
+  it("renders a reopened failed thread directly: one GET, no polling, no announcement", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    renderThread();
+    await tick(0);
+    expect(screen.getByText(FAILURE)).toBeTruthy();
+    expect(tryAgain()).not.toBeNull();
+    await tick(5000);
+    expect(calls()).toBe(1);
+    expect(announcer().textContent).toBe("");
+  });
+
+  it("does not announce a failure reached while away when the thread reopens from the cache", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    renderThread(false, POSE_DONE);
+    await tick(0);
+    expect(screen.getByText(FAILURE)).toBeTruthy();
+    expect(announcer().textContent).toBe("");
+  });
+
+  it("offers only New swing when the clip is gone", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json({ ...FAILED, clip: null });
+    renderThread();
+    await tick(0);
+    expect(screen.getByText(FAILURE)).toBeTruthy();
+    expect(tryAgain()).toBeNull();
+    expect(screen.getByRole("link", { name: "New swing" }).getAttribute("href")).toBe("/swing/new");
+  });
+
+  it("Try again re-runs the stored clip: POST with the CSRF header, five pending rows, typing, polling resumes", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    retryReplies = [() => json(QUEUED)];
+    const { container } = renderThread();
+    await tick(0);
+    expect(calls()).toBe(1);
+    fallback = () => json(POSE_DONE);
+
+    await press(tryAgain());
+    const posts = retryCalls();
+    expect(posts).toHaveLength(1);
+    const init = posts[0][1] as RequestInit;
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>)["X-Requested-With"]).toBe("aicoach");
+
+    expect(screen.queryByText(FAILURE)).toBeNull();
+    expect(tryAgain()).toBeNull();
+    expect(screen.getByText("0 of 5")).toBeTruthy();
+    expect(container.querySelectorAll("[data-circle='pending']")).toHaveLength(5);
+    expect(screen.getByText("Coach is watching your swing…")).toBeTruthy();
+    expect(screen.getByTestId("top-bar").textContent).toBe("Fri 4 Dec 2026|Analysing…");
+    expect(announcer().textContent).toBe("");
+
+    await tick();
+    expect(calls()).toBe(2);
+    expect(screen.getByText("1 of 5")).toBeTruthy();
+    expect(announcer().textContent).toBe(
+      "Pose done. 1 of 5. Swing events started. Got it — a clean down-the-line clip at 120 fps. Watching now.",
+    );
+  });
+
+  it("marks Try again aria-disabled while the retry is pending, keeps it focusable, and sends no double POST", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    retryReplies = [() => new Promise<Response>(() => {})];
+    renderThread();
+    await tick(0);
+    // Two clicks in the same tick, before any re-render: still one POST.
+    await act(async () => {
+      tryAgain()!.click();
+      tryAgain()!.click();
+    });
+    await tick(0);
+    expect(tryAgain()!.getAttribute("aria-disabled")).toBe("true");
+    expect((tryAgain() as HTMLButtonElement).disabled).toBe(false);
+    await press(tryAgain());
+    expect(retryCalls()).toHaveLength(1);
+  });
+
+  it("moves focus to the step log when a retry succeeds", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    retryReplies = [() => json(QUEUED)];
+    renderThread();
+    await tick(0);
+    fallback = () => json(POSE_DONE);
+    tryAgain()!.focus();
+    await press(tryAgain());
+    expect(tryAgain()).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector("[data-slot='step-log-focus']"));
+  });
+
+  it("moves focus to New swing when a 409 hides Try again", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    retryReplies = [() => envelope("retry_not_allowed", 409)];
+    renderThread();
+    await tick(0);
+    tryAgain()!.focus();
+    await press(tryAgain());
+    expect(tryAgain()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "New swing" }));
+  });
+
+  it("announces a second failure of the retried run again, after clearing the first", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    replies = [() => json(POSE_DONE), () => json(FAILED)];
+    retryReplies = [() => json(QUEUED)];
+    renderThread();
+    await tick(0);
+    await tick();
+    expect(announcer().textContent).toBe(`Swing events stopped. ${FAILURE}`);
+    replies = [() => json(POSE_DONE), () => json(FAILED)];
+    await press(tryAgain());
+    expect(announcer().textContent).toBe("");
+    await tick();
+    expect(announcer().textContent).toContain("Pose done. 1 of 5.");
+    await tick();
+    expect(screen.getByText(FAILURE, { selector: "[data-slot='swing-thread'] *" })).toBeTruthy();
+    expect(announcer().textContent).toBe(`Swing events stopped. ${FAILURE}`);
+  });
+
+  it("shows no line under the actions when the retry answers 401 signed out; the signed-out handler runs", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    try {
+      fallback = () => json(FAILED);
+      retryReplies = [() => envelope("not_authenticated", 401)];
+      const { container } = renderThread();
+      await tick(0);
+      await press(tryAgain());
+      expect(onUnauthorized).toHaveBeenCalled();
+      expect(container.querySelector("[data-slot='failed-outcome'] [data-slot='inline-message']")).toBeNull();
+    } finally {
+      setUnauthorizedHandler(null);
+    }
+  });
+
+  it("treats a 503 from the retry as the network line, not a load failure", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    retryReplies = [() => envelope("database_unavailable", 503)];
+    renderThread();
+    await tick(0);
+    await press(tryAgain());
+    expect(screen.getByText("Can't reach AIcoach. Check you're on the same Wi-Fi as the laptop.")).toBeTruthy();
+    expect(screen.queryByText("Couldn't load this. Try again.")).toBeNull();
+    expect(tryAgain()).not.toBeNull();
+  });
+
+  it("on a 409 whose refetch shows the clip gone: only New swing, with the can't-run line", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    retryReplies = [() => envelope("retry_not_allowed", 409)];
+    const { container } = renderThread();
+    await tick(0);
+    fallback = () => json({ ...FAILED, clip: null });
+    await press(tryAgain());
+    await tick(0);
+    expect(calls()).toBe(2);
+    expect(container.querySelector("[data-slot='player-message']")).toBeNull();
+    expect(tryAgain()).toBeNull();
+    expect(screen.getByRole("link", { name: "New swing" })).toBeTruthy();
+    expect(screen.getByText("I can't run this clip again. Send it as a new swing.")).toBeTruthy();
+  });
+
+  it("shows the network line when the retry cannot reach the server; the failed view stays and a second press re-POSTs", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    retryReplies = [() => new TypeError("Failed to fetch"), () => new TypeError("Failed to fetch")];
+    const { container } = renderThread();
+    await tick(0);
+    await press(tryAgain());
+    const network = "Can't reach AIcoach. Check you're on the same Wi-Fi as the laptop.";
+    const line = screen.getByText(network).closest("[data-slot='inline-message']")!;
+    expect(container.querySelector("[data-slot='failed-actions']")!.nextElementSibling).toBe(line);
+    expect(screen.getByText(FAILURE)).toBeTruthy();
+    expect(container.querySelector("[data-circle='stopped']")).not.toBeNull();
+    expect(screen.queryByText("Coach is watching your swing…")).toBeNull();
+    expect((tryAgain() as HTMLButtonElement).disabled).toBe(false);
+    expect(calls()).toBe(1);
+    await press(tryAgain());
+    expect(retryCalls()).toHaveLength(2);
+    expect(screen.getAllByText(network)).toHaveLength(1);
+  });
+
+  it("on 409 retry_not_allowed: the can't-run line, Try again hidden, the analysis refetched", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    retryReplies = [() => envelope("retry_not_allowed", 409)];
+    renderThread();
+    await tick(0);
+    expect(calls()).toBe(1);
+    await press(tryAgain());
+    await tick(0);
+    expect(screen.getByText("I can't run this clip again. Send it as a new swing.")).toBeTruthy();
+    expect(tryAgain()).toBeNull();
+    expect(screen.getByRole("link", { name: "New swing" })).toBeTruthy();
+    expect(calls()).toBe(2);
+  });
+
+  it("follows the server when a 409 refetch shows another tab already retried", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    retryReplies = [() => envelope("retry_not_allowed", 409)];
+    renderThread();
+    await tick(0);
+    fallback = () => json(POSE_DONE);
+    await press(tryAgain());
+    await tick(0);
+    expect(screen.queryByText(FAILURE)).toBeNull();
+    expect(screen.queryByText("I can't run this clip again. Send it as a new swing.")).toBeNull();
+    expect(screen.getByText("1 of 5")).toBeTruthy();
+    expect(screen.getByText("Coach is watching your swing…")).toBeTruthy();
+  });
+
+  it("shows the load-failure line on any other retry error; Try again stays", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    retryReplies = [() => envelope("internal_error", 500)];
+    renderThread();
+    await tick(0);
+    await press(tryAgain());
+    expect(screen.getByText("Couldn't load this. Try again.")).toBeTruthy();
+    expect(tryAgain()).not.toBeNull();
+    expect(screen.getByText(FAILURE)).toBeTruthy();
+  });
+
+  it("renders the not-found view when the retry answers 404", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(FAILED);
+    retryReplies = [() => envelope("not_found", 404)];
+    renderThread();
+    await tick(0);
+    await press(tryAgain());
+    expect(notFound).toHaveBeenCalled();
   });
 });

@@ -6,6 +6,7 @@ import { OUTCOME_COPY } from "./copy";
 import {
   analysedSeconds,
   completionAnnouncement,
+  failureAnnouncement,
   countWord,
   guideStepNumber,
   outcomeOf,
@@ -142,5 +143,15 @@ describe("completionAnnouncement", () => {
     expect(completionAnnouncement(view({ status: "running" }))).toBeNull();
     expect(outcomeOf(view({ status: "failed" }))).toBeNull();
     expect(outcomeOf(view({ status: "rejection" }))).toBe("rejection");
+  });
+});
+
+describe("failureAnnouncement", () => {
+  it("announces a failed analysis with the coach's failure message, and nothing else", () => {
+    expect(failureAnnouncement(view({ status: "failed" }))).toBe(
+      "Something went wrong on my side, not with your clip. Nothing was analysed.",
+    );
+    expect(failureAnnouncement(view({ status: "rejection" }))).toBeNull();
+    expect(failureAnnouncement(view({ status: "running" }))).toBeNull();
   });
 });

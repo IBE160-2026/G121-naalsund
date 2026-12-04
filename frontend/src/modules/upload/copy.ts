@@ -150,3 +150,14 @@ export const OUTCOME_COPY = {
     noFault: "No verified fault found.",
   },
 } as const;
+
+/** Failed-analysis copy in the thread (Story 3.9). Approved as written (D1). */
+export const FAILED_COPY = {
+  /** The coach message; also the polite announcement on a live failure. */
+  message: "Something went wrong on my side, not with your clip. Nothing was analysed.",
+  tryAgain: "Try again",
+  newSwing: "New swing",
+  newSwingHref: "/swing/new",
+  /** Under the actions after `409 retry_not_allowed`. */
+  retryNotAllowed: "I can't run this clip again. Send it as a new swing.",
+} as const;

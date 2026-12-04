@@ -59,4 +59,8 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 3.8 — Visual sign-off of the outcome views — compare the rejection (desktop and phone) with `mockups/05-other-pages.svg` and the verdict summary/pill with DESIGN.md "Collapsed system line" (screenshots in `screenshots/3-8-outcome-in-thread-rejection-verdict-summary/`); also re-check in the browser that a rejection whose Pose stopped on a 30–59 fps clip shows no fps warning (patched after the browser check, unit-tested only).
 - 3.8 — Remove verification leftovers when no longer needed — test account `d12-38-…@example.com` (3 clips and analyses) in the dev database.
 
+- 3.9 — Failure announcement and focus with a screen reader — with NVDA/VoiceOver on a live analysis that fails (stop uvicorn mid-run, start it again), the failure is read once ("… Something went wrong on my side, not with your clip. Nothing was analysed."), "Try again" moves focus to the step log, and a second failure of the retried run is read again; reopening a failed thread reads nothing.
+- 3.9 — Visual sign-off of the failed thread — compare the failure message with "Try again" (clay, 52px) next to the dark "New swing" (44px) against DESIGN.md Buttons and the thread mockups (screenshots in `screenshots/3-9-try-again-after-analysis-fails/`); also check in the browser the 409 line "I can't run this clip again. Send it as a new swing." (unit-tested only) and the focus/aria-disabled behaviour patched after the browser check.
+- 3.9 — Remove verification leftovers when no longer needed — test account `d12-39-a@example.com` in the dev database (one failed analysis has `clip_id` set to NULL by hand; its clip row is still in the library).
+
 ## Blocked

@@ -3,12 +3,12 @@
 import type { AnalysisResult, AnalysisView, FaultItem } from "@/shared/api";
 import { EVIDENCE_PANEL_COPY } from "@/shared/evidence";
 
-import { OUTCOME_COPY as COPY } from "./copy";
+import { FAILED_COPY, OUTCOME_COPY as COPY } from "./copy";
 import { seconds } from "./format";
 
 export { countWord } from "./copy";
 
-/** A terminal status this story renders (a `failed` analysis is Story 3.9). */
+/** A terminal status with an outcome; a `failed` analysis has none (see `failureAnnouncement`). */
 export type Outcome = "result" | "rejection";
 
 export function outcomeOf(view: AnalysisView): Outcome | null {
@@ -63,4 +63,9 @@ export function completionAnnouncement(view: AnalysisView): string | null {
   if (verdict === null) return null;
   if (verdict.kind === "no_fault") return COPY.announce.noFault;
   return COPY.announce.fault(verdict.label, verdict.band === null ? null : EVIDENCE_PANEL_COPY.confidence(verdict.band));
+}
+
+/** The polite announcement for a failed analysis (Story 3.9): the failure coach message itself. */
+export function failureAnnouncement(view: AnalysisView): string | null {
+  return view.status === "failed" ? FAILED_COPY.message : null;
 }

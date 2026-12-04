@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { ApiError, type AnalysisView, isSignedOutError } from "@/shared/api";
 import {
@@ -16,13 +16,14 @@ import { Button, InlineMessage, LoadFailed, Placeholder } from "@/shared/ui";
 
 import { OUTCOME_COPY, UPLOAD_COPY as COPY } from "./copy";
 import { analysisEvidence } from "./evidence";
+import { FailedOutcome } from "./FailedOutcome";
 import { clockTime, threadDate } from "./format";
 import { HeaderEvidenceChip } from "./HeaderEvidenceChip";
 import { StepLog } from "./StepLogCard";
-import { completionAnnouncement, outcomeOf, systemLineText, verdictOf } from "./outcome";
+import { completionAnnouncement, failureAnnouncement, outcomeOf, systemLineText, verdictOf } from "./outcome";
 import { RejectionOutcome } from "./RejectionOutcome";
 import { fpsLine, stepAnnouncements } from "./stepLog";
-import { useAnalysis } from "./useAnalysis";
+import { isNetworkError, useAnalysis } from "./useAnalysis";
 import { VerdictSummary } from "./VerdictSummary";
 
 const isActive = (view: AnalysisView) => view.status === "queued" || view.status === "running";
@@ -35,14 +36,10 @@ const visibleFpsLine = (view: AnalysisView) => (poseDone(view) ? fpsLine(view.fp
 /** A stored result from an older engine schema: final, shown as one line (no retry loop). */
 const isOutdated = (error: unknown) => error instanceof ApiError && error.code === "result_outdated";
 
-/** No answer from the backend: the fetch itself failed, or Caddy answered for a stopped backend. */
-export function isNetworkError(error: unknown): boolean {
-  return !(error instanceof ApiError) || [502, 503, 504].includes(error.status);
-}
-
 /**
  * What a new poll adds for the polite region: step changes, then the fps line, the fps warning and
- * the slow line, each once, then the outcome once on a live transition (queued/running → outcome).
+ * the slow line, each once, then the outcome or the failure once on a live transition
+ * (queued/running → outcome or failed). A retry (failed → queued) says nothing of its own.
  */
 function announcementsFor(prev: AnalysisView, next: AnalysisView): string[] {
   const out = stepAnnouncements(prev.progress.steps, next.progress.steps);
@@ -54,6 +51,10 @@ function announcementsFor(prev: AnalysisView, next: AnalysisView): string[] {
   if (isActive(prev) && outcomeOf(next) !== null) {
     const done = completionAnnouncement(next);
     if (done !== null) out.push(done);
+  }
+  if (isActive(prev)) {
+    const failure = failureAnnouncement(next);
+    if (failure !== null) out.push(failure);
   }
   return out;
 }
@@ -73,6 +74,8 @@ function useAnnouncement(view: AnalysisView | undefined, fetchedAfterMount: bool
     if (seen !== undefined) {
       const said = announcementsFor(seen, live);
       if (said.length > 0) setMessage(said.join(" "));
+      // A retry (failed → queued/running) clears the old failure, so a second failure is read again.
+      else if (seen.status === "failed" && isActive(live)) setMessage("");
     }
   }
   return message;
@@ -94,7 +97,8 @@ function ThreadPlaceholders() {
  * reported it, the step log, the slow line, and "Coach is watching your swing…" while the analysis
  * is queued or running. Polls about once a second until a terminal status. At a `result` or
  * `rejection` (Story 3.8) the request and echo fold into a collapsed system line and the outcome
- * follows the step log; a `failed` analysis is Story 3.9.
+ * follows the step log. A `failed` analysis (Story 3.9) keeps the exchange unfolded ("analysed in
+ * n s" would contradict "Nothing was analysed") and ends in the failed outcome with "Try again".
  */
 export function SwingThread({ analysisId }: { analysisId: string }) {
   const query = useAnalysis(analysisId);
@@ -103,6 +107,9 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
   // The Evidence panel fills in as polls bring new `partial_evidence`; nothing before the first load.
   const evidence = useMemo(() => (view ? analysisEvidence(view) : null), [view]);
   useRegisterEvidence(evidence);
+  // After a successful retry the failed outcome unmounts: keep keyboard focus in the thread.
+  const stepLogRef = useRef<HTMLDivElement>(null);
+  const focusStepLog = useCallback(() => stepLogRef.current?.focus(), []);
 
   if (query.error) notFoundOnApi404(query.error);
   const outdated = query.isError && isOutdated(query.error);
@@ -146,13 +153,23 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
             {view.fps_warning}
           </InlineMessage>
         ) : null}
-        <StepLog steps={view.progress.steps} />
+        <div ref={stepLogRef} tabIndex={-1} data-slot="step-log-focus" className="min-w-0 outline-none">
+          <StepLog steps={view.progress.steps} />
+        </div>
         {showsSlowLine(view) ? <CoachMessage time={clockTime(startedAt)}>{COPY.slow}</CoachMessage> : null}
         {active ? <TypingIndicator /> : null}
         {outcome === "rejection" ? (
           <RejectionOutcome reasons={view.result?.reasons ?? []} time={clockTime(finishedAt)} />
         ) : null}
         {verdict !== null ? <VerdictSummary verdict={verdict} time={clockTime(finishedAt)} /> : null}
+        {view.status === "failed" ? (
+          <FailedOutcome
+            analysisId={analysisId}
+            hasClip={view.clip !== null}
+            time={clockTime(finishedAt)}
+            onRetried={focusStepLog}
+          />
+        ) : null}
         {outdated ? outdatedLine : null}
         {failed ? (
           isNetworkError(query.error) ? (
