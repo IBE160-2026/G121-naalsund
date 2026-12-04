@@ -61,8 +61,8 @@ development_status:
   2-12-tune-thresholds-and-decide-over-the-top-vs-sway-by-2026-12-0: done
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-read-the-filming-guide-on-a-phone-before-filming: backlog
+  epic-3: in-progress
+  3-1-read-the-filming-guide-on-a-phone-before-filming: in-progress
   3-2-store-an-uploaded-clip-in-the-swing-library-and-queue-its-an: backlog
   3-3-run-the-analysis-in-the-background-worker-and-report-progres: backlog
   3-4-recover-from-stuck-or-crashed-analyses-and-retry-a-failed-on: backlog
