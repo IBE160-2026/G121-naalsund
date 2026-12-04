@@ -1,7 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CoachMessage, DisabledComposer, PlayerMessage, PoliteAnnouncer, TypingIndicator, clipLength } from ".";
+import { CoachMessage, CollapsedSystemLine, DisabledComposer, PlayerMessage, PoliteAnnouncer, TypingIndicator, clipLength } from ".";
 
 afterEach(cleanup);
 
@@ -109,5 +109,33 @@ describe("DisabledComposer", () => {
     expect(line.getAttribute("aria-disabled")).toBe("true");
     expect(classesOf(line)).toEqual(expect.arrayContaining(["bg-paper-2", "text-ink-2"]));
     expect(container.querySelector("input, textarea, button")).toBeNull();
+  });
+});
+
+describe("CollapsedSystemLine", () => {
+  it("is a 40px paper-2 pill that folds its children; Show/Hide expands and folds them in place", async () => {
+    const { container } = render(
+      <CollapsedSystemLine summary="Clip received · a.mov · 3.8 s · analysed in 41 s">
+        <p>Folded request</p>
+      </CollapsedSystemLine>,
+    );
+    const pill = container.querySelector("[data-slot='collapsed-system-line-pill']")!;
+    expect(classesOf(pill)).toEqual(expect.arrayContaining(["h-[40px]", "bg-paper-2", "rounded-full"]));
+    expect(screen.getByText("Clip received · a.mov · 3.8 s · analysed in 41 s")).toBeTruthy();
+    expect(screen.queryByText("Folded request")).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Show" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(classesOf(toggle)).toEqual(expect.arrayContaining(["h-11", "min-w-11"]));
+    await act(async () => toggle.click());
+    const hide = screen.getByRole("button", { name: "Hide" });
+    expect(hide.getAttribute("aria-expanded")).toBe("true");
+    const content = screen.getByText("Folded request").parentElement!;
+    expect(hide.getAttribute("aria-controls")).toBe(content.id);
+    // In place: the content follows the pill inside the same line.
+    expect(content.previousElementSibling).toBe(pill);
+    await act(async () => hide.click());
+    expect(screen.queryByText("Folded request")).toBeNull();
+    expect(screen.getByRole("button", { name: "Show" }).getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector("[role='status'], [aria-live]")).toBeNull();
   });
 });

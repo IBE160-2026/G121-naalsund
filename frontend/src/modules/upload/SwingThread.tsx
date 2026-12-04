@@ -3,33 +3,58 @@
 import { useMemo, useState } from "react";
 
 import { ApiError, type AnalysisView, isSignedOutError } from "@/shared/api";
-import { CoachMessage, PlayerMessage, PoliteAnnouncer, TypingIndicator } from "@/shared/conversation";
+import {
+  CoachMessage,
+  CollapsedSystemLine,
+  PlayerMessage,
+  PoliteAnnouncer,
+  TypingIndicator,
+} from "@/shared/conversation";
 import { EvidencePeekSpacer, useRegisterEvidence } from "@/shared/evidence";
 import { PageHeader, notFoundOnApi404 } from "@/shared/layout";
 import { Button, InlineMessage, LoadFailed, Placeholder } from "@/shared/ui";
 
-import { UPLOAD_COPY as COPY } from "./copy";
+import { OUTCOME_COPY, UPLOAD_COPY as COPY } from "./copy";
 import { analysisEvidence } from "./evidence";
 import { clockTime, threadDate } from "./format";
 import { HeaderEvidenceChip } from "./HeaderEvidenceChip";
 import { StepLog } from "./StepLogCard";
+import { completionAnnouncement, outcomeOf, systemLineText, verdictOf } from "./outcome";
+import { RejectionOutcome } from "./RejectionOutcome";
 import { fpsLine, stepAnnouncements } from "./stepLog";
 import { useAnalysis } from "./useAnalysis";
+import { VerdictSummary } from "./VerdictSummary";
 
 const isActive = (view: AnalysisView) => view.status === "queued" || view.status === "running";
 const showsSlowLine = (view: AnalysisView) => view.slow && view.status === "running";
+
+/** The fps coach line appears once Pose is done (never on a rejection whose Pose stopped). */
+const poseDone = (view: AnalysisView) => view.progress.steps.some((s) => s.id === "pose" && s.state === "done");
+const visibleFpsLine = (view: AnalysisView) => (poseDone(view) ? fpsLine(view.fps) : null);
+
+/** A stored result from an older engine schema: final, shown as one line (no retry loop). */
+const isOutdated = (error: unknown) => error instanceof ApiError && error.code === "result_outdated";
 
 /** No answer from the backend: the fetch itself failed, or Caddy answered for a stopped backend. */
 export function isNetworkError(error: unknown): boolean {
   return !(error instanceof ApiError) || [502, 503, 504].includes(error.status);
 }
 
-/** What a new poll adds for the polite region: step changes, then the fps and slow lines, each once. */
+/**
+ * What a new poll adds for the polite region: step changes, then the fps line, the fps warning and
+ * the slow line, each once, then the outcome once on a live transition (queued/running → outcome).
+ */
 function announcementsFor(prev: AnalysisView, next: AnalysisView): string[] {
   const out = stepAnnouncements(prev.progress.steps, next.progress.steps);
-  const fps = fpsLine(next.fps);
-  if (fps !== null && prev.fps === null) out.push(fps);
+  const fps = visibleFpsLine(next);
+  if (fps !== null && visibleFpsLine(prev) === null) out.push(fps);
+  const warning = fps !== null ? next.fps_warning : null;
+  if (warning !== null && (visibleFpsLine(prev) === null || prev.fps_warning === null)) out.push(warning);
   if (showsSlowLine(next) && !showsSlowLine(prev)) out.push(COPY.slow);
+  if (isActive(prev) && outcomeOf(next) !== null) {
+    const done = completionAnnouncement(next);
+    if (done !== null) out.push(done);
+  }
   return out;
 }
 
@@ -67,7 +92,9 @@ function ThreadPlaceholders() {
 /**
  * `/swing/{analysisId}` (Story 3.5): the coach's request, the clip echo, the fps line once Pose has
  * reported it, the step log, the slow line, and "Coach is watching your swing…" while the analysis
- * is queued or running. Polls about once a second until a terminal status; the outcome UI is 3.8/3.9.
+ * is queued or running. Polls about once a second until a terminal status. At a `result` or
+ * `rejection` (Story 3.8) the request and echo fold into a collapsed system line and the outcome
+ * follows the step log; a `failed` analysis is Story 3.9.
  */
 export function SwingThread({ analysisId }: { analysisId: string }) {
   const query = useAnalysis(analysisId);
@@ -78,16 +105,25 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
   useRegisterEvidence(evidence);
 
   if (query.error) notFoundOnApi404(query.error);
-  const failed = query.isError && !isSignedOutError(query.error);
+  const outdated = query.isError && isOutdated(query.error);
+  const failed = query.isError && !isSignedOutError(query.error) && !outdated;
   const retry = () => void query.refetch();
+  const outdatedLine = (
+    <p data-slot="result-outdated" className="type-body text-ink-2">
+      {OUTCOME_COPY.outdated}
+    </p>
+  );
 
   let body;
   if (view !== undefined) {
     const active = isActive(view);
-    const fps = fpsLine(view.fps);
+    const outcome = outcomeOf(view);
+    const fps = visibleFpsLine(view);
     const startedAt = view.started_at ?? view.created_at;
-    body = (
-      <div data-slot="swing-thread" className="flex min-w-0 flex-col gap-6">
+    const finishedAt = view.finished_at ?? startedAt;
+    const verdict = outcome === "result" ? verdictOf(view.result) : null;
+    const exchange = (
+      <>
         <CoachMessage time={clockTime(view.created_at)}>{COPY.request}</CoachMessage>
         {view.clip ? (
           <PlayerMessage
@@ -95,10 +131,29 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
             echo={{ fileName: view.clip.original_filename, durationMs: view.clip.duration_ms }}
           />
         ) : null}
+      </>
+    );
+    body = (
+      <div data-slot="swing-thread" className="flex min-w-0 flex-col gap-6">
+        {outcome !== null ? (
+          <CollapsedSystemLine summary={systemLineText(view)}>{exchange}</CollapsedSystemLine>
+        ) : (
+          exchange
+        )}
         {fps !== null ? <CoachMessage time={clockTime(startedAt)}>{fps}</CoachMessage> : null}
+        {fps !== null && view.fps_warning !== null ? (
+          <InlineMessage variant="warning" role={null} className="-mt-3">
+            {view.fps_warning}
+          </InlineMessage>
+        ) : null}
         <StepLog steps={view.progress.steps} />
         {showsSlowLine(view) ? <CoachMessage time={clockTime(startedAt)}>{COPY.slow}</CoachMessage> : null}
         {active ? <TypingIndicator /> : null}
+        {outcome === "rejection" ? (
+          <RejectionOutcome reasons={view.result?.reasons ?? []} time={clockTime(finishedAt)} />
+        ) : null}
+        {verdict !== null ? <VerdictSummary verdict={verdict} time={clockTime(finishedAt)} /> : null}
+        {outdated ? outdatedLine : null}
         {failed ? (
           isNetworkError(query.error) ? (
             <div data-slot="network-error" className="flex flex-col items-start gap-3">
@@ -113,6 +168,8 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
         ) : null}
       </div>
     );
+  } else if (outdated) {
+    body = outdatedLine;
   } else if (failed) {
     body = <LoadFailed onRetry={retry} />;
   } else {

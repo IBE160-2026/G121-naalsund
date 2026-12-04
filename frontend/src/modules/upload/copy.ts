@@ -99,3 +99,54 @@ export const EVIDENCE_COPY = {
   soFar: (n: number) => `${pins(n)} so far`,
   total: (n: number) => pins(n),
 } as const;
+
+const NUMBER_WORDS = [
+  "One",
+  "Two",
+  "Three",
+  "Four",
+  "Five",
+  "Six",
+  "Seven",
+  "Eight",
+  "Nine",
+  "Ten",
+  "Eleven",
+  "Twelve",
+] as const;
+
+/**
+ * "Three": a count that starts a sentence, as a capitalised word for 1–12 (11 reason codes exist);
+ * any other count stays a digit.
+ */
+export function countWord(n: number): string {
+  return Number.isInteger(n) && n >= 1 && n <= NUMBER_WORDS.length ? NUMBER_WORDS[n - 1] : String(n);
+}
+
+const thingsInTheWay = (n: number) => (n === 1 ? "One thing got in the way" : `${countWord(n)} things got in the way`);
+
+/** The parts of the collapsed upload exchange; a missing part is left out. */
+type SystemLineParts = { fileName: string | null; length: string | null; analysedSeconds: number | null };
+
+/** Outcome copy in the thread (Story 3.8, UX-DR34, UX-DR35). Approved as written (D1). */
+export const OUTCOME_COPY = {
+  rejectionTitle: "Cannot analyse",
+  rejectionLead: (n: number) => `I won't guess from this clip. ${thingsInTheWay(n)}:`,
+  /** The guide link on a reason row; without a step number while `/api/config` is not loaded. */
+  guideLink: (step: number | null) => (step === null ? "Filming guide ›" : `Filming guide · step ${step} ›`),
+  filmAgain: "Film again",
+  filmAgainHref: "/swing/new",
+  rejectionFooter: "No result was made. The clip is in your swing library; delete it there if you don't need it.",
+  noFault: "No verified fault found",
+  /** "Clip received · 7-iron_dtl.mov · 3.8 s · analysed in 41 s". */
+  systemLine: ({ fileName, length, analysedSeconds }: SystemLineParts) =>
+    ["Clip received", fileName, length, analysedSeconds === null ? null : `analysed in ${analysedSeconds} s`]
+      .filter((part): part is string => part !== null)
+      .join(" · "),
+  outdated: "This result was made by an older version of AIcoach and can't be shown.",
+  announce: {
+    rejection: (n: number) => `Cannot analyse. ${thingsInTheWay(n)}.`,
+    fault: (label: string, confidence: string | null) => (confidence === null ? `${label}.` : `${label}, ${confidence}.`),
+    noFault: "No verified fault found.",
+  },
+} as const;

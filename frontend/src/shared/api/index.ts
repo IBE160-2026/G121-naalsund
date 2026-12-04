@@ -10,13 +10,16 @@ export type { components, paths } from "./schema";
 
 import type { components } from "./schema";
 
+export type AnalysisResult = components["schemas"]["AnalysisResult"];
 export type AnalysisView = components["schemas"]["AnalysisView"];
 export type ClipUploadOut = components["schemas"]["UploadOut"];
 export type ConfigOut = components["schemas"]["ConfigOut"];
 export type ConsentOut = components["schemas"]["ConsentOut"];
 export type EvidenceItem = components["schemas"]["EvidenceItem"];
+export type FaultItem = components["schemas"]["FaultItem"];
 export type GuideStep = components["schemas"]["GuideStep"];
 export type MeOut = components["schemas"]["MeOut"];
+export type ReasonItem = components["schemas"]["ReasonItem"];
 export type SigninIn = components["schemas"]["SigninIn"];
 export type SignupIn = components["schemas"]["SignupIn"];
 export type StepProgress = components["schemas"]["StepProgress"];

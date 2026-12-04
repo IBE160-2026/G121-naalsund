@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type AnalysisView, type StepProgress, queryKeys } from "@/shared/api";
+import { type AnalysisResult, type AnalysisView, type ReasonItem, type StepProgress, queryKeys } from "@/shared/api";
 import { EvidencePanel, EvidenceProvider } from "@/shared/evidence";
 import { ShellHeaderProvider, useShellHeader } from "@/shared/layout";
 
@@ -63,6 +63,8 @@ const envelope = (code: string, status: number) => json({ error: { code, message
 type Reply = () => Response | Error | Promise<Response>;
 let replies: Reply[];
 let fallback: Reply;
+let configReply: Reply;
+const GUIDE_STEPS = ["view", "position", "distance", "frame-rate", "framing", "one-swing-light"];
 let fetchMock: ReturnType<typeof vi.fn>;
 const calls = () => fetchMock.mock.calls.filter(([url]) => url === URL_).length;
 
@@ -70,7 +72,13 @@ beforeEach(() => {
   notFound.mockReset();
   replies = [];
   fallback = () => json(QUEUED);
+  configReply = () => json({ mock_mode: true, guide_steps: GUIDE_STEPS });
   fetchMock = vi.fn(async (url: string) => {
+    if (url === "/api/config") {
+      const config = await configReply();
+      if (config instanceof Error) throw config;
+      return config;
+    }
     if (url !== URL_) throw new Error(`unexpected ${url}`);
     const settled = await (replies.shift() ?? fallback)();
     if (settled instanceof Error) throw settled;
@@ -366,5 +374,307 @@ describe("SwingThread", () => {
     await tick(0);
     expect(container.querySelector("[data-slot='player-message']")).toBeNull();
     expect(screen.getByText("0 of 5")).toBeTruthy();
+  });
+});
+
+function result(overrides: Partial<AnalysisResult> = {}): AnalysisResult {
+  return {
+    clip: null,
+    clip_checks: [],
+    events: [],
+    evidence: [],
+    faults: [],
+    film_better: [],
+    fps_warning: null,
+    key_frames: [],
+    main_finding: null,
+    measurements: [],
+    observation: null,
+    pose_backend: "mediapipe",
+    reasons: [],
+    rules_hash: "x",
+    schema_version: 1,
+    step_timings: [],
+    ...overrides,
+  };
+}
+
+const FINISHED = new Date(2026, 11, 4, 18, 3, 41, 400).toISOString();
+const REASONS: ReasonItem[] = [
+  { code: "not_dtl", guide_step: "view", label: "Face-on view detected", detail: "I read only down the line, from behind." },
+  { code: "body_out_of_frame", guide_step: "framing", label: "Feet out of frame", detail: "I need the whole body to measure hips." },
+  { code: "fps_below_30", guide_step: "frame-rate", label: "Filmed at 24 fps", detail: "Impact blurs between frames." },
+];
+
+function rejection(reasons: ReasonItem[] = REASONS, overrides: Partial<AnalysisView> = {}): AnalysisView {
+  return view({
+    status: "rejection",
+    started_at: STARTED,
+    finished_at: FINISHED,
+    // The read model falls back to the clip's fps when Pose stopped; the fps line must not show.
+    fps: 24,
+    progress: {
+      steps: steps(["stopped"], ["skipped"], ["skipped"], ["skipped"], ["skipped"]),
+      partial_evidence: [],
+      fps: null,
+      fps_warning: null,
+    },
+    result: result({ reasons }),
+    ...overrides,
+  });
+}
+
+const ALL_DONE = steps(["done"], ["done"], ["done"], ["done"], ["done"]);
+const EARLY_EXTENSION = {
+  key: "early_extension",
+  label: "Early extension",
+  band: "medium" as const,
+  outcome: "verified" as const,
+  chain: [],
+  deciding_measurement: "hip_toward_ball" as const,
+  drill: null,
+  mobility: null,
+};
+
+function finishedResult(overrides: Partial<AnalysisResult> = {}, viewOverrides: Partial<AnalysisView> = {}): AnalysisView {
+  return view({
+    status: "result",
+    started_at: STARTED,
+    finished_at: FINISHED,
+    fps: 119.6,
+    progress: { steps: ALL_DONE, partial_evidence: [], fps: 120, fps_warning: null },
+    result: result({ main_finding: "early_extension", faults: [EARLY_EXTENSION], ...overrides }),
+    ...viewOverrides,
+  });
+}
+
+const thread = () => within(document.querySelector<HTMLElement>("[data-slot='swing-thread']")!);
+const REQUEST = "Ready when you are. Send me one swing, filmed down the line, from behind.";
+
+describe("SwingThread outcome (Story 3.8)", () => {
+  it("on a live rejection: stops polling, folds the exchange into the pill, lists each reason with its guide step, announces once", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    replies = [() => json(QUEUED)];
+    fallback = () => json(rejection());
+    const { container } = renderThread();
+    await tick(0);
+    expect(screen.getByText(REQUEST)).toBeTruthy();
+    await tick();
+    expect(calls()).toBe(2);
+
+    // Typing gone, polling stopped.
+    expect(screen.queryByText("Coach is watching your swing…")).toBeNull();
+    await tick(5000);
+    expect(calls()).toBe(2);
+
+    // One completion announcement in the polite region.
+    expect(announcer().textContent).toBe("Pose stopped. Cannot analyse. Three things got in the way.");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+
+    // The pill replaces the request + echo; Show/Hide expands and folds them in place.
+    expect(screen.queryByText(REQUEST)).toBeNull();
+    expect(screen.queryByText("7-iron_dtl.mov")).toBeNull();
+    expect(screen.getByText("Clip received · 7-iron_dtl.mov · 3.8 s · analysed in 41 s")).toBeTruthy();
+    await act(async () => screen.getByRole("button", { name: "Show" }).click());
+    expect(screen.getByRole("button", { name: "Hide" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText(REQUEST)).toBeTruthy();
+    expect(screen.getByText("7-iron_dtl.mov")).toBeTruthy();
+    await act(async () => screen.getByRole("button", { name: "Hide" }).click());
+    expect(screen.queryByText(REQUEST)).toBeNull();
+
+    // Step log keeps the stopped and pending rows; no fps line on a stopped Pose.
+    expect(container.querySelector("[data-circle='stopped']")).not.toBeNull();
+    expect(container.querySelectorAll("[data-circle='pending']")).toHaveLength(4);
+    expect(container.textContent).not.toMatch(/clean down-the-line clip/);
+
+    // "Cannot analyse", the count line, one row per reason with the guide link.
+    expect(screen.getByRole("heading", { level: 2, name: "Cannot analyse" })).toBeTruthy();
+    expect(screen.getByText("I won't guess from this clip. Three things got in the way:")).toBeTruthy();
+    const rows = container.querySelectorAll<HTMLElement>("[data-slot='rejection-reason']");
+    expect(rows).toHaveLength(3);
+    const expected = [
+      ["Face-on view detected", "I read only down the line, from behind.", "Filming guide · step 1 ›", "/guide/view"],
+      ["Feet out of frame", "I need the whole body to measure hips.", "Filming guide · step 5 ›", "/guide/framing"],
+      ["Filmed at 24 fps", "Impact blurs between frames.", "Filming guide · step 4 ›", "/guide/frame-rate"],
+    ];
+    rows.forEach((row, i) => {
+      const [label, detail, linkText, href] = expected[i];
+      expect(within(row).getByText(label).className).toContain("type-label-strong");
+      expect(within(row).getByText(detail).className).toContain("text-ink-2");
+      const link = within(row).getByRole("link");
+      expect(link.textContent).toBe(linkText);
+      expect(link.getAttribute("href")).toBe(href);
+      expect(link.className).toContain("text-clay");
+    });
+
+    // Film again + footer; no verdict, band or composer.
+    expect(screen.getByRole("link", { name: "Film again" }).getAttribute("href")).toBe("/swing/new");
+    expect(
+      screen.getByText("No result was made. The clip is in your swing library; delete it there if you don't need it."),
+    ).toBeTruthy();
+    expect(container.querySelector("[data-slot='verdict-summary']")).toBeNull();
+    expect(container.querySelector("[data-slot='confidence-band']")).toBeNull();
+    expect(container.querySelector("[data-slot='disabled-composer']")).toBeNull();
+    expect(screen.queryByText("No verified fault found")).toBeNull();
+  });
+
+  it("says 'One thing got in the way:' for one reason", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(rejection([REASONS[2]]));
+    renderThread();
+    await tick(0);
+    expect(screen.getByText("I won't guess from this clip. One thing got in the way:")).toBeTruthy();
+    expect(document.querySelectorAll("[data-slot='rejection-reason']")).toHaveLength(1);
+  });
+
+  it("keeps the guide link without a step number while the config is not loaded", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    configReply = () => envelope("internal_error", 500);
+    fallback = () => json(rejection([REASONS[2]]));
+    renderThread();
+    await tick(0);
+    const link = within(document.querySelector<HTMLElement>("[data-slot='rejection-reason']")!).getByRole("link");
+    expect(link.textContent).toBe("Filming guide ›");
+    expect(link.getAttribute("href")).toBe("/guide/frame-rate");
+  });
+
+  it("on a live result: the main finding's label with its band, announced once as the verdict line", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    replies = [() => json({ ...POSE_DONE, progress: { ...POSE_DONE.progress, steps: steps(["done"], ["done"], ["done"], ["done"], ["running"]) } })];
+    fallback = () => json(finishedResult());
+    const { container } = renderThread();
+    await tick(0);
+    await tick();
+    expect(screen.queryByText("Coach is watching your swing…")).toBeNull();
+    const verdict = container.querySelector<HTMLElement>("[data-slot='verdict-summary']")!;
+    expect(within(verdict).getByText("Early extension").className).toContain("type-fault-name");
+    expect(within(verdict).getByText("confidence: medium")).toBeTruthy();
+    expect(verdict.querySelector("[data-slot='confidence-band']")!.getAttribute("data-level")).toBe("medium");
+    expect(announcer().textContent).toBe("Explanation done. 5 of 5. Early extension, confidence: medium.");
+    expect(screen.queryByText("Cannot analyse")).toBeNull();
+    expect(container.querySelector("[data-slot='disabled-composer']")).toBeNull();
+    expect(screen.getByText("Got it — a clean down-the-line clip at 120 fps. Watching now.")).toBeTruthy();
+    await tick(5000);
+    expect(calls()).toBe(2);
+  });
+
+  it("says 'No verified fault found' and names no fault for no_fault", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(finishedResult({ main_finding: "no_fault", faults: [{ ...EARLY_EXTENSION, outcome: "absent", band: null }] }));
+    const { container } = renderThread();
+    await tick(0);
+    expect(screen.getByText("No verified fault found")).toBeTruthy();
+    expect(screen.queryByText("Early extension")).toBeNull();
+    expect(container.querySelector("[data-slot='confidence-band']")).toBeNull();
+  });
+
+  it("renders no verdict message when the main finding names no fault", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(finishedResult({ main_finding: "sway" }));
+    const { container } = renderThread();
+    await tick(0);
+    expect(container.querySelector("[data-slot='verdict-summary']")).toBeNull();
+    expect(screen.queryByText("No verified fault found")).toBeNull();
+    expect(screen.getByText("Clip received · 7-iron_dtl.mov · 3.8 s · analysed in 41 s")).toBeTruthy();
+  });
+
+  it("shows the fps warning under the fps line during analysis and after the outcome, announced politely once", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const warning = "Filmed at 60 fps — nothing can be rated 'high'.";
+    const running = {
+      ...POSE_DONE,
+      fps: 59.9,
+      fps_warning: warning,
+      progress: { ...POSE_DONE.progress, fps: 60, fps_warning: warning },
+    };
+    replies = [() => json(QUEUED), () => json(running)];
+    fallback = () => json(finishedResult({}, { fps: 59.9, fps_warning: warning }));
+    renderThread();
+    await tick(0);
+    await tick();
+    const fpsText = "Got it — a clean down-the-line clip at 60 fps. Watching now.";
+    const check = () => {
+      const line = thread().getByText(warning).closest("[data-slot='inline-message']")!;
+      expect(line.getAttribute("data-variant")).toBe("warning");
+      expect(line.getAttribute("role")).toBeNull();
+      expect(line.querySelector("[data-slot='inline-message-mark']")!.textContent).toBe("!");
+      // Directly under the fps coach line.
+      const fpsMessage = thread().getByText(fpsText).closest("[data-slot='coach-message']")!;
+      expect(fpsMessage.nextElementSibling).toBe(line);
+    };
+    check();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(announcer().textContent).toBe(`Pose done. 1 of 5. Swing events started. ${fpsText} ${warning}`);
+    await tick();
+    check();
+    expect(thread().getAllByText(warning)).toHaveLength(1);
+    expect(announcer().textContent).not.toContain(warning);
+  });
+
+  it("shows and announces no fps warning on a rejection whose Pose stopped", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const warning = "Filmed at 45 fps — nothing can be rated 'high'.";
+    replies = [() => json(QUEUED)];
+    fallback = () => json(rejection([REASONS[0]], { fps: 45, fps_warning: warning }));
+    const { container } = renderThread();
+    await tick(0);
+    await tick();
+    expect(screen.getByText("Cannot analyse")).toBeTruthy();
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(container.querySelector("[data-slot='inline-message']")).toBeNull();
+    expect(announcer().textContent).toBe("Pose stopped. Cannot analyse. One thing got in the way.");
+  });
+
+  it("leaves the file name and length out of the pill when the clip is gone; Show reveals only the request", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(rejection(REASONS, { clip: null }));
+    const { container } = renderThread();
+    await tick(0);
+    expect(screen.getByText("Clip received · analysed in 41 s")).toBeTruthy();
+    await act(async () => screen.getByRole("button", { name: "Show" }).click());
+    expect(screen.getByText(REQUEST)).toBeTruthy();
+    expect(container.querySelector("[data-slot='player-message']")).toBeNull();
+  });
+
+  it("renders a reopened finished thread directly: one GET, no polling, no announcement", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(finishedResult());
+    renderThread();
+    await tick(0);
+    expect(screen.getByText("Early extension")).toBeTruthy();
+    await tick(5000);
+    expect(calls()).toBe(1);
+    expect(announcer().textContent).toBe("");
+  });
+
+  it("does not announce an outcome reached while away when the thread reopens from the cache", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(rejection());
+    renderThread(false, POSE_DONE);
+    await tick(0);
+    expect(screen.getByText("Cannot analyse")).toBeTruthy();
+    expect(announcer().textContent).toBe("");
+  });
+
+  it("does not fold the exchange for a failed analysis (Story 3.9)", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(view({ status: "failed", started_at: STARTED, finished_at: FINISHED }));
+    const { container } = renderThread();
+    await tick(0);
+    expect(screen.getByText(REQUEST)).toBeTruthy();
+    expect(container.querySelector("[data-slot='collapsed-system-line']")).toBeNull();
+    expect(screen.queryByText("Cannot analyse")).toBeNull();
+  });
+
+  it("shows the outdated line for 409 result_outdated: no load failure, no retry", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => envelope("result_outdated", 409);
+    renderThread();
+    await tick(0);
+    expect(screen.getByText("This result was made by an older version of AIcoach and can't be shown.")).toBeTruthy();
+    expect(screen.queryByText("Couldn't load this. Try again.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    await tick(5000);
+    expect(calls()).toBe(1);
   });
 });

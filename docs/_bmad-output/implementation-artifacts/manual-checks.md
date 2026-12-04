@@ -55,4 +55,8 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 3.7 — Live pin fill-in seen in real time, and visual sign-off — with the mock engine an analysis goes from 0 pins to the result in under one poll, so the browser check showed the mid-analysis state ("3 pins so far", "measuring…") with a mocked `GET /api/analyses/{id}` response; on a slower real run check pins replace placeholders in place, and compare with `mockups/02-upload.svg` / `03-upload-mobile.svg` (screenshots in `screenshots/3-7-evidence-panel-drawer-tray-fill-in/`).
 - 3.7 — Remove verification leftovers when no longer needed — test account `d12-37-…@example.com` (2 clips and analyses) in the dev database.
 
+- 3.8 — Outcome announcements and the collapsed line with a screen reader — with NVDA/VoiceOver on a live analysis, completion is read once ("Cannot analyse. One thing got in the way." or "Early extension, confidence: low."), the Show/Hide button reads its expanded state, and reopening a finished thread reads nothing.
+- 3.8 — Visual sign-off of the outcome views — compare the rejection (desktop and phone) with `mockups/05-other-pages.svg` and the verdict summary/pill with DESIGN.md "Collapsed system line" (screenshots in `screenshots/3-8-outcome-in-thread-rejection-verdict-summary/`); also re-check in the browser that a rejection whose Pose stopped on a 30–59 fps clip shows no fps warning (patched after the browser check, unit-tested only).
+- 3.8 — Remove verification leftovers when no longer needed — test account `d12-38-…@example.com` (3 clips and analyses) in the dev database.
+
 ## Blocked
