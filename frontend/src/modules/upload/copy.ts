@@ -82,3 +82,20 @@ export const NEW_SWING_COPY = {
   /** The accessible name of the hidden file input. */
   inputLabel: "Swing clip",
 } as const;
+
+const pins = (n: number) => (n === 1 ? "1 pin" : `${n} pins`);
+
+/** Evidence panel copy for the swing pages (Story 3.7, UX-DR11, UX-DR12). Approved as written (D1). */
+export const EVIDENCE_COPY = {
+  /** The placeholders, in panel order. */
+  address: "Address frame",
+  impact: "Impact frame",
+  measurement: "Measurement",
+  /** A placeholder's status while the step that fills it runs. */
+  drawing: "drawing lines…",
+  measuring: "measuring…",
+  /** The subtitle: no pins yet; pins while the analysis runs; pins once it has ended. */
+  none: "0 pins · Nothing measured yet.",
+  soFar: (n: number) => `${pins(n)} so far`,
+  total: (n: number) => pins(n),
+} as const;

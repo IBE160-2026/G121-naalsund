@@ -223,6 +223,38 @@ describe("app routes", () => {
     expect(layoutInstant).toBe(false);
   });
 
+  it("composes the Evidence area: the panel on /swing/new and the phone chip in the top bar; none on /account", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const { container } = renderProtected();
+    const aside = await waitFor(() => {
+      const el = container.querySelector("aside[data-slot='evidence']");
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    expect(within(aside).getByText("0 pins · Nothing measured yet.")).toBeTruthy();
+    const chip = container.querySelector("[data-slot='top-bar-right'] [data-slot='evidence-chip']")!;
+    expect(chip.getAttribute("class")?.split(/\s+/)).toContain("md:hidden");
+    cleanup();
+
+    pathname = "/account";
+    window.history.replaceState(null, "", "/account");
+    const account = render(
+      <Providers>
+        <AppLayout>
+          <AccountRoute />
+        </AppLayout>
+      </Providers>,
+    );
+    expect(await screen.findByText("rory@example.com")).toBeTruthy();
+    expect(account.container.querySelector("aside[data-slot='evidence']")).toBeNull();
+    expect(account.container.querySelector("[data-slot='evidence-chip']")).toBeNull();
+  });
+
   it("shows the shell at once and the guard's placeholders inside its <main>", () => {
     meReplies = [];
     fetchMock.mockImplementation((url: string) =>

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { ConfidenceBand } from "@/shared/evidence";
 import { CoachMark } from "@/shared/layout";
 
-import { ConfidenceBand } from "./ConfidenceBand";
 import { HOW_IT_WORKS_COPY as COPY, HOW_IT_WORKS_ID } from "./copy";
 import { CameraDistance } from "./illustrations/CameraDistance";
 import { KeyFrame } from "./illustrations/KeyFrame";

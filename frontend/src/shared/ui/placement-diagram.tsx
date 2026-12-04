@@ -1,10 +1,18 @@
-// The top-down placement diagram on every guide step (UX-DR37; mockups/05-other-pages.svg, step
-// frame). Story 3.7 moves it to `shared/ui` for the Evidence panel. Token classes only; teal only on
+// The top-down placement diagram (UX-DR37; mockups/05-other-pages.svg, step frame): on every guide
+// step and in the Evidence panel before upload (Story 3.7). Token classes only; teal only on
 // the distance text (measured-value colour rule). A `viewBox` and no fixed width: it scales to the
 // column, so it never scrolls a 360px phone sideways.
 import { cn } from "@/lib/utils";
 
-import { PLACEMENT_DIAGRAM_COPY as COPY } from "./copy";
+export const PLACEMENT_DIAGRAM_COPY = {
+  label: "Top-down placement: phone 2.4–3.7 m (8–12 ft) behind the player, at hand height, on the target line",
+  target: "target",
+  phone: "phone",
+  you: "you",
+  distance: "2.4–3.7 m · 8–12 ft",
+} as const;
+
+const COPY = PLACEMENT_DIAGRAM_COPY;
 
 type PlacementDiagramProps = { className?: string };
 

@@ -55,10 +55,5 @@ export const GUIDE_COPY = {
   stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
 } as const;
 
-export const PLACEMENT_DIAGRAM_COPY = {
-  label: "Top-down placement: phone 2.4–3.7 m (8–12 ft) behind the player, at hand height, on the target line",
-  target: "target",
-  phone: "phone",
-  you: "you",
-  distance: "2.4–3.7 m · 8–12 ft",
-} as const;
+// The placement diagram and its copy live in `shared/ui` (Story 3.7); re-exported for guide callers.
+export { PLACEMENT_DIAGRAM_COPY } from "@/shared/ui";

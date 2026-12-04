@@ -50,6 +50,8 @@ type SheetProps = {
    * is never focused on open and Tab then walks the actions in order. Anything else is passed to
    * Base UI's `Dialog.Popup initialFocus`. */
   initialFocus?: PopupInitialFocus | "title";
+  /** Classes for the title (its colour, for example); without it the title is ink. */
+  titleClassName?: string;
   className?: string;
 };
 
@@ -70,6 +72,7 @@ export function Sheet({
   actions,
   busy = false,
   initialFocus,
+  titleClassName,
   className,
 }: SheetProps) {
   const id = useId();
@@ -160,7 +163,7 @@ export function Sheet({
             <Dialog.Title
               ref={titleRef}
               tabIndex={focusTitle ? -1 : undefined}
-              className={cn("type-panel-title text-ink", hideTitle && "sr-only")}
+              className={cn("type-panel-title", titleClassName ?? "text-ink", hideTitle && "sr-only")}
             >
               {title}
             </Dialog.Title>

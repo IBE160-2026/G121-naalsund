@@ -1,8 +1,7 @@
 import { cn } from "@/lib/utils";
+import { ConfidenceBand, EvidencePin } from "@/shared/evidence";
 
-import { ConfidenceBand } from "./ConfidenceBand";
 import { MEASUREMENT_COPY as COPY } from "./copy";
-import { Pin } from "./Pin";
 
 /**
  * The threshold ruler (DESIGN.md): track, teal fill from 0 to the value (7 of 10), an ink tick at the
@@ -47,7 +46,7 @@ export function MeasurementCard({ tone, className }: MeasurementCardProps) {
       )}
     >
       <p className="flex items-center gap-2 type-label-strong text-ink">
-        <Pin n={3} />
+        <EvidencePin n={3} />
         {COPY.name}
       </p>
       <div className={cn("flex flex-col gap-4", paper && "@min-[480px]:flex-row @min-[480px]:items-end @min-[480px]:gap-7")}>

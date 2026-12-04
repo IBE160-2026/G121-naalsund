@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { ConfidenceBand } from "@/shared/evidence";
 import { CoachMark } from "@/shared/layout";
 
-import { ConfidenceBand } from "./ConfidenceBand";
 import { HONESTY_COPY as COPY, WHEN_IT_SAYS_NO_ID } from "./copy";
 import { CrossIcon, LockIcon } from "./icons";
 import { BAND_INNER, BAND_PADDING, SECTION_BODY, SECTION_TITLE } from "./layout";

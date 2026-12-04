@@ -46,12 +46,6 @@ export const MEASUREMENT_COPY = {
   ruler: ["0%", "rule 4%", "10%"],
 } as const;
 
-export const CONFIDENCE_WORD = {
-  high: "confidence: high",
-  medium: "confidence: medium",
-  low: "confidence: low",
-} as const;
-
 export const LEGEND_COPY = {
   title: "The coach talks. The evidence stays pinned.",
   body: "Every number the coach says links to a pin: the measurement, the key frame it came from, and how sure the app is.",

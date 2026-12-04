@@ -2,12 +2,11 @@ import Link from "next/link";
 
 import { cn } from "@/lib/utils";
 import type { GuideStep } from "@/shared/api";
-import { buttonVariants } from "@/shared/ui";
+import { PlacementDiagram, buttonVariants } from "@/shared/ui";
 
 import { GUIDE_COPY, GUIDE_STEP_COPY } from "./copy";
 import { GuideShellHeader } from "./GuideShellHeader";
 import { ACTION_LINK } from "./layout";
-import { PlacementDiagram } from "./PlacementDiagram";
 import { GUIDE_HREF, GUIDE_STEPS, guideStepHref, guideStepNumber, READY_TO_FILM_HREF } from "./slugs";
 import { StepDots } from "./StepDots";
 

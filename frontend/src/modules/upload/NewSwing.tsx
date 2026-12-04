@@ -16,6 +16,7 @@ import {
   useMe,
 } from "@/shared/api";
 import { CoachMessage, DisabledComposer, PlayerMessage } from "@/shared/conversation";
+import { useRegisterEvidence } from "@/shared/evidence";
 import { PageHeader } from "@/shared/layout";
 import { Button, InlineMessage, LoadFailed, Placeholder } from "@/shared/ui";
 
@@ -23,6 +24,8 @@ import { Checklist } from "./Checklist";
 import { readClipInfo } from "./clipInfo";
 import { LIBRARY_HREF, NEW_SWING_COPY as COPY, UPLOAD_COPY } from "./copy";
 import { DropZone } from "./DropZone";
+import { newSwingEvidence } from "./evidence";
+import { HeaderEvidenceChip } from "./HeaderEvidenceChip";
 import { clockTime } from "./format";
 import { precheckClip } from "./precheck";
 import { type ChosenClip, ReadyToSend } from "./ReadyToSend";
@@ -47,6 +50,9 @@ const MIME: Record<string, string> = { mp4: "video/mp4", mov: "video/quicktime" 
 function acceptFor(limits: UploadLimits): string {
   return limits.formats.flatMap((f) => (MIME[f] ? [MIME[f], `.${f}`] : [`.${f}`])).join(",");
 }
+
+/** The pre-upload Evidence model: one object, so registering it never changes identity. */
+const PRE_UPLOAD_EVIDENCE = newSwingEvidence();
 
 const nowClock = () => clockTime(new Date().toISOString());
 
@@ -82,6 +88,7 @@ export function NewSwing() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isDesktop = useIsDesktop();
+  useRegisterEvidence(PRE_UPLOAD_EVIDENCE);
 
   const [coachTime] = useState(nowClock);
   const [phase, setPhaseState] = useState<Phase>({ kind: "idle" });
@@ -117,7 +124,7 @@ export function NewSwing() {
   if (loadError) {
     return (
       <div className="flex min-w-0 flex-1 flex-col gap-6">
-        <PageHeader title={COPY.title} />
+        <PageHeader title={COPY.title} action={<HeaderEvidenceChip />} />
         <LoadFailed
           onRetry={() => {
             void config.refetch();
@@ -130,7 +137,7 @@ export function NewSwing() {
   if (!limits || !me.data) {
     return (
       <div className="flex min-w-0 flex-1 flex-col gap-6">
-        <PageHeader title={COPY.title} />
+        <PageHeader title={COPY.title} action={<HeaderEvidenceChip />} />
         <NewSwingPlaceholders />
       </div>
     );
@@ -213,7 +220,7 @@ export function NewSwing() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-6">
-      <PageHeader title={COPY.title} />
+      <PageHeader title={COPY.title} action={<HeaderEvidenceChip />} />
       <div data-slot="new-swing" className="flex min-w-0 flex-col gap-6">
         <CoachMessage time={coachTime}>
           <div className="flex flex-col gap-4">

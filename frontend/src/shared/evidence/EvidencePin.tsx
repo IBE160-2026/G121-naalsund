@@ -1,10 +1,7 @@
 import { cn } from "@/lib/utils";
 
-/**
- * A teal evidence pin with its number (DESIGN.md Evidence pin). On the landing it is a picture of a
- * pin: plain text, never a control.
- */
-export function Pin({ n, className }: { n: number; className?: string }) {
+/** A teal evidence pin with its number (DESIGN.md Evidence pin): an 18px square, white mono number. */
+export function EvidencePin({ n, className }: { n: number; className?: string }) {
   return (
     <span
       data-slot="pin"

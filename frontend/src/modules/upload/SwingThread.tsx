@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { ApiError, type AnalysisView, isSignedOutError } from "@/shared/api";
 import { CoachMessage, PlayerMessage, PoliteAnnouncer, TypingIndicator } from "@/shared/conversation";
+import { EvidencePeekSpacer, useRegisterEvidence } from "@/shared/evidence";
 import { PageHeader, notFoundOnApi404 } from "@/shared/layout";
 import { Button, InlineMessage, LoadFailed, Placeholder } from "@/shared/ui";
 
 import { UPLOAD_COPY as COPY } from "./copy";
+import { analysisEvidence } from "./evidence";
 import { clockTime, threadDate } from "./format";
+import { HeaderEvidenceChip } from "./HeaderEvidenceChip";
 import { StepLog } from "./StepLogCard";
 import { fpsLine, stepAnnouncements } from "./stepLog";
 import { useAnalysis } from "./useAnalysis";
@@ -70,6 +73,9 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
   const query = useAnalysis(analysisId);
   const view = query.data;
   const announcement = useAnnouncement(view, query.isFetchedAfterMount);
+  // The Evidence panel fills in as polls bring new `partial_evidence`; nothing before the first load.
+  const evidence = useMemo(() => (view ? analysisEvidence(view) : null), [view]);
+  useRegisterEvidence(evidence);
 
   if (query.error) notFoundOnApi404(query.error);
   const failed = query.isError && !isSignedOutError(query.error);
@@ -118,9 +124,11 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
       <PageHeader
         title={view ? threadDate(view.created_at) : COPY.loadingTitle}
         meta={view && isActive(view) ? COPY.analysing : undefined}
+        action={<HeaderEvidenceChip />}
       />
       {body}
       <PoliteAnnouncer message={announcement} />
+      <EvidencePeekSpacer />
     </div>
   );
 }

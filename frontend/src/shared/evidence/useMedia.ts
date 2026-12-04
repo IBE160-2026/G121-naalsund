@@ -1,0 +1,36 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+/** From here the chip opens the drawer instead of the tray. */
+export const MD_QUERY = "(min-width: 768px)";
+/** From here the Evidence panel is a column beside the thread. */
+export const WIDE_QUERY = "(min-width: 1344px)";
+
+function media(query: string): MediaQueryList | null {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
+}
+
+/** Whether `query` matches. The server snapshot (and a browser without matchMedia) is `true`. */
+export function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const list = media(query);
+      if (!list) return () => {};
+      list.addEventListener("change", onChange);
+      return () => list.removeEventListener("change", onChange);
+    },
+    () => media(query)?.matches ?? true,
+    () => true,
+  );
+}
+
+export type EvidenceViewport = "phone" | "drawer" | "wide";
+
+/** <768px: tray; 768–1343px: drawer; ≥1344px: the panel column. */
+export function useEvidenceViewport(): EvidenceViewport {
+  const md = useMedia(MD_QUERY);
+  const wide = useMedia(WIDE_QUERY);
+  if (wide) return "wide";
+  return md ? "drawer" : "phone";
+}

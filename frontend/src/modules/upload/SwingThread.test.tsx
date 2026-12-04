@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type AnalysisView, type StepProgress, queryKeys } from "@/shared/api";
+import { EvidencePanel, EvidenceProvider } from "@/shared/evidence";
 import { ShellHeaderProvider, useShellHeader } from "@/shared/layout";
 
 import { SwingThread } from ".";
@@ -301,6 +302,61 @@ describe("SwingThread", () => {
     expect(screen.getAllByText(", skipped")).toHaveLength(4);
     expect(screen.getByText(", stopped")).toBeTruthy();
     expect(screen.queryByText(", not started")).toBeNull();
+  });
+
+  it("fills the Evidence panel from partial evidence: pins in place, '3 pins so far', measuring…, and the header chip", async () => {
+    fallback = () =>
+      json(
+        view({
+          status: "running",
+          started_at: STARTED,
+          progress: {
+            steps: steps(["done"], ["done"], ["running"]),
+            partial_evidence: [
+              { id: "E1", kind: "key_frame", event: "address", label: "Address frame" },
+              { id: "E2", kind: "key_frame", event: "impact", label: "Impact frame" },
+              { id: "E7", kind: "key_frame", event: "top", label: "Top of backswing" },
+            ],
+            fps: 120,
+            fps_warning: null,
+          },
+        }),
+      );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <EvidenceProvider>
+          <SwingThread analysisId={ID} />
+          <EvidencePanel />
+        </EvidenceProvider>
+      </QueryClientProvider>,
+    );
+    const aside = (await screen.findByRole("complementary", { name: "Evidence" })) as HTMLElement;
+    expect(await within(aside).findByText("3 pins so far")).toBeTruthy();
+    expect(within(aside).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Evidence 1, address frame",
+      "Evidence 2, impact frame",
+      "Evidence 7, top of backswing",
+    ]);
+    expect(aside.querySelector("[data-slot='evidence-placeholder']")!.textContent).toBe("Measurementmeasuring…");
+    expect(container.querySelector("[data-slot='page-header-action'] [data-slot='evidence-chip']")!.textContent).toBe(
+      "Evidence · 3",
+    );
+  });
+
+  it("registers no Evidence before the analysis has loaded", () => {
+    fallback = () => new Promise<Response>(() => {});
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <EvidenceProvider>
+          <SwingThread analysisId={ID} />
+          <EvidencePanel />
+        </EvidenceProvider>
+      </QueryClientProvider>,
+    );
+    expect(container.querySelector("aside")).toBeNull();
+    expect(container.querySelector("[data-slot='evidence-chip']")).toBeNull();
   });
 
   it("omits the clip echo when the clip is gone", async () => {

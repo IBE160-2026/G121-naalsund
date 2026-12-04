@@ -13,9 +13,10 @@ type AppShellProps = {
   children: ReactNode;
   /** Rail / menu recent-swings slot (Epic 5). */
   recentSwings: ReactNode;
-  /** Top-bar right slot (the Evidence chip, later). */
+  /** Top-bar right slot (the Evidence chip). */
   topBarRight: ReactNode;
-  /** Third column at 1344px and wider (the Evidence panel, later); nothing while empty. */
+  /** After the thread column: the Evidence panel, which renders its own 1344px+ `aside` (and its
+   * drawer, tray and peek), or nothing when the page has no evidence. */
   evidence: ReactNode;
 };
 
@@ -72,14 +73,7 @@ export function AppShell({ children, recentSwings, topBarRight, evidence }: AppS
             </div>
           </main>
         </div>
-        {evidence ? (
-          <aside
-            data-slot="evidence"
-            className="sticky top-0 hidden h-dvh w-evidence-width shrink-0 overflow-y-auto min-[1344px]:block"
-          >
-            {evidence}
-          </aside>
-        ) : null}
+        {evidence}
       </div>
       <Sheet open={menuOpen} onOpenChange={setMenuOpen} title={TOP_BAR_COPY.menu} hideTitle>
         <RailContent recentSwings={recentSwings} onNavigate={() => setMenuOpen(false)} />

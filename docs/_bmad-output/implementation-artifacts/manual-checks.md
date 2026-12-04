@@ -50,5 +50,9 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 3.6 — iPhone HEVC `.mov` passes the client check — a clip straight from an iPhone is not refused in the browser (unknown length passes; the server decides).
 - 3.6 — Library-full state with 50 real clips — with 50 clips the drop zone is paper-2, disabled, with the full message and the `/library` link (unit-tested from `/api/me` and from a 409 only).
 - 3.6 — Remove verification leftovers when no longer needed — test account `d12-36-…@example.com` (3 clips and analyses) in the dev database.
+- 3.7 — Evidence tray and peek on a real phone — during an analysis on a phone on the same Wi-Fi (`http://<laptop-ip>:8080`), the peek shows the live pins at the bottom without covering the last message; tapping a pin opens the tray at it; a swipe down on the tray closes it (swipe is unit-tested only with synthetic touch events).
+- 3.7 — Evidence pins and confidence band with a screen reader — with NVDA/VoiceOver, pins read as "Evidence 1, address frame", the drawer/tray announce as dialogs and return focus to the Evidence chip, and a confidence band reads the word only ("confidence: high"), never the bars.
+- 3.7 — Live pin fill-in seen in real time, and visual sign-off — with the mock engine an analysis goes from 0 pins to the result in under one poll, so the browser check showed the mid-analysis state ("3 pins so far", "measuring…") with a mocked `GET /api/analyses/{id}` response; on a slower real run check pins replace placeholders in place, and compare with `mockups/02-upload.svg` / `03-upload-mobile.svg` (screenshots in `screenshots/3-7-evidence-panel-drawer-tray-fill-in/`).
+- 3.7 — Remove verification leftovers when no longer needed — test account `d12-37-…@example.com` (2 clips and analyses) in the dev database.
 
 ## Blocked

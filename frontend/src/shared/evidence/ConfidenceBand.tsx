@@ -1,19 +1,20 @@
 import { cn } from "@/lib/utils";
 
-import { CONFIDENCE_WORD } from "./copy";
+import { type ConfidenceLevel, EVIDENCE_PANEL_COPY } from "./copy";
 
-type Level = keyof typeof CONFIDENCE_WORD;
+const LIT: Record<ConfidenceLevel, number> = { high: 3, medium: 2, low: 1 };
 
-const LIT: Record<Level, number> = { high: 3, medium: 2, low: 1 };
-
-const COLOUR: Record<Level, string> = {
+const COLOUR: Record<ConfidenceLevel, string> = {
   high: "text-confidence-high",
   medium: "text-confidence-medium",
   low: "text-confidence-low",
 };
 
-/** Word + colour + three bars (3/2/1 lit), never colour alone (DESIGN.md Confidence band). */
-export function ConfidenceBand({ level, className }: { level: Level; className?: string }) {
+/**
+ * The confidence band (DESIGN.md Confidence band, UX-DR14): three 4×11px bars (3/2/1 lit) and the
+ * word in the same colour, never colour alone and never a percentage. Screen readers read the word.
+ */
+export function ConfidenceBand({ level, className }: { level: ConfidenceLevel; className?: string }) {
   return (
     <p
       data-slot="confidence-band"
@@ -29,7 +30,7 @@ export function ConfidenceBand({ level, className }: { level: Level; className?:
           />
         ))}
       </span>
-      {CONFIDENCE_WORD[level]}
+      {EVIDENCE_PANEL_COPY.confidence(level)}
     </p>
   );
 }

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type ConfigOut, type MeOut, queryKeys } from "@/shared/api";
 import { installFakeXhr, lastXhr, type FakeXhr } from "@/shared/api/testing/fakeXhr";
+import { EvidencePanel, EvidenceProvider } from "@/shared/evidence";
 
 import { NewSwing } from ".";
 import type { BrowserClipInfo } from "./clipInfo";
@@ -146,6 +147,30 @@ describe("NewSwing", () => {
     expect(container.textContent).not.toMatch(/\bsaved?\b/i);
     expect(input().getAttribute("accept")).toBe("video/mp4,.mp4,video/quicktime,.mov");
     expect(dropZone().querySelector("rect")?.getAttribute("stroke-dasharray")).toBe("7 6");
+  });
+
+  it("registers the pre-upload Evidence: the panel's 0-pins line, the diagram, the placeholders and the header chip", async () => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <EvidenceProvider>
+          <NewSwing />
+          <EvidencePanel />
+        </EvidenceProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Drop your swing clip here");
+    const aside = container.querySelector("aside[data-slot='evidence']") as HTMLElement;
+    expect(within(aside).getByText("0 pins · Nothing measured yet.")).toBeTruthy();
+    expect(within(aside).getByRole("heading", { name: "Where to put the phone" })).toBeTruthy();
+    expect(
+      Array.from(aside.querySelectorAll("[data-slot='evidence-placeholder']")).map((b) => b.textContent),
+    ).toEqual(["Address frame", "Impact frame", "Measurement"]);
+    const chip = container.querySelector("[data-slot='page-header-action'] [data-slot='evidence-chip']")!;
+    expect(chip.textContent).toBe("Evidence · 0");
+    expect(chip.getAttribute("class")?.split(/\s+/)).toEqual(
+      expect.arrayContaining(["hidden", "md:max-[1344px]:inline-flex"]),
+    );
   });
 
   it("builds the drop line from config, not from literals", async () => {

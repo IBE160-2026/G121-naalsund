@@ -67,6 +67,7 @@ describe("Sheet", () => {
     expect(classesOf(handle)).toEqual(expect.arrayContaining(["h-[5px]", "w-10", "bg-hairline"]));
     const title = screen.getByText("Sheet A");
     expect(classesOf(title)).toContain("type-panel-title");
+    expect(classesOf(title)).toContain("text-ink");
     expect(classesOf(title)).not.toContain("sr-only");
     expect(classesOf(screen.getByText("This cannot be undone."))).toContain("text-ink-2");
     const actions = dialog.querySelector("[data-slot='sheet-actions']")!;

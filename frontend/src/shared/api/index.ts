@@ -14,6 +14,7 @@ export type AnalysisView = components["schemas"]["AnalysisView"];
 export type ClipUploadOut = components["schemas"]["UploadOut"];
 export type ConfigOut = components["schemas"]["ConfigOut"];
 export type ConsentOut = components["schemas"]["ConsentOut"];
+export type EvidenceItem = components["schemas"]["EvidenceItem"];
 export type GuideStep = components["schemas"]["GuideStep"];
 export type MeOut = components["schemas"]["MeOut"];
 export type SigninIn = components["schemas"]["SigninIn"];

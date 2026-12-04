@@ -5,6 +5,8 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EvidencePanel, EvidenceProvider, useRegisterEvidence, type EvidenceModel } from "@/shared/evidence";
+
 import { AppShell, PageHeader, RailContent } from ".";
 
 let pathname = "/swing/new";
@@ -140,11 +142,45 @@ describe("AppShell", () => {
     expect(container.querySelector("aside")).toBeNull();
   });
 
-  it("renders the evidence slot at 1344px and wider when filled", () => {
-    const { container } = renderShell(undefined, { evidence: <p>Evidence</p> });
+  it("renders the evidence slot as is, after the thread column (the slot owns its aside)", () => {
+    const { container } = renderShell(undefined, {
+      evidence: (
+        <aside data-slot="evidence" className="hidden min-[1344px]:block">
+          Evidence
+        </aside>
+      ),
+    });
     const aside = container.querySelector("aside[data-slot='evidence']")!;
     expect(aside.textContent).toBe("Evidence");
-    expect(classesOf(aside)).toEqual(expect.arrayContaining(["hidden", "min-[1344px]:block", "w-evidence-width"]));
+    expect(aside.parentElement!.getAttribute("data-slot")).toBe("app-shell");
+    expect(aside.previousElementSibling!.getAttribute("data-slot")).toBe("shell-column");
+    expect(container.querySelectorAll("aside")).toHaveLength(1);
+  });
+
+  it("with the Evidence panel in the slot: no third column until a page registers a model", () => {
+    const model: EvidenceModel = {
+      subtitle: "0 pins · Nothing measured yet.",
+      entries: [{ kind: "placeholder", key: "address", layout: "frame", name: "Address frame" }],
+    };
+    function Page({ register }: { register: boolean }) {
+      useRegisterEvidence(register ? model : null);
+      return <PageHeader title="Account" />;
+    }
+    const shell = (register: boolean) =>
+      withQuery(
+        <EvidenceProvider>
+          <AppShell recentSwings={null} topBarRight={null} evidence={<EvidencePanel />}>
+            <Page register={register} />
+          </AppShell>
+        </EvidenceProvider>,
+      );
+    const { container, rerender } = render(shell(false));
+    expect(container.querySelector("aside")).toBeNull();
+    rerender(shell(true));
+    const aside = container.querySelector("aside[data-slot='evidence']")!;
+    expect(classesOf(aside)).toEqual(expect.arrayContaining(["hidden", "min-[1344px]:block", "w-evidence-width", "sticky"]));
+    rerender(shell(false));
+    expect(container.querySelector("aside")).toBeNull();
   });
 
   it("shows the top bar ≡ with aria-expanded, and the page title and meta as text", async () => {

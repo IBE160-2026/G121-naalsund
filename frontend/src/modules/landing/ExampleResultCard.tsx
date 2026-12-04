@@ -1,10 +1,10 @@
+import { EvidencePin } from "@/shared/evidence";
 import { CoachMark } from "@/shared/layout";
 
 import { EXAMPLE_COPY as COPY } from "./copy";
 import { EvidencePinIcon, LockIcon, SendIcon } from "./icons";
 import { KeyFrame } from "./illustrations/KeyFrame";
 import { MeasurementCard } from "./MeasurementCard";
-import { Pin } from "./Pin";
 
 export const EXAMPLE_LABEL_ID = "example-result-label";
 
@@ -13,7 +13,7 @@ function Frame({ n, caption, label, variant }: { n: number; caption: string; lab
     <figure className="flex min-w-0 flex-col gap-2">
       <div className="relative overflow-hidden rounded-frame">
         <KeyFrame variant={variant} label={label} />
-        <Pin n={n} className="absolute top-2 left-2" />
+        <EvidencePin n={n} className="absolute top-2 left-2" />
       </div>
       <figcaption className="type-frame-label text-ink">{caption}</figcaption>
     </figure>
