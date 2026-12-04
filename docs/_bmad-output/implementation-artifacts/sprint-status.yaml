@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 01:40
-last_updated: 12-05-2026 00:14
+last_updated: 12-05-2026 00:40
 project: AIcoach
 project_key: NOKEY
 tracking_system: file-system
@@ -61,7 +61,7 @@ development_status:
   2-12-tune-thresholds-and-decide-over-the-top-vs-sway-by-2026-12-0: done
   epic-2-retrospective: optional
 
-  epic-3: in-progress
+  epic-3: done
   3-1-read-the-filming-guide-on-a-phone-before-filming: done
   3-2-store-an-uploaded-clip-in-the-swing-library-and-queue-its-an: done
   3-3-run-the-analysis-in-the-background-worker-and-report-progres: done
@@ -70,7 +70,7 @@ development_status:
   3-6-send-a-swing-clip-from-the-new-swing-page-on-desktop-or-phon: done
   3-7-see-the-evidence-panel-drawer-and-tray-fill-in-while-the-swi: done
   3-8-see-the-outcome-in-the-thread-rejection-with-guide-links-or: done
-  3-9-try-again-after-an-analysis-fails-on-our-side: in-progress
+  3-9-try-again-after-an-analysis-fails-on-our-side: done
   epic-3-retrospective: optional
 
   epic-4: backlog
