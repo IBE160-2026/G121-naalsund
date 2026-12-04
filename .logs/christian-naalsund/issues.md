@@ -62,3 +62,6 @@
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — slett den første OpenRouter-nøkkelen (vist i samtalen) på openrouter.ai
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — C: er 95 % full (13 GB ledig): følg med på plassen under kjøringen
 - [ ] 2026-12-04 [story-3-4-gjenoppretting-og-retry](989-2026-12-04-14-48-56-story-3-4-gjenoppretting-og-retry.md) — slett testkontoen d12-34-1796391961481@example.com fra dev-databasen
+- [ ] 2026-12-04 [story-3-5-svingtraad](988-2026-12-04-15-45-39-story-3-5-svingtraad.md) — slett testkontoen d12-35-…@example.com (med klipp og analyser) fra dev-databasen
+- [ ] 2026-12-04 [story-3-5-svingtraad](988-2026-12-04-15-45-39-story-3-5-svingtraad.md) — se «taking longer»-linja i en ekte treg kjøring (bare enhetstestet)
+- [ ] 2026-12-04 [story-3-5-svingtraad](988-2026-12-04-15-45-39-story-3-5-svingtraad.md) — lytt til steg-opplesningene i svingtråden med skjermleser
