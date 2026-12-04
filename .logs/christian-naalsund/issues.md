@@ -65,3 +65,6 @@
 - [ ] 2026-12-04 [story-3-5-svingtraad](988-2026-12-04-15-45-39-story-3-5-svingtraad.md) — slett testkontoen d12-35-…@example.com (med klipp og analyser) fra dev-databasen
 - [ ] 2026-12-04 [story-3-5-svingtraad](988-2026-12-04-15-45-39-story-3-5-svingtraad.md) — se «taking longer»-linja i en ekte treg kjøring (bare enhetstestet)
 - [ ] 2026-12-04 [story-3-5-svingtraad](988-2026-12-04-15-45-39-story-3-5-svingtraad.md) — lytt til steg-opplesningene i svingtråden med skjermleser
+- [ ] 2026-12-04 [story-3-6-new-swing-opplasting](987-2026-12-04-19-23-49-story-3-6-new-swing-opplasting.md) — send et klipp fra en ekte telefon på samme Wi-Fi (native filvelger, HEVC .mov fra iPhone)
+- [ ] 2026-12-04 [story-3-6-new-swing-opplasting](987-2026-12-04-19-23-49-story-3-6-new-swing-opplasting.md) — sjekk bibliotek fullt-tilstanden med 50 ekte klipp
+- [ ] 2026-12-04 [story-3-6-new-swing-opplasting](987-2026-12-04-19-23-49-story-3-6-new-swing-opplasting.md) — slett testkontoen d12-36-…@example.com fra dev-databasen
