@@ -6,6 +6,7 @@ only for a `failed` analysis that still has its clip, else `409 retry_not_allowe
 """
 
 import logging
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from aicoach_engine import SCHEMA_VERSION, AnalysisResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import MESSAGES, ApiError, ErrorCode, not_found
+from app.core.settings import get_settings
 from app.modules.swings import repo
 from app.modules.swings import service as swings_service
 from app.modules.swings.analysis.schemas import AnalysisProgress, AnalysisView, ClipSummary
@@ -22,6 +24,15 @@ log = logging.getLogger("app.swings.analysis")
 
 # Statuses whose stored result the read model shows.
 _RESULT_STATUSES = frozenset({AnalysisStatus.RESULT.value, AnalysisStatus.REJECTION.value})
+
+
+def _is_slow(status: str, started_at: datetime | None) -> bool:
+    """True while `running` for at least `SLOW_ANALYSIS_SECONDS` by the server clock (UX-DR33)."""
+    if status != AnalysisStatus.RUNNING.value or started_at is None:
+        return False
+    if started_at.tzinfo is None:  # SQLite can hand back a naive datetime; it is stored as UTC.
+        started_at = started_at.replace(tzinfo=UTC)
+    return datetime.now(UTC) - started_at >= timedelta(seconds=get_settings().SLOW_ANALYSIS_SECONDS)
 
 
 def _result(stored: dict[str, Any] | None) -> AnalysisResult | None:
@@ -59,6 +70,7 @@ async def get_analysis_view(session: AsyncSession, *, user_id: UUID, analysis_id
         progress=progress,
         fps=fps,
         fps_warning=fps_warning,
+        slow=_is_slow(analysis.status, analysis.started_at),
         result=result,
     )
 

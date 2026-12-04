@@ -246,6 +246,8 @@ export interface components {
             id: string;
             progress: components["schemas"]["AnalysisProgress"];
             result: components["schemas"]["AnalysisResult"] | null;
+            /** Slow */
+            slow: boolean;
             /** Started At */
             started_at: string | null;
             /**

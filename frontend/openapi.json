@@ -276,6 +276,10 @@
               }
             ]
           },
+          "slow": {
+            "title": "Slow",
+            "type": "boolean"
+          },
           "started_at": {
             "anyOf": [
               {
@@ -310,6 +314,7 @@
           "progress",
           "fps",
           "fps_warning",
+          "slow",
           "result"
         ],
         "title": "AnalysisView",

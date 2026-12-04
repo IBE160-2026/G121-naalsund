@@ -42,5 +42,9 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 3.2 — Remove verification leftovers when no longer needed — test account `d12-32-…@example.com` in the dev database if it remains (upload through Caddy from a phone on the same Wi-Fi is covered by Story 3.6).
 - 3.3 — Remove verification leftovers when no longer needed — test account `d12-33-…@example.com` in the dev database if it remains; the live step log is seen in the UI in Story 3.5.
 - 3.4 — Remove verification leftovers when no longer needed — test account `d12-34-…@example.com` in the dev database if it remains; the "Try again" button is seen in the UI in Story 3.9; the 600 s timeout path with the real engine is unverified (only the 1 s stub timeout in `tests/test_analysis_worker.py` is tested) and remains a manual check.
+- 3.5 — Slow line in a real slow run — with an analysis running past `SLOW_ANALYSIS_SECONDS` (180 s), check the thread adds "This is taking longer than it should. I'm still watching." once below the step log, the typing indicator stays and no action is offered (only unit-tested with a backdated `started_at`).
+- 3.5 — Step announcements with a screen reader — open a running thread with NVDA/VoiceOver and check each step change is read once ("Pose done. 1 of 5."), the fps line is read once, focus never moves, and reopening the URL reads no replay.
+- 3.5 — Swing thread on a real phone over plain HTTP, and visual sign-off — open `http://<laptop-ip>:8080/swing/{id}` on a phone on the same Wi-Fi during an analysis; one column, no horizontal scroll, top bar; compare with `mockups/02-upload.svg` / `03-upload-mobile.svg`; screenshots in `screenshots/3-5-watch-coach-analyse-swing-in-thread/`.
+- 3.5 — Remove verification leftovers when no longer needed — test account `d12-35-…@example.com` (with its clips and analyses) in the dev database.
 
 ## Blocked

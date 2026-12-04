@@ -1,0 +1,69 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { CoachMessage, PlayerMessage, PoliteAnnouncer, TypingIndicator, clipLength } from ".";
+
+afterEach(cleanup);
+
+const classesOf = (el: Element) => el.getAttribute("class")?.split(/\s+/) ?? [];
+
+describe("CoachMessage", () => {
+  it("shows the mark, an italic clay 'Coach', the time and a Newsreader body with no bubble", () => {
+    const { container } = render(<CoachMessage time="18:03">Watching now.</CoachMessage>);
+    expect(container.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+    expect(classesOf(screen.getByText("Coach"))).toEqual(expect.arrayContaining(["type-coach-name", "text-clay"]));
+    expect(screen.getByText("18:03")).toBeTruthy();
+    const body = screen.getByText("Watching now.");
+    expect(classesOf(body)).toContain("type-coach-body");
+    expect(classesOf(body)).not.toContain("bg-ink");
+    expect(container.querySelector("[role='status'], [aria-live]")).toBeNull();
+  });
+});
+
+describe("PlayerMessage", () => {
+  it("is right-aligned with 'You · time' above an ink bubble", () => {
+    const { container } = render(<PlayerMessage time="09:05">Hello</PlayerMessage>);
+    const root = container.querySelector("[data-slot='player-message']")!;
+    expect(classesOf(root)).toContain("items-end");
+    expect(screen.getByText("You · 09:05")).toBeTruthy();
+    expect(classesOf(screen.getByText("Hello").parentElement!)).toEqual(
+      expect.arrayContaining(["bg-ink", "max-w-[384px]"]),
+    );
+  });
+
+  it("echoes a clip as file name + length in mono, never fps", () => {
+    const { container } = render(<PlayerMessage time="18:03" echo={{ fileName: "7-iron_dtl.mov", durationMs: 3800 }} />);
+    expect(screen.getByText("7-iron_dtl.mov")).toBeTruthy();
+    expect(classesOf(screen.getByText("3.8 s"))).toContain("type-mono-meta");
+    expect(container.textContent).not.toMatch(/fps/i);
+  });
+
+  it("formats lengths with one decimal", () => {
+    expect(clipLength(3800)).toBe("3.8 s");
+    expect(clipLength(15000)).toBe("15.0 s");
+    expect(clipLength(4049)).toBe("4.0 s");
+  });
+});
+
+describe("TypingIndicator", () => {
+  it("shows the mark, three hidden dots and the italic line, not in a live region", () => {
+    const { container } = render(<TypingIndicator />);
+    const dots = container.querySelector("[data-slot='typing-dots']")!;
+    expect(dots.getAttribute("aria-hidden")).toBe("true");
+    expect(dots.children).toHaveLength(3);
+    expect(classesOf(screen.getByText("Coach is watching your swing…"))).toContain("italic");
+    expect(container.querySelector("[role='status'], [aria-live]")).toBeNull();
+  });
+});
+
+describe("PoliteAnnouncer", () => {
+  it("is one visually hidden polite status region with the latest message", () => {
+    const { rerender } = render(<PoliteAnnouncer message="" />);
+    const region = screen.getByRole("status");
+    expect(region.getAttribute("aria-live")).toBe("polite");
+    expect(classesOf(region)).toContain("sr-only");
+    expect(region.textContent).toBe("");
+    rerender(<PoliteAnnouncer message="Pose done. 1 of 5." />);
+    expect(screen.getByRole("status").textContent).toBe("Pose done. 1 of 5.");
+  });
+});

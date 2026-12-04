@@ -1,6 +1,7 @@
 """`GET /api/analyses/{analysis_id}` (Story 3.3): the read model, privacy, outdated results, the contract."""
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -10,6 +11,7 @@ from sqlalchemy import update
 
 from app.core import db
 from app.core.rules import get_rule_table
+from app.core.settings import get_settings
 from app.export_openapi import render
 from app.modules.swings.models import Analysis
 from tests import swings_stub_engine as stub
@@ -161,6 +163,44 @@ async def test_another_players_or_an_unknown_analysis_is_not_found(
     assert analysis_id not in malformed.text
 
 
+async def test_a_queued_analysis_is_not_slow(player_client: PlayerClient, clip_files: dict[str, Path]) -> None:
+    player = await player_client()
+    analysis_id, _ = await _upload(player, clip_files["mp4_4s"])
+
+    body = (await player.get(f"/api/analyses/{analysis_id}")).json()
+
+    assert body["status"] == "queued" and body["slow"] is False
+
+
+async def test_a_running_analysis_turns_slow_at_the_threshold_by_the_server_clock(
+    player_client: PlayerClient, clip_files: dict[str, Path]
+) -> None:
+    player = await player_client()
+    analysis_id, _ = await _upload(player, clip_files["mp4_4s"])
+
+    threshold = get_settings().SLOW_ANALYSIS_SECONDS
+
+    await _set(analysis_id, status="running", started_at=db.utcnow() - timedelta(seconds=threshold - 5))
+    assert (await player.get(f"/api/analyses/{analysis_id}")).json()["slow"] is False
+
+    await _set(analysis_id, started_at=db.utcnow() - timedelta(seconds=threshold))
+    assert (await player.get(f"/api/analyses/{analysis_id}")).json()["slow"] is True
+
+    await _set(analysis_id, started_at=db.utcnow() - timedelta(seconds=threshold + 720))
+    assert (await player.get(f"/api/analyses/{analysis_id}")).json()["slow"] is True
+
+
+async def test_a_terminal_analysis_is_never_slow(player_client: PlayerClient, clip_files: dict[str, Path]) -> None:
+    player = await player_client()
+    analysis_id, _ = await _upload(player, clip_files["mp4_4s"])
+    long_ago = db.utcnow() - timedelta(hours=1)
+    await _set(analysis_id, status="failed", error="engine_error", started_at=long_ago, finished_at=db.utcnow())
+
+    body = (await player.get(f"/api/analyses/{analysis_id}")).json()
+
+    assert body["status"] == "failed" and body["slow"] is False
+
+
 async def test_signed_out_is_not_authenticated(client: AsyncClient) -> None:
     response = await client.get(f"/api/analyses/{uuid4()}")
     assert response.status_code == 401
@@ -198,8 +238,10 @@ def test_get_analysis_is_in_the_contract() -> None:
     components = schema["components"]["schemas"]
     view = components["AnalysisView"]
     assert set(view["properties"]) == {
-        "id", "status", "created_at", "started_at", "finished_at", "clip", "progress", "fps", "fps_warning", "result",
+        "id", "status", "created_at", "started_at", "finished_at", "clip", "progress", "fps", "fps_warning", "slow",
+        "result",
     }  # fmt: skip
+    assert view["properties"]["slow"]["type"] == "boolean"
     assert set(view["required"]) == set(view["properties"])
     assert view["properties"]["status"]["enum"] == ["queued", "running", "result", "rejection", "failed"]
     assert {"$ref": "#/components/schemas/AnalysisResult"} in view["properties"]["result"]["anyOf"]

@@ -2,4 +2,5 @@
 export const queryKeys = {
   config: ["config"] as const,
   me: ["me"] as const,
+  analysis: (id: string) => ["analysis", id] as const,
 } as const;

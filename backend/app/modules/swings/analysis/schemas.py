@@ -51,6 +51,8 @@ class AnalysisView(ApiModel):
     progress: AnalysisProgress
     fps: int | None
     fps_warning: str | None
+    # Server clock (AR-20): true only while `running` and at least `SLOW_ANALYSIS_SECONDS` since `started_at`.
+    slow: bool
     # Set only for `result` and `rejection`.
     result: AnalysisResult | None
 

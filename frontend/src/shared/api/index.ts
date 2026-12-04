@@ -8,9 +8,11 @@ export type { components, paths } from "./schema";
 
 import type { components } from "./schema";
 
+export type AnalysisView = components["schemas"]["AnalysisView"];
 export type ConfigOut = components["schemas"]["ConfigOut"];
 export type ConsentOut = components["schemas"]["ConsentOut"];
 export type GuideStep = components["schemas"]["GuideStep"];
 export type MeOut = components["schemas"]["MeOut"];
 export type SigninIn = components["schemas"]["SigninIn"];
 export type SignupIn = components["schemas"]["SignupIn"];
+export type StepProgress = components["schemas"]["StepProgress"];
