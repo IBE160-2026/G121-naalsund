@@ -68,3 +68,7 @@
 - [ ] 2026-12-04 [story-3-6-new-swing-opplasting](987-2026-12-04-19-23-49-story-3-6-new-swing-opplasting.md) — send et klipp fra en ekte telefon på samme Wi-Fi (native filvelger, HEVC .mov fra iPhone)
 - [ ] 2026-12-04 [story-3-6-new-swing-opplasting](987-2026-12-04-19-23-49-story-3-6-new-swing-opplasting.md) — sjekk bibliotek fullt-tilstanden med 50 ekte klipp
 - [ ] 2026-12-04 [story-3-6-new-swing-opplasting](987-2026-12-04-19-23-49-story-3-6-new-swing-opplasting.md) — slett testkontoen d12-36-…@example.com fra dev-databasen
+- [ ] 2026-12-04 [story-3-7-evidence-panel](986-2026-12-04-20-13-39-story-3-7-evidence-panel.md) — sjekk Evidence-peek, -brett og sveip ned på en ekte telefon
+- [ ] 2026-12-04 [story-3-7-evidence-panel](986-2026-12-04-20-13-39-story-3-7-evidence-panel.md) — sjekk Evidence-pinner, dialoger og konfidensord med skjermleser
+- [ ] 2026-12-04 [story-3-7-evidence-panel](986-2026-12-04-20-13-39-story-3-7-evidence-panel.md) — se pinnene fylles inn live i en tregere ekte kjøring, og godkjenn visuelt
+- [ ] 2026-12-04 [story-3-7-evidence-panel](986-2026-12-04-20-13-39-story-3-7-evidence-panel.md) — slett testkontoen d12-37-…@example.com fra dev-databasen
