@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CoachMessage, PlayerMessage, PoliteAnnouncer, TypingIndicator, clipLength } from ".";
+import { CoachMessage, DisabledComposer, PlayerMessage, PoliteAnnouncer, TypingIndicator, clipLength } from ".";
 
 afterEach(cleanup);
 
@@ -38,6 +38,40 @@ describe("PlayerMessage", () => {
     expect(container.textContent).not.toMatch(/fps/i);
   });
 
+  it("shows the upload echo with a thumbnail and a 4px clay progress bar, never fps", () => {
+    const { container } = render(
+      <PlayerMessage
+        time="18:03"
+        echo={{ fileName: "swing.MOV", durationMs: 3800, thumbnailUrl: "data:image/jpeg;base64,AAAA", progress: 0.42 }}
+      />,
+    );
+    const thumb = container.querySelector("[data-slot='clip-echo-thumbnail']")!;
+    expect(thumb.querySelector("img")?.getAttribute("src")).toBe("data:image/jpeg;base64,AAAA");
+    expect(classesOf(thumb)).toContain("bg-keyframe-ground");
+    const bar = screen.getByRole("progressbar", { name: "Sending clip" });
+    expect(bar.getAttribute("aria-valuenow")).toBe("42");
+    expect(classesOf(bar)).toEqual(expect.arrayContaining(["h-[4px]", "bottom-0", "absolute"]));
+    expect(classesOf(bar.firstElementChild!)).toContain("bg-clay");
+    expect((bar.firstElementChild as HTMLElement).style.width).toBe("42%");
+    expect(screen.getByText("3.8 s")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/fps/i);
+  });
+
+  it("draws an empty keyframe-ground box when the thumbnail is unknown, and leaves out an unknown length", () => {
+    const { container } = render(
+      <PlayerMessage time="18:03" echo={{ fileName: "hevc.mov", durationMs: null, thumbnailUrl: null }} />,
+    );
+    const thumb = container.querySelector("[data-slot='clip-echo-thumbnail']")!;
+    expect(thumb.querySelector("img")).toBeNull();
+    expect(container.querySelector("[data-slot='clip-echo-length']")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("has no thumbnail slot when the echo has no thumbnail field (the 3.5 thread)", () => {
+    const { container } = render(<PlayerMessage time="18:03" echo={{ fileName: "a.mov", durationMs: 1000 }} />);
+    expect(container.querySelector("[data-slot='clip-echo-thumbnail']")).toBeNull();
+  });
+
   it("formats lengths with one decimal", () => {
     expect(clipLength(3800)).toBe("3.8 s");
     expect(clipLength(15000)).toBe("15.0 s");
@@ -65,5 +99,15 @@ describe("PoliteAnnouncer", () => {
     expect(region.textContent).toBe("");
     rerender(<PoliteAnnouncer message="Pose done. 1 of 5." />);
     expect(screen.getByRole("status").textContent).toBe("Pose done. 1 of 5.");
+  });
+});
+
+describe("DisabledComposer", () => {
+  it("is the one disabled line, not an input", () => {
+    const { container } = render(<DisabledComposer />);
+    const line = screen.getByText("You can ask the coach once the result is ready.");
+    expect(line.getAttribute("aria-disabled")).toBe("true");
+    expect(classesOf(line)).toEqual(expect.arrayContaining(["bg-paper-2", "text-ink-2"]));
+    expect(container.querySelector("input, textarea, button")).toBeNull();
   });
 });

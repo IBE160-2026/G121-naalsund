@@ -326,6 +326,7 @@ export interface components {
             guide_steps: components["schemas"]["GuideStep"][];
             /** Mock Mode */
             mock_mode: boolean;
+            upload: components["schemas"]["UploadLimitsOut"];
         };
         /**
          * ConsentOut
@@ -719,6 +720,20 @@ export interface components {
             display: string;
             /** Value */
             value: number;
+        };
+        /**
+         * UploadLimitsOut
+         * @description The clip upload limits the frontend reads instead of hard-coding them (AR-24).
+         */
+        UploadLimitsOut: {
+            /** Formats */
+            formats: string[];
+            /** Max Clip Seconds */
+            max_clip_seconds: number;
+            /** Max Clips Per Player */
+            max_clips_per_player: number;
+            /** Max Upload Mb */
+            max_upload_mb: number;
         };
         /**
          * UploadOut

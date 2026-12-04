@@ -73,6 +73,11 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
 
+/** Runs the registered unauthorized handler (internal: the upload helper in this folder uses it). */
+export function runUnauthorizedHandler(): void {
+  unauthorizedHandler?.();
+}
+
 /** True when `error` is a 401 that means the browser is signed out. */
 export function isSignedOutError(error: unknown): error is ApiError {
   return error instanceof ApiError && error.status === 401 && SIGNED_OUT_CODES.has(error.code);
@@ -96,7 +101,8 @@ function fillPath(path: string, params?: PathParams): string {
   return filled;
 }
 
-function isEnvelope(body: unknown): body is { error: { code: ErrorCode; message: string } } {
+/** True when `body` is the error envelope `{"error": {"code", "message"}}`. */
+export function isEnvelope(body: unknown): body is { error: { code: ErrorCode; message: string } } {
   if (typeof body !== "object" || body === null || !("error" in body)) return false;
   const error = (body as { error: unknown }).error;
   return (
@@ -139,7 +145,7 @@ export async function apiRequest<T>(method: HttpMethod, path: string, options: R
   });
   if (!response.ok) {
     const error = await toApiError(response);
-    if (options.authRedirect !== false && isSignedOutError(error)) unauthorizedHandler?.();
+    if (options.authRedirect !== false && isSignedOutError(error)) runUnauthorizedHandler();
     throw error;
   }
   if (response.status === 204 || method === "HEAD") return undefined as T;

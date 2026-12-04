@@ -481,12 +481,16 @@
           "mock_mode": {
             "title": "Mock Mode",
             "type": "boolean"
+          },
+          "upload": {
+            "$ref": "#/components/schemas/UploadLimitsOut"
           }
         },
         "required": [
           "mock_mode",
           "consent",
-          "guide_steps"
+          "guide_steps",
+          "upload"
         ],
         "title": "ConfigOut",
         "type": "object"
@@ -1547,6 +1551,38 @@
           "display"
         ],
         "title": "ThresholdValue",
+        "type": "object"
+      },
+      "UploadLimitsOut": {
+        "description": "The clip upload limits the frontend reads instead of hard-coding them (AR-24).",
+        "properties": {
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Formats",
+            "type": "array"
+          },
+          "max_clip_seconds": {
+            "title": "Max Clip Seconds",
+            "type": "integer"
+          },
+          "max_clips_per_player": {
+            "title": "Max Clips Per Player",
+            "type": "integer"
+          },
+          "max_upload_mb": {
+            "title": "Max Upload Mb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "formats",
+          "max_clip_seconds",
+          "max_upload_mb",
+          "max_clips_per_player"
+        ],
+        "title": "UploadLimitsOut",
         "type": "object"
       },
       "UploadOut": {

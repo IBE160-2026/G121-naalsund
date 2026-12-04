@@ -18,6 +18,7 @@ CONSENT = {
 
 REPO_RULES = Path(__file__).resolve().parents[2] / "config" / "rules.yaml"
 GUIDE_STEPS = list(load_rules(REPO_RULES).guide_steps)
+UPLOAD = {"formats": ["mp4", "mov"], "max_clip_seconds": 15, "max_upload_mb": 300, "max_clips_per_player": 50}
 
 
 async def _config(monkeypatch: pytest.MonkeyPatch, mode: str, key: str) -> dict:
@@ -50,14 +51,37 @@ async def test_config_mock_mode(app_env: None, monkeypatch, mode: str, key: str,
         "mock_mode": expected,
         "consent": CONSENT,
         "guide_steps": GUIDE_STEPS,
+        "upload": UPLOAD,
     }
 
 
 async def test_config_is_public_and_holds_mock_mode_and_consent(client: AsyncClient) -> None:
     response = await client.get("/api/config")
     assert response.status_code == 200
-    assert response.json() == {"mock_mode": True, "consent": CONSENT, "guide_steps": GUIDE_STEPS}
-    assert set(ConfigOut.model_fields) == {"mock_mode", "consent", "guide_steps"}
+    assert response.json() == {
+        "mock_mode": True,
+        "consent": CONSENT,
+        "guide_steps": GUIDE_STEPS,
+        "upload": UPLOAD,
+    }
+    assert set(ConfigOut.model_fields) == {"mock_mode", "consent", "guide_steps", "upload"}
+
+
+def test_config_upload_limits_follow_the_settings() -> None:
+    """AR-24: the limits come from `Settings` and `CLIP_EXTENSIONS`, never from a literal in the config."""
+    from app.core.files import CLIP_EXTENSIONS
+    from app.modules.system.service import get_config
+
+    config = get_config(
+        Settings(_env_file=None, LLM_MODE="mock", MAX_CLIP_SECONDS=9, MAX_UPLOAD_MB=120, MAX_CLIPS_PER_PLAYER=3)
+    )
+    assert config.upload.model_dump() == {
+        "formats": ["mp4", "mov"],
+        "max_clip_seconds": 9,
+        "max_upload_mb": 120,
+        "max_clips_per_player": 3,
+    }
+    assert set(config.upload.formats) == set(CLIP_EXTENSIONS)
 
 
 async def test_config_guide_steps_equal_the_rule_table_and_cover_every_reason(client: AsyncClient) -> None:

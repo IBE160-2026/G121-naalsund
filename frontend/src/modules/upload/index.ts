@@ -1,3 +1,4 @@
 // Public surface of the upload slice (src/app imports only this).
+export { NewSwing } from "./NewSwing";
 export { SwingThread } from "./SwingThread";
-export { UPLOAD_COPY } from "./copy";
+export { NEW_SWING_COPY, UPLOAD_COPY } from "./copy";

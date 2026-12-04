@@ -66,8 +66,16 @@ def test_system_routes_are_in_the_contract() -> None:
         "mock_mode": {"title": "Mock Mode", "type": "boolean"},
         "consent": {"$ref": "#/components/schemas/ConsentOut"},
         "guide_steps": {"items": {"$ref": "#/components/schemas/GuideStep"}, "title": "Guide Steps", "type": "array"},
+        "upload": {"$ref": "#/components/schemas/UploadLimitsOut"},
     }
     assert "guide_steps" in components["ConfigOut"]["required"]
+    assert "upload" in components["ConfigOut"]["required"]
+    assert set(components["UploadLimitsOut"]["properties"]) == {
+        "formats",
+        "max_clip_seconds",
+        "max_upload_mb",
+        "max_clips_per_player",
+    }
     assert components["GuideStep"]["type"] == "string"
     assert components["GuideStep"]["enum"] == ["view", "position", "distance", "frame-rate", "framing", "one-swing-light"]
     assert set(components["ConsentOut"]["properties"]) == {"version", "text"}

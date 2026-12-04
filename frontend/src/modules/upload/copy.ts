@@ -1,5 +1,5 @@
 // Swing thread copy (Story 3.5, UX-DR8, UX-DR32, UX-DR33, UX-DR45). Approved as written (D1).
-import type { StepProgress } from "@/shared/api";
+import type { StepProgress, UploadLimits } from "@/shared/api";
 
 export const STEP_NAMES: Record<StepProgress["id"], string> = {
   pose: "Pose",
@@ -39,4 +39,46 @@ export const UPLOAD_COPY = {
     running: (name: string) => `${name} started.`,
     stopped: (name: string) => `${name} stopped.`,
   },
+} as const;
+
+/** Where the library-full message links (Epic 5 builds the page). */
+export const LIBRARY_HREF = "/library";
+
+/** The upload limits the copy is built from (always from `/api/config`, never a literal here). */
+type Limits = UploadLimits;
+
+const formatList = (limits: Limits) => limits.formats.join(" or ");
+
+/** New swing page copy (Story 3.6, UX-DR30, UX-DR31). Approved as written (D1). */
+export const NEW_SWING_COPY = {
+  title: "New swing",
+  dropTitle: "Drop your swing clip here",
+  dropLinePrefix: "or ",
+  chooseFile: "choose a file",
+  dropLineSuffix: (limits: Limits) => ` · ${formatList(limits)} · max ${limits.max_clip_seconds} s`,
+  libraryNote: "Goes into your swing library",
+  libraryDetail: "Stored on the AIcoach server until you delete it. Only you can see it.",
+  guideLink: "Open the full filming guide",
+  checklistLabel: "Before you film",
+  refusal: {
+    format: (limits: Limits) => `I read ${formatList(limits)} files.`,
+    tooLong: (seconds: number, limits: Limits) =>
+      `That clip is ${seconds} s. I can read up to ${limits.max_clip_seconds} s — trim it and send it again.`,
+    tooLongUnknown: (limits: Limits) =>
+      `That clip is longer than ${limits.max_clip_seconds} s. Trim it and send it again.`,
+    noVideo: (limits: Limits) => `I couldn't find a video in that file. Send an ${formatList(limits)} clip.`,
+    tooLarge: (limits: Limits) => `That file is over ${limits.max_upload_mb} MB. Trim it and send it again.`,
+    libraryFull: (limits: Limits) =>
+      `Your swing library is full (${limits.max_clips_per_player} clips). Delete a clip before sending a new one.`,
+    unknown: "Couldn't send that clip. Try again.",
+  },
+  libraryLink: "Go to your swing library",
+  preview: {
+    length: (seconds: number, limits: Limits) => `${seconds.toFixed(1)} s of ${limits.max_clip_seconds} s`,
+    coach: "Looks right. Send it when you're ready.",
+    send: "Send to the coach",
+    chooseDifferent: "Choose a different clip",
+  },
+  /** The accessible name of the hidden file input. */
+  inputLabel: "Swing clip",
 } as const;

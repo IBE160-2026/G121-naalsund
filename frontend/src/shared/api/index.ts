@@ -4,11 +4,14 @@ export type { ClientErrorCode, ErrorCode } from "./client";
 export { queryKeys } from "./queryKeys";
 export { useConfig } from "./useConfig";
 export { useMe } from "./useMe";
+export { UploadNetworkError, uploadClip } from "./upload";
+export type { UploadOptions } from "./upload";
 export type { components, paths } from "./schema";
 
 import type { components } from "./schema";
 
 export type AnalysisView = components["schemas"]["AnalysisView"];
+export type ClipUploadOut = components["schemas"]["UploadOut"];
 export type ConfigOut = components["schemas"]["ConfigOut"];
 export type ConsentOut = components["schemas"]["ConsentOut"];
 export type GuideStep = components["schemas"]["GuideStep"];
@@ -16,3 +19,4 @@ export type MeOut = components["schemas"]["MeOut"];
 export type SigninIn = components["schemas"]["SigninIn"];
 export type SignupIn = components["schemas"]["SignupIn"];
 export type StepProgress = components["schemas"]["StepProgress"];
+export type UploadLimits = components["schemas"]["UploadLimitsOut"];

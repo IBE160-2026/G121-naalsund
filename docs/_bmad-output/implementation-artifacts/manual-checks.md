@@ -46,5 +46,9 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 3.5 — Step announcements with a screen reader — open a running thread with NVDA/VoiceOver and check each step change is read once ("Pose done. 1 of 5."), the fps line is read once, focus never moves, and reopening the URL reads no replay.
 - 3.5 — Swing thread on a real phone over plain HTTP, and visual sign-off — open `http://<laptop-ip>:8080/swing/{id}` on a phone on the same Wi-Fi during an analysis; one column, no horizontal scroll, top bar; compare with `mockups/02-upload.svg` / `03-upload-mobile.svg`; screenshots in `screenshots/3-5-watch-coach-analyse-swing-in-thread/`.
 - 3.5 — Remove verification leftovers when no longer needed — test account `d12-35-…@example.com` (with its clips and analyses) in the dev database.
+- 3.6 — Send a clip from a real phone over plain HTTP — on a phone on the same Wi-Fi open `http://<laptop-ip>:8080/swing/new`, tap "choose a file", pick from the native Photos/Files picker, see the ready-to-send preview, "Send to the coach" opens the thread (setup-guide §6.3).
+- 3.6 — iPhone HEVC `.mov` passes the client check — a clip straight from an iPhone is not refused in the browser (unknown length passes; the server decides).
+- 3.6 — Library-full state with 50 real clips — with 50 clips the drop zone is paper-2, disabled, with the full message and the `/library` link (unit-tested from `/api/me` and from a 409 only).
+- 3.6 — Remove verification leftovers when no longer needed — test account `d12-36-…@example.com` (3 clips and analyses) in the dev database.
 
 ## Blocked

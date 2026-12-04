@@ -3,4 +3,8 @@ export const CONVERSATION_COPY = {
   coach: "Coach",
   you: "You",
   typing: "Coach is watching your swing…",
+  /** The disabled composer line until chat exists (Epic 6). */
+  composerDisabled: "You can ask the coach once the result is ready.",
+  /** The accessible name of the upload progress bar in the clip echo. */
+  sending: "Sending clip",
 } as const;

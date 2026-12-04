@@ -19,12 +19,22 @@ class ConsentOut(ApiModel):
     text: str
 
 
+class UploadLimitsOut(ApiModel):
+    """The clip upload limits the frontend reads instead of hard-coding them (AR-24)."""
+
+    formats: list[str]
+    max_clip_seconds: int
+    max_upload_mb: int
+    max_clips_per_player: int
+
+
 class ConfigOut(ApiModel):
     """Public runtime config. Only fields whose feature exists."""
 
     mock_mode: bool
     consent: ConsentOut
     guide_steps: list[GuideStep]  # type: ignore[valid-type]
+    upload: UploadLimitsOut
 
 
 class HealthOut(ApiModel):
