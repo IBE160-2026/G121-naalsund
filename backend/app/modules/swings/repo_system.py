@@ -5,6 +5,7 @@ this module; `tests/test_architecture.py` asserts it. Request code always goes t
 whose functions are scoped to one `user_id`. No function here commits: the caller does.
 """
 
+from copy import deepcopy
 from datetime import datetime
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -12,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import Uuid, column, null, select, table, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.swings.models import Analysis, AnalysisStatus, Clip
+from app.modules.swings.models import Analysis, AnalysisError, AnalysisStatus, Clip
 
 # The `users` table by name only: a slice never imports another slice's models.
 _users = table("users", column("id", Uuid()))
@@ -105,3 +106,43 @@ async def finish_job(
         .execution_options(synchronize_session=False)
     )
     return ((await session.execute(stmt)).rowcount or 0) > 0  # type: ignore[attr-defined]
+
+
+async def fail_running_on_startup(session: AsyncSession, now: datetime) -> list[tuple[UUID, str | None]]:
+    """At startup, turn every `running` analysis into `failed` / `error='restart'` (AR-16).
+
+    Its `running` step(s) in `progress` become `stopped`, `finished_at=now`, `result` SQL NULL. Each
+    update is conditional on `status='running'`; `queued` rows are untouched. Returns
+    `(analysis_id, stopped_step_id | None)` per row changed (the first step that was running).
+    """
+    rows = (
+        await session.execute(
+            select(Analysis.id, Analysis.progress)
+            .where(Analysis.status == AnalysisStatus.RUNNING.value)
+            .order_by(Analysis.created_at, Analysis.id)
+        )
+    ).all()
+    changed: list[tuple[UUID, str | None]] = []
+    for analysis_id, stored in rows:
+        progress = deepcopy(stored) if isinstance(stored, dict) else {}
+        stopped: str | None = None
+        for step in progress.get("steps") or []:
+            if isinstance(step, dict) and step.get("state") == "running":
+                step["state"] = "stopped"
+                if stopped is None:
+                    stopped = str(step.get("id"))
+        stmt = (
+            update(Analysis)
+            .where(Analysis.id == analysis_id, Analysis.status == AnalysisStatus.RUNNING.value)
+            .values(
+                status=AnalysisStatus.FAILED.value,
+                error=AnalysisError.RESTART.value,
+                result=null(),
+                progress=progress,
+                finished_at=now,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if ((await session.execute(stmt)).rowcount or 0) > 0:  # type: ignore[attr-defined]
+            changed.append((analysis_id, stopped))
+    return changed

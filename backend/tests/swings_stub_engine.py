@@ -274,3 +274,21 @@ def crashing(video_path: str, rules: RuleTable, out_dir: str, on_step: Any) -> A
     on_step("pose", "running", None, [])
     time.sleep(1)  # let the queue's feeder thread deliver the step before the process dies
     os._exit(3)
+
+
+def hanging(video_path: str, rules: RuleTable, out_dir: str, on_step: Any) -> AnalysisResult:
+    """The engine hangs in `pose` (Story 3.4's timeout): only the worker's deadline ends it."""
+    on_step("pose", "running", None, [])
+    _write_key_frames(out_dir)  # scratch exists, so the test sees it removed
+    time.sleep(60)
+    raise AssertionError("not reached: the worker kills the child first")
+
+
+def timing_out(video_path: str, rules: RuleTable, out_dir: str, on_step: Any) -> AnalysisResult:
+    """The engine raises its own `TimeoutError`: an ordinary engine error, not the worker's deadline."""
+    on_step("pose", "running", None, [])
+    raise TimeoutError
+
+
+def warm() -> None:
+    """Submitted to a fresh pool so the child has imported this module before a timed job starts."""

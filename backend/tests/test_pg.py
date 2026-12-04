@@ -243,3 +243,64 @@ async def test_parallel_claims_from_gathered_sessions_never_share_a_job(pg_clien
 
     claimed = await asyncio.gather(claim(), claim())
     assert sorted(map(str, claimed)) == sorted(map(str, queued))
+
+
+async def test_fail_running_on_startup_and_reset_for_retry_on_postgres(pg_client: AsyncClient) -> None:
+    from sqlalchemy import text, update
+
+    from app.modules.swings import repo_system
+    from app.modules.swings.models import AnalysisStatus
+
+    user_id = await _signed_up_user_id(pg_client)
+    other_id = await _signed_up_user_id(pg_client)
+    maker = db.get_sessionmaker()
+    running, queued = uuid.uuid4(), uuid.uuid4()
+    progress = swings_service.initial_progress()
+    progress["steps"][0]["state"] = "done"
+    progress["steps"][1]["state"] = "running"
+    async with maker() as session:
+        for analysis_id in (running, queued):
+            await swings_repo.insert_clip_and_analysis(
+                session, user_id=user_id, clip_id=uuid.uuid4(), analysis_id=analysis_id, original_filename="a.mp4",
+                ext="mp4", size_bytes=1, duration_ms=1000, progress=progress, now=db.utcnow(),
+            )  # fmt: skip
+        await session.execute(
+            update(Analysis)
+            .where(Analysis.id == running)
+            .values(status=AnalysisStatus.RUNNING.value, started_at=db.utcnow(), result={"x": 1})
+        )
+        await session.commit()
+
+    now = db.utcnow()
+    async with maker() as session:
+        failed = await repo_system.fail_running_on_startup(session, now)
+        await session.commit()
+    assert (running, "events") in failed
+    assert queued not in {aid for aid, _ in failed}
+
+    async with maker() as session:
+        row = (await session.scalars(select(Analysis).where(Analysis.id == running))).one()
+        assert row.status == "failed" and row.error == "restart" and row.finished_at == now
+        assert [s["state"] for s in row.progress["steps"]][:3] == ["done", "stopped", "pending"]
+        sql_null = await session.scalar(text("SELECT result IS NULL FROM analyses WHERE id = :id"), {"id": running})
+        assert sql_null is True
+        assert (await session.scalars(select(Analysis.status).where(Analysis.id == queued))).one() == "queued"
+
+    # Retry: another player's call matches nothing; the owner's resets it; a second one matches nothing.
+    async with maker() as session:
+        initial = swings_service.initial_progress()
+        assert not await swings_repo.reset_for_retry(session, user_id=other_id, analysis_id=running, progress=initial)
+        assert await swings_repo.reset_for_retry(session, user_id=user_id, analysis_id=running, progress=initial)
+        await session.commit()
+        assert not await swings_repo.reset_for_retry(session, user_id=user_id, analysis_id=running, progress=initial)
+        assert not await swings_repo.reset_for_retry(session, user_id=user_id, analysis_id=queued, progress=initial)
+        await session.rollback()
+    async with maker() as session:
+        row = (await session.scalars(select(Analysis).where(Analysis.id == running))).one()
+        assert row.status == "queued" and row.error is None and row.started_at is None and row.finished_at is None
+        assert row.progress == swings_service.initial_progress()
+        sql_null = await session.scalar(text("SELECT result IS NULL FROM analyses WHERE id = :id"), {"id": running})
+        assert sql_null is True
+        # Keep the scratch database's queue empty for the claim tests.
+        await session.execute(update(Analysis).where(Analysis.id.in_([running, queued])).values(status="failed"))
+        await session.commit()

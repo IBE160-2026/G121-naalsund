@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, null, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.swings.models import Analysis, AnalysisStatus, Clip, ClipPlayback
@@ -77,3 +77,37 @@ async def get_analysis_with_clip(
     if row is None:
         return None
     return row[0], row[1]
+
+
+async def analysis_exists(session: AsyncSession, *, user_id: UUID, analysis_id: UUID) -> bool:
+    """True when the analysis exists and is the player's."""
+    stmt = select(Analysis.id).where(Analysis.id == analysis_id, Analysis.user_id == user_id)
+    return (await session.scalar(stmt)) is not None
+
+
+async def reset_for_retry(session: AsyncSession, *, user_id: UUID, analysis_id: UUID, progress: dict[str, Any]) -> bool:
+    """Put the player's `failed` analysis that still has its clip back to `queued`, in one UPDATE.
+
+    `progress` becomes the initial one; `result`, `error`, `started_at` and `finished_at` are cleared.
+    False when no row matched (not theirs, unknown, not `failed`, or no clip). The caller commits.
+    """
+    stmt = (
+        update(Analysis)
+        .where(
+            Analysis.id == analysis_id,
+            Analysis.user_id == user_id,
+            Analysis.status == AnalysisStatus.FAILED.value,
+            Analysis.clip_id.is_not(None),
+        )
+        .values(
+            status=AnalysisStatus.QUEUED.value,
+            progress=progress,
+            # SQL NULL, not the JSON `null`.
+            result=null(),
+            error=None,
+            started_at=None,
+            finished_at=None,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return ((await session.execute(stmt)).rowcount or 0) > 0  # type: ignore[attr-defined]

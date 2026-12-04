@@ -1,4 +1,4 @@
-"""Analysis route: `GET /api/analyses/{analysis_id}` (the thread page polls it)."""
+"""Analysis routes: `GET /api/analyses/{analysis_id}` (the thread page polls it) and its retry."""
 
 from typing import Annotated
 from uuid import UUID
@@ -27,3 +27,18 @@ async def get_analysis(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> AnalysisView:
     return await service.get_analysis_view(session, user_id=user.id, analysis_id=analysis_id)
+
+
+@router.post(
+    "/analyses/{analysis_id}/retry",
+    response_model=AnalysisView,
+    responses=error_responses(401, 403, 404, 409, 422, 500),
+    operation_id="retry_analysis",
+)
+async def retry_analysis(
+    analysis_id: UUID,
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> AnalysisView:
+    """Run a `failed` analysis again on its stored clip: it goes back to `queued`."""
+    return await service.retry_analysis(session, user_id=user.id, analysis_id=analysis_id)

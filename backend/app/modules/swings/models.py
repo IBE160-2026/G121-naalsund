@@ -31,9 +31,13 @@ class AnalysisStatus(StrEnum):
 
 
 class AnalysisError(StrEnum):
-    """`analyses.error` of a `failed` analysis (Story 3.4 adds `timeout` and `restart`)."""
+    """`analyses.error` of a `failed` analysis: the engine raised or died (`engine_error`), the job ran
+    past `ANALYSIS_TIMEOUT_SECONDS` (`timeout`), or the backend restarted while it was `running`
+    (`restart`). Free text in the database: no migration."""
 
     ENGINE_ERROR = "engine_error"
+    TIMEOUT = "timeout"
+    RESTART = "restart"
 
 
 def _in(column: str, values: type[StrEnum]) -> str:

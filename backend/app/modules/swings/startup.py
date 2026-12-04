@@ -9,15 +9,19 @@ It walks only `DATA_DIR/users/` and `DATA_DIR/tmp/`, never `DATA_DIR/system/`:
 - `tmp/<name>`: removed unless `<name>` is the UUID of an existing analysis (engine scratch).
 
 A failed delete is logged and skipped; the next start tries again.
+
+Then `fail_running_analyses` (Story 3.4) turns the `running` rows a stopped process left behind into
+`failed` / `restart`, before the worker starts.
 """
 
 import logging
 from pathlib import Path
 from uuid import UUID
 
-from app.core.db import get_sessionmaker
+from app.core.db import get_sessionmaker, utcnow
 from app.core.files import FileStore, get_file_store
 from app.modules.swings import repo_system
+from app.modules.swings.models import AnalysisError
 
 log = logging.getLogger("app.swings")
 
@@ -79,3 +83,29 @@ async def run_startup_sweep() -> None:
         user_ids, clip_ids, analysis_ids = await repo_system.list_ids_for_sweep(session)
     removed = sweep(get_file_store(), user_ids, clip_ids, analysis_ids)
     log.info("event=startup_sweep outcome=done removed=%d", removed)
+
+
+async def fail_running_analyses() -> int:
+    """Turn every analysis left `running` by the last process into `failed` / `restart` (AR-16).
+
+    Runs after the orphan sweep and before the worker starts, so no job of this process is running.
+    Each failed row's engine scratch `tmp/{analysis_id}/` is deleted. A failed delete is only logged:
+    the leftover folder is removed when the analysis is retried (the worker deletes stale scratch at
+    run start) or when the analysis is deleted. Returns how many rows were failed.
+    """
+    async with get_sessionmaker()() as session:
+        failed = await repo_system.fail_running_on_startup(session, utcnow())
+        await session.commit()
+    store = get_file_store()
+    for analysis_id, step in failed:
+        log.warning(
+            "event=analysis_failed analysis_id=%s error=%s step=%s exc=none",
+            analysis_id,
+            AnalysisError.RESTART.value,
+            step or "none",
+        )
+        try:
+            store.delete_tree(store.scratch_dir(analysis_id))
+        except OSError as exc:
+            log.warning("event=analysis_cleanup outcome=failed analysis_id=%s exc=%s", analysis_id, type(exc).__name__)
+    return len(failed)

@@ -1,9 +1,11 @@
-"""Analysis read model: `GET /api/analyses/{analysis_id}` (AR-16).
+"""Analysis read model `GET /api/analyses/{analysis_id}` and retry `POST /api/analyses/{analysis_id}/retry` (AR-16).
 
 Only the player's own analysis is found; another player's or an unknown ID is `404 not_found`.
-A stored result written under another `SCHEMA_VERSION` is `409 result_outdated`.
+A stored result written under another `SCHEMA_VERSION` is `409 result_outdated`. A retry is allowed
+only for a `failed` analysis that still has its clip, else `409 retry_not_allowed`.
 """
 
+import logging
 from typing import Any
 from uuid import UUID
 
@@ -12,8 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import MESSAGES, ApiError, ErrorCode, not_found
 from app.modules.swings import repo
+from app.modules.swings import service as swings_service
 from app.modules.swings.analysis.schemas import AnalysisProgress, AnalysisView, ClipSummary
 from app.modules.swings.models import AnalysisStatus
+
+log = logging.getLogger("app.swings.analysis")
 
 # Statuses whose stored result the read model shows.
 _RESULT_STATUSES = frozenset({AnalysisStatus.RESULT.value, AnalysisStatus.REJECTION.value})
@@ -56,3 +61,17 @@ async def get_analysis_view(session: AsyncSession, *, user_id: UUID, analysis_id
         fps_warning=fps_warning,
         result=result,
     )
+
+
+async def retry_analysis(session: AsyncSession, *, user_id: UUID, analysis_id: UUID) -> AnalysisView:
+    """Reset the player's `failed` analysis back to `queued` (the worker re-runs the stored clip)."""
+    reset = await repo.reset_for_retry(
+        session, user_id=user_id, analysis_id=analysis_id, progress=swings_service.initial_progress()
+    )
+    if not reset:
+        if await repo.analysis_exists(session, user_id=user_id, analysis_id=analysis_id):
+            raise ApiError(409, ErrorCode.RETRY_NOT_ALLOWED, MESSAGES[ErrorCode.RETRY_NOT_ALLOWED])
+        raise not_found()
+    await session.commit()
+    log.info("event=analysis_retried analysis_id=%s", analysis_id)
+    return await get_analysis_view(session, user_id=user_id, analysis_id=analysis_id)

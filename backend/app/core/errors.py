@@ -42,6 +42,7 @@ class ErrorCode(StrEnum):
     CLIP_TOO_LONG = "clip_too_long"
     UPLOAD_TOO_LARGE = "upload_too_large"
     RESULT_OUTDATED = "result_outdated"
+    RETRY_NOT_ALLOWED = "retry_not_allowed"
 
 
 class ErrorBody(BaseModel):
@@ -91,6 +92,7 @@ MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.CLIP_TOO_LONG: "That clip is longer than 15 s. Trim it to one swing and send it again.",
     ErrorCode.UPLOAD_TOO_LARGE: "That file is over 300 MB. Trim it and send it again.",
     ErrorCode.RESULT_OUTDATED: "This result was made by an older version of AIcoach and can't be shown.",
+    ErrorCode.RETRY_NOT_ALLOWED: "This analysis can't be run again. Send the clip as a new swing.",
 }
 
 
@@ -187,7 +189,7 @@ ERROR_RESPONSES: dict[int, dict[str, Any]] = {
     403: _response("CSRF header missing (`csrf_header_missing`)"),
     404: _response("Not found (`not_found`)"),
     405: _response("Method not allowed (`method_not_allowed`)"),
-    409: _response("Conflict (`email_taken`, `library_full`, `result_outdated`)"),
+    409: _response("Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`)"),
     413: _response("Upload too large (`upload_too_large`)"),
     415: _response("Unsupported format (`unsupported_format`)"),
     422: _response(

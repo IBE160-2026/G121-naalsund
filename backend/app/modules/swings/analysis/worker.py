@@ -18,10 +18,18 @@ The `analyses` row is the job. The loop claims the oldest `queued` row with `FOR
 
 An engine exception (anything the pool future raises, `BrokenProcessPool` included) is `failed` with
 `error="engine_error"`: the running step is `stopped`, no result, the scratch deleted, the clip kept.
+
+The engine call has a deadline `ANALYSIS_TIMEOUT_SECONDS` after the claim (`started_at`, on the loop's
+monotonic clock). When it passes, the pool is terminated (killing the child) and a new one-process
+pool is created, and only then is the job written `failed` with `error="timeout"` (same cleanup as an
+engine exception), so a hanging engine never blocks the next job.
+
+Every failure path logs exactly one line,
+`event=analysis_failed analysis_id=<id> error=<code> step=<step id|none> exc=<type name|none>`.
 Logs carry IDs only, never a file name, an email, file contents or an exception message.
 
 Stopping the worker cancels the loop and terminates the pool; a job still running keeps its
-`running` row (Story 3.4's restart rule handles it).
+`running` row, and the next start turns it into `failed`/`restart` (`swings/startup.py`).
 """
 
 import asyncio
@@ -66,6 +74,10 @@ class _NoClip(Exception):
     """The analysis's clip row is gone, so there is nothing to run."""
 
 
+class _Timeout(Exception):
+    """The engine call ran past the job's deadline; the pool was already killed and recreated."""
+
+
 class AnalysisWorker:
     def __init__(
         self,
@@ -75,12 +87,16 @@ class AnalysisWorker:
         *,
         engine_fn: runner.EngineFn = analyse,
         poll_interval: float = 1.0,
+        analysis_timeout: float | None = None,
     ) -> None:
         self._sessionmaker = sessionmaker
         self._store = store
         self._rules = rules
         self._engine_fn = engine_fn
         self._poll_interval = poll_interval
+        self._analysis_timeout = (
+            float(get_settings().ANALYSIS_TIMEOUT_SECONDS) if analysis_timeout is None else analysis_timeout
+        )
         self._pool: ProcessPoolExecutor | None = None
         self._queue: Any = None
         self._task: asyncio.Task[None] | None = None
@@ -141,17 +157,19 @@ class AnalysisWorker:
 
     async def run_once(self) -> bool:
         """Claim and run one job; False when nothing was queued."""
+        # `started_at` and the monotonic clock together: the job's deadline counts from the claim.
         started_at = utcnow()
+        deadline = asyncio.get_running_loop().time() + self._analysis_timeout
         async with self._sessionmaker() as session:
             job = await repo_system.claim_next_queued(session, started_at)
             await session.commit()
         if job is None:
             return False
         log.info("event=analysis_started analysis_id=%s", job.analysis_id)
-        await self._run(job, started_at)
+        await self._run(job, started_at, deadline)
         return True
 
-    async def _run(self, job: repo_system.ClaimedJob, started_at: datetime) -> None:
+    async def _run(self, job: repo_system.ClaimedJob, started_at: datetime, deadline: float) -> None:
         store = self._store
         progress = swings_service.initial_progress()
         scratch = store.scratch_dir(job.analysis_id)
@@ -161,7 +179,7 @@ class AnalysisWorker:
             if job.clip_id is None or job.ext is None:
                 raise _NoClip
             video = store.clip_original(job.user_id, job.clip_id, job.ext)
-            result = await self._run_engine(job.analysis_id, video, scratch, progress)
+            result = await self._run_engine(job.analysis_id, video, scratch, progress, deadline)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - every engine error is `failed`, never a result
@@ -186,26 +204,36 @@ class AnalysisWorker:
         await self._finish(job, started_at, status, result.model_dump(mode="json"), progress, None)
 
     async def _run_engine(
-        self, analysis_id: UUID, video: Path, scratch: Path, progress: dict[str, Any]
+        self, analysis_id: UUID, video: Path, scratch: Path, progress: dict[str, Any], deadline: float
     ) -> AnalysisResult:
         pool, queue = self._ensure_pool()
         concurrent = pool.submit(
             runner.run_engine, self._engine_fn, str(analysis_id), str(video), self._rules, str(scratch)
         )
+        limit = asyncio.timeout_at(deadline)
         try:
-            await self._drain(analysis_id, queue, concurrent, progress)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            # The child may still be running this job: kill it so the next job does not queue behind it.
+            async with limit:
+                try:
+                    await self._drain(analysis_id, queue, concurrent, progress)
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    # The child may still be running this job: kill it so the next job does not queue behind it.
+                    self._shutdown_pool()
+                    raise
+                try:
+                    return await asyncio.wrap_future(concurrent)
+                except BrokenProcessPool:
+                    # The child died: this pool can run nothing more; the next job gets a fresh one.
+                    self._shutdown_pool()
+                    raise
+        except TimeoutError:
+            if not limit.expired():
+                raise  # the engine itself raised a TimeoutError: an ordinary engine error
+            # The deadline passed: kill the child, create the new pool, only then may `failed` be written.
             self._shutdown_pool()
-            raise
-        try:
-            return await asyncio.wrap_future(concurrent)
-        except BrokenProcessPool:
-            # The child died: this pool can run nothing more; the next job gets a fresh one.
-            self._shutdown_pool()
-            raise
+            self._ensure_pool()
+            raise _Timeout from None
 
     async def _drain(
         self, analysis_id: UUID, queue: Any, concurrent: "Future[AnalysisResult]", progress: dict[str, Any]
@@ -269,15 +297,25 @@ class AnalysisWorker:
         scratch: Path,
         keyframes: Path,
     ) -> None:
-        log.warning("event=analysis_failed analysis_id=%s exc=%s", job.analysis_id, type(exc).__name__)
+        timed_out = isinstance(exc, _Timeout)
+        error = AnalysisError.TIMEOUT if timed_out else AnalysisError.ENGINE_ERROR
+        stopped: str | None = None
         for step in progress["steps"]:
             if step["state"] == "running":
                 step["state"] = "stopped"
+                stopped = stopped or step["id"]
+        log.warning(
+            "event=analysis_failed analysis_id=%s error=%s step=%s exc=%s",
+            job.analysis_id,
+            error.value,
+            stopped or "none",
+            "none" if timed_out else type(exc).__name__,
+        )
         try:
             await asyncio.to_thread(self._delete_trees, scratch, keyframes)
         except Exception as cleanup:  # noqa: BLE001 - the startup sweep retries
             log.warning("event=analysis_cleanup outcome=failed analysis_id=%s exc=%s", job.analysis_id, type(cleanup).__name__)
-        await self._finish(job, started_at, AnalysisStatus.FAILED, None, progress, AnalysisError.ENGINE_ERROR.value)
+        await self._finish(job, started_at, AnalysisStatus.FAILED, None, progress, error.value)
 
     async def _finish(
         self,

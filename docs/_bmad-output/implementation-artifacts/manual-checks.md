@@ -41,5 +41,6 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 3.1 — Remove verification leftovers when no longer needed — test account `guide-3-1-…@example.com` in the dev database.
 - 3.2 — Remove verification leftovers when no longer needed — test account `d12-32-…@example.com` in the dev database if it remains (upload through Caddy from a phone on the same Wi-Fi is covered by Story 3.6).
 - 3.3 — Remove verification leftovers when no longer needed — test account `d12-33-…@example.com` in the dev database if it remains; the live step log is seen in the UI in Story 3.5.
+- 3.4 — Remove verification leftovers when no longer needed — test account `d12-34-…@example.com` in the dev database if it remains; the "Try again" button is seen in the UI in Story 3.9; the 600 s timeout path with the real engine is unverified (only the 1 s stub timeout in `tests/test_analysis_worker.py` is tested) and remains a manual check.
 
 ## Blocked

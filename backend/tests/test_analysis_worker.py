@@ -1,4 +1,5 @@
-"""The analysis worker (Story 3.3): claim, run the engine in the spawn pool, progress, terminal write.
+"""The analysis worker (Stories 3.3, 3.4): claim, run the engine in the spawn pool, progress, terminal
+write, the per-job timeout and the unified failure log line.
 
 Every test runs a real one-process spawn pool with a stub engine from `tests/swings_stub_engine.py`
 on SQLite, through `AnalysisWorker.run_once()`.
@@ -69,9 +70,14 @@ def clean_registrations(monkeypatch: pytest.MonkeyPatch) -> None:
 async def make_worker(api_app: FastAPI) -> AsyncIterator[Callable[..., AnalysisWorker]]:
     workers: list[AnalysisWorker] = []
 
-    def make(engine_fn: Callable[..., AnalysisResult]) -> AnalysisWorker:
+    def make(engine_fn: Callable[..., AnalysisResult], *, analysis_timeout: float | None = None) -> AnalysisWorker:
         worker = AnalysisWorker(
-            db.get_sessionmaker(), get_file_store(), get_rule_table(), engine_fn=engine_fn, poll_interval=0.05
+            db.get_sessionmaker(),
+            get_file_store(),
+            get_rule_table(),
+            engine_fn=engine_fn,
+            poll_interval=0.05,
+            analysis_timeout=analysis_timeout,
         )
         workers.append(worker)
         return worker
@@ -119,6 +125,10 @@ def _scratch(analysis_id: UUID) -> Path:
 def _jpegs(user_id: UUID, analysis_id: UUID) -> list[str]:
     folder = _keyframes(user_id, analysis_id)
     return sorted(p.name for p in folder.iterdir()) if folder.exists() else []
+
+
+def _failed_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if "event=analysis_failed" in r.getMessage()]
 
 
 def _finished_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
@@ -241,8 +251,9 @@ async def test_an_engine_exception_is_failed_with_the_running_step_stopped(
     assert (_data() / "users" / str(user_id) / "clips" / str(clip_id) / "original.mp4").is_file()
     assert _jpegs(user_id, analysis_id) == []
     assert not _scratch(analysis_id).exists()
-    failed = [r.getMessage() for r in caplog.records if r.name == LOGGER and "analysis_failed" in r.getMessage()]
-    assert failed == [f"event=analysis_failed analysis_id={analysis_id} exc=StubEngineError"]
+    assert _failed_lines(caplog) == [
+        f"event=analysis_failed analysis_id={analysis_id} error=engine_error step=events exc=StubEngineError"
+    ]
     assert "secret engine message" not in caplog.text and "Private Name" not in caplog.text
     assert len(_finished_lines(caplog)) == 1
 
@@ -489,7 +500,7 @@ async def test_the_started_worker_loop_runs_queued_jobs(
 # --- Lifespan ------------------------------------------------------------------------------------
 
 
-async def test_the_lifespan_starts_the_worker_after_the_sweep_and_stops_it(
+async def test_the_lifespan_fails_running_rows_after_the_sweep_then_starts_the_worker(
     app_env: None, database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from app import main
@@ -506,20 +517,25 @@ async def test_the_lifespan_starts_the_worker_after_the_sweep_and_stops_it(
     async def stop(self: AnalysisWorker) -> None:
         order.append("stop")
 
+    async def fail_running() -> int:
+        order.append("fail_running")
+        return 0
+
     monkeypatch.setattr(main.swings_startup, "run_startup_sweep", sweep)
+    monkeypatch.setattr(main.swings_startup, "fail_running_analyses", fail_running)
     monkeypatch.setattr(worker_module.AnalysisWorker, "start", start)
     monkeypatch.setattr(worker_module.AnalysisWorker, "stop", stop)
 
     app = main.create_app(start_worker=True)
     async with app.router.lifespan_context(app):
-        assert order == ["sweep", "start"]
-    assert order == ["sweep", "start", "stop"]
+        assert order == ["sweep", "fail_running", "start"]
+    assert order == ["sweep", "fail_running", "start", "stop"]
 
     order.clear()
     app = main.create_app(start_worker=False)
     async with app.router.lifespan_context(app):
         pass
-    assert order == ["sweep"]
+    assert order == ["sweep", "fail_running"]
 
 
 def test_initial_progress_has_no_fps_yet() -> None:
@@ -652,3 +668,118 @@ async def test_stop_during_a_job_kills_the_child_and_leaves_the_row_running(
         assert not child.is_alive()
     row = await _row(analysis_id)
     assert row is not None and row.status == "running"
+
+
+# --- The timeout (Story 3.4) ------------------------------------------------------------------------
+
+
+async def test_a_hanging_engine_times_out_after_the_pool_is_replaced(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.modules.swings import repo_system
+
+    caplog.set_level(logging.INFO)
+    user_id, analysis_id, clip_id = await _queue(player_client, fps_clips[120])
+    worker = make_worker(stub.hanging, analysis_timeout=1)
+    # Spawn and import in the child first, so the 1 s deadline measures the engine call, not the start-up.
+    old_pool, _ = worker._ensure_pool()  # noqa: SLF001
+    await asyncio.wait_for(asyncio.wrap_future(old_pool.submit(stub.warm)), 60)
+    old_children = list(old_pool._processes.values())  # noqa: SLF001
+
+    real_finish = repo_system.finish_job
+    pools_at_finish: list[object] = []
+
+    async def spy(*args: Any, **kwargs: Any) -> bool:
+        pools_at_finish.append(worker._pool)  # noqa: SLF001
+        return await real_finish(*args, **kwargs)
+
+    monkeypatch.setattr(repo_system, "finish_job", spy)
+
+    started = asyncio.get_running_loop().time()
+    assert await asyncio.wait_for(worker.run_once(), 30) is True
+    assert asyncio.get_running_loop().time() - started < 15
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "failed" and row.error == "timeout"
+    assert _states(row) == ["stopped", "pending", "pending", "pending", "pending"]
+    assert row.result is None and row.finished_at is not None
+    assert row.clip_id == clip_id
+    assert _jpegs(user_id, analysis_id) == []
+    assert not _scratch(analysis_id).exists()
+    # The new pool existed (and the old one was gone) when the terminal write ran.
+    assert len(pools_at_finish) == 1
+    assert pools_at_finish[0] is not None and pools_at_finish[0] is not old_pool
+    for child in old_children:
+        child.join(10)
+        assert not child.is_alive()
+    assert _failed_lines(caplog) == [
+        f"event=analysis_failed analysis_id={analysis_id} error=timeout step=pose exc=none"
+    ]
+    assert "Private Name" not in caplog.text
+
+
+async def test_the_next_job_after_a_timeout_runs_on_the_new_pool(
+    player_client: PlayerClient, fps_clips: dict[int, Path], make_worker: Callable[..., AnalysisWorker]
+) -> None:
+    _, first, _ = await _queue(player_client, fps_clips[120])
+    _, second, _ = await _queue(player_client, fps_clips[120])
+    worker = make_worker(stub.hanging, analysis_timeout=1)
+
+    assert await asyncio.wait_for(worker.run_once(), 30) is True
+    row = await _row(first)
+    assert row is not None and row.status == "failed" and row.error == "timeout"
+    pool = worker._pool  # noqa: SLF001
+    assert pool is not None
+
+    worker._engine_fn = stub.fault  # noqa: SLF001
+    worker._analysis_timeout = 60  # noqa: SLF001
+    assert await asyncio.wait_for(worker.run_once(), 60) is True
+    row = await _row(second)
+    assert row is not None and row.status == "result"
+    assert worker._pool is pool  # noqa: SLF001
+
+
+async def test_an_engine_timeout_error_is_an_engine_error_and_keeps_the_pool(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    _, analysis_id, _ = await _queue(player_client, fps_clips[120])
+    worker = make_worker(stub.timing_out, analysis_timeout=600)
+    pool, _ = worker._ensure_pool()  # noqa: SLF001
+
+    assert await asyncio.wait_for(worker.run_once(), 60) is True
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "failed" and row.error == "engine_error"
+    assert worker._pool is pool  # noqa: SLF001
+    assert _failed_lines(caplog) == [
+        f"event=analysis_failed analysis_id={analysis_id} error=engine_error step=pose exc=TimeoutError"
+    ]
+
+
+async def test_a_crash_logs_one_failure_line_with_the_stopped_step(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    _, analysis_id, _ = await _queue(player_client, fps_clips[120])
+
+    assert await make_worker(stub.crashing).run_once() is True
+
+    assert _failed_lines(caplog) == [
+        f"event=analysis_failed analysis_id={analysis_id} error=engine_error step=pose exc=BrokenProcessPool"
+    ]
+
+
+async def test_the_default_timeout_comes_from_the_settings(api_app: FastAPI) -> None:
+    worker = AnalysisWorker(db.get_sessionmaker(), get_file_store(), get_rule_table())
+    assert worker._analysis_timeout == get_settings().ANALYSIS_TIMEOUT_SECONDS  # noqa: SLF001

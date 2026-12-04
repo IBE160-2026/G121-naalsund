@@ -544,7 +544,8 @@
           "no_video_stream",
           "clip_too_long",
           "upload_too_large",
-          "result_outdated"
+          "result_outdated",
+          "retry_not_allowed"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -1626,7 +1627,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`)"
           },
           "422": {
             "content": {
@@ -1650,6 +1651,100 @@
           }
         },
         "summary": "Get Analysis",
+        "tags": [
+          "swings"
+        ]
+      }
+    },
+    "/api/analyses/{analysis_id}/retry": {
+      "post": {
+        "description": "Run a `failed` analysis again on its stored clip: it goes back to `queued`.",
+        "operationId": "retry_analysis",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analysis_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Analysis Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "CSRF header missing (`csrf_header_missing`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found (`not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          }
+        },
+        "summary": "Retry Analysis",
         "tags": [
           "swings"
         ]
@@ -1812,7 +1907,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`)"
           },
           "422": {
             "content": {
@@ -1912,7 +2007,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`)"
           },
           "413": {
             "content": {

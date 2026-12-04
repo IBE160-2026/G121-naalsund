@@ -51,6 +51,9 @@ def make_lifespan(*, start_worker: bool) -> Callable[[FastAPI], AbstractAsyncCon
         log.info("event=migrations_done")
         # The orphan sweep runs after the migrations and before any request (AR-15).
         await swings_startup.run_startup_sweep()
+        # Then the jobs a stopped process left `running` become `failed`/`restart`, before the worker
+        # starts, so none of this process's jobs is touched (AR-16). Runs without the worker too.
+        await swings_startup.fail_running_analyses()
         # Then the one analysis worker (AR-16); API tests run without it.
         worker = None
         if start_worker:
