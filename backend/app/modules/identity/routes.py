@@ -31,7 +31,7 @@ async def signup(
 ) -> MeOut:
     created = await service.signup(session, data)
     security.set_session_cookie(response, request, security.create_session_token(created.user_id))
-    return service.me(AuthUser(id=created.user_id, email=created.email))
+    return await service.me(session, AuthUser(id=created.user_id, email=created.email))
 
 
 @router.post(
@@ -49,12 +49,12 @@ async def signin(
 ) -> MeOut:
     signed_in = await service.signin(session, data)
     security.set_session_cookie(response, request, security.create_session_token(signed_in.user_id))
-    return service.me(AuthUser(id=signed_in.user_id, email=signed_in.email))
+    return await service.me(session, AuthUser(id=signed_in.user_id, email=signed_in.email))
 
 
 @router.get("/me", response_model=MeOut, responses=error_responses(401, 500), operation_id="get_me")
-async def get_me(user: CurrentUser) -> MeOut:
-    return service.me(user)
+async def get_me(user: CurrentUser, session: Annotated[AsyncSession, Depends(get_session)]) -> MeOut:
+    return await service.me(session, user)
 
 
 @router.post(

@@ -19,6 +19,7 @@ from app.core.errors import MESSAGES, ApiError, ErrorCode
 from app.modules.identity import repo
 from app.modules.identity.consent import CURRENT_CONSENT, Consent
 from app.modules.identity.schemas import MeOut, SigninIn, SignupIn
+from app.modules.swings import service as swings_service
 
 log = logging.getLogger("app.identity")
 
@@ -122,9 +123,13 @@ async def load_user(session: AsyncSession, user_id: UUID) -> AuthUser | None:
     return AuthUser(id=user.id, email=user.email)
 
 
-def me(user: AuthUser) -> MeOut:
-    """`GET /api/me` for the caller. The counts stay 0 until Epic 3 wires `swings.service`."""
-    return MeOut(email=user.email, analyses_count=0, clips_count=0)
+async def me(session: AsyncSession, user: AuthUser) -> MeOut:
+    """`GET /api/me` for the caller; the library counts come from the swings public interface."""
+    return MeOut(
+        email=user.email,
+        analyses_count=await swings_service.count_analyses(session, user.id),
+        clips_count=await swings_service.count_clips(session, user.id),
+    )
 
 
 def signout(user: AuthUser) -> None:
@@ -138,16 +143,17 @@ def signout(user: AuthUser) -> None:
 async def delete_account(session: AsyncSession, user_id: UUID) -> None:
     """Delete the player's account: commit the `users` delete, then run the post-commit steps (FR-3, AD-8).
 
-    Always allowed: there is no in-progress guard. Child tables join the delete through
-    `ON DELETE CASCADE` in their own migrations.
+    Always allowed: there is no in-progress guard. `clips` and `analyses` go with the `users` row
+    through `ON DELETE CASCADE`; the player's files are purged after the commit.
     """
     await repo.delete_user(session, user_id=user_id)
     await session.commit()
     log.info("event=delete_account outcome=deleted user_id=%s", user_id)
 
     # --- Post-commit steps (run only after the rows are gone) -------------------------------
-    # None yet: no player files exist in Epic 1. Epic 3's upload story adds
-    # `swings.service.purge_user_files(user_id)` here.
+    # The player's files: never raises; a failed delete is logged and swept on the next start.
+    # In a worker thread: removing up to 50 large clips must not block the event loop.
+    await asyncio.to_thread(swings_service.purge_user_files, user_id)
 
 
 async def lock_user(session: AsyncSession, user_id: UUID) -> bool:

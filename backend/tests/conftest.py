@@ -172,3 +172,39 @@ def signup_body(**overrides: object) -> dict[str, object]:
 
 
 MISSING = object()
+
+
+# --- Synthetic upload clips (Story 3.2) -----------------------------------------------------
+
+
+def _ffmpeg(*args: str) -> None:
+    import subprocess
+
+    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", *args], check=True, capture_output=True)
+
+
+@pytest.fixture(scope="session")
+def clip_files(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    """Small ffmpeg-built clips for upload tests: `mp4_4s`, `mov_4s`, `mp4_16s`, `audio_mp4`, `text`.
+
+    Skips when ffmpeg or ffprobe is not on PATH (the upload route needs ffprobe).
+    """
+    import shutil
+
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        pytest.skip("ffmpeg/ffprobe is not on PATH")
+    folder = tmp_path_factory.mktemp("upload-clips")
+    video = ["-f", "lavfi", "-i", "testsrc=s=64x48:r=10", "-c:v", "libx264", "-pix_fmt", "yuv420p"]
+    clips = {
+        "mp4_4s": folder / "a.mp4",
+        "mov_4s": folder / "b.mov",
+        "mp4_16s": folder / "c.mp4",
+        "audio_mp4": folder / "d.mp4",
+        "text": folder / "e.txt",
+    }
+    _ffmpeg(*video, "-t", "4", str(clips["mp4_4s"]))
+    _ffmpeg(*video, "-t", "4", "-f", "mov", str(clips["mov_4s"]))
+    _ffmpeg(*video, "-t", "16", str(clips["mp4_16s"]))
+    _ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "aac", str(clips["audio_mp4"]))
+    clips["text"].write_text("this is not a video\n" * 50, encoding="utf-8")
+    return clips

@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Clip */
+        post: operations["upload_clip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/config": {
         parameters: {
             query?: never;
@@ -143,7 +160,7 @@ export interface components {
          * @description The one list of error codes the API may emit.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing" | "email_invalid" | "password_invalid" | "consent_required" | "consent_outdated" | "email_taken" | "invalid_credentials" | "not_authenticated" | "session_invalid";
+        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing" | "email_invalid" | "password_invalid" | "consent_required" | "consent_outdated" | "email_taken" | "invalid_credentials" | "not_authenticated" | "session_invalid" | "library_full" | "unsupported_format" | "no_video_stream" | "clip_too_long" | "upload_too_large";
         /**
          * ErrorResponse
          * @description The error envelope: `{"error": {"code", "message"}}`.
@@ -167,7 +184,7 @@ export interface components {
         };
         /**
          * MeOut
-         * @description The signed-in player (counts are filled by later epics).
+         * @description The signed-in player and the size of their swing library.
          */
         MeOut: {
             /** Analyses Count */
@@ -215,6 +232,22 @@ export interface components {
              * @default
              */
             password: string;
+        };
+        /**
+         * UploadOut
+         * @description `201` answer of `POST /api/clips`: the queued analysis and the stored clip.
+         */
+        UploadOut: {
+            /**
+             * Analysis Id
+             * Format: uuid
+             */
+            analysis_id: string;
+            /**
+             * Clip Id
+             * Format: uuid
+             */
+            clip_id: string;
         };
     };
     responses: never;
@@ -265,7 +298,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -361,7 +394,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`) */
+            /** @description Conflict (`email_taken`, `library_full`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -370,7 +403,106 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    upload_clip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CSRF header missing (`csrf_header_missing`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (`not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict (`email_taken`, `library_full`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Upload too large (`upload_too_large`) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported format (`unsupported_format`) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`) */
             422: {
                 headers: {
                     [name: string]: unknown;

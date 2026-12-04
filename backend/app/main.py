@@ -19,6 +19,8 @@ from app.core.rules import get_rule_table
 from app.core.settings import get_settings
 from app.modules.identity import service as identity_service
 from app.modules.identity.routes import router as identity_router
+from app.modules.swings import startup as swings_startup
+from app.modules.swings.upload.routes import router as upload_router
 from app.modules.system.routes import router as system_router
 
 log = logging.getLogger("app")
@@ -43,6 +45,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     log.info("event=migrations_start")
     await asyncio.to_thread(run_migrations)
     log.info("event=migrations_done")
+    # The orphan sweep runs after the migrations and before any request (AR-15).
+    await swings_startup.run_startup_sweep()
     try:
         yield
     finally:
@@ -68,6 +72,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestLogMiddleware)
     app.include_router(system_router)
     app.include_router(identity_router)
+    app.include_router(upload_router)
     # `app.core.auth.current_user` loads the caller through the identity slice (core never imports it).
     auth.set_user_loader(identity_service.load_user)
     return app

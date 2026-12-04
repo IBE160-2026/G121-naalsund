@@ -1,7 +1,7 @@
 """`DELETE /api/me` (FR-3, AR-25, AD-8): deletes the account, expires the cookie, auth + CSRF required."""
 
 import logging
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from httpx import AsyncClient
@@ -179,3 +179,26 @@ async def test_lock_user_reports_whether_the_row_exists_and_does_not_commit(play
     assert (await player.delete(ME, headers=CSRF)).status_code == 204
     async with db.get_sessionmaker()() as session:
         assert await service.lock_user(session, user_id) is False
+
+
+async def test_me_counts_come_from_the_swings_library(player_client: PlayerClient) -> None:
+    from app.modules.swings import repo as swings_repo
+    from app.modules.swings import service as swings_service
+
+    player = await player_client()
+    user_id = _user_id(player)
+    before = (await player.get(ME)).json()
+    assert (before["clips_count"], before["analyses_count"]) == (0, 0)
+    async with db.get_sessionmaker()() as session:
+        for _ in range(2):
+            await swings_repo.insert_clip_and_analysis(
+                session, user_id=user_id, clip_id=uuid4(), analysis_id=uuid4(), original_filename="a.mp4",
+                ext="mp4", size_bytes=1, duration_ms=1000, progress=swings_service.initial_progress(), now=db.utcnow(),
+            )  # fmt: skip
+        await session.commit()
+
+    me = (await player.get(ME)).json()
+    assert (me["clips_count"], me["analyses_count"]) == (2, 2)
+    # Sign-in answers with the same counts.
+    signin = await player.post(SIGNIN, json={"email": me["email"], "password": "hunter22"}, headers=CSRF)
+    assert (signin.json()["clips_count"], signin.json()["analyses_count"]) == (2, 2)

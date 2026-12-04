@@ -9,11 +9,14 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.core import db, security
 from app.modules.identity import service
 from app.modules.identity.models import User
+from app.modules.swings import repo as swings_repo
+from app.modules.swings import service as swings_service
+from app.modules.swings.models import Analysis, Clip
 from tests.conftest import CSRF, signup_body
 
 pytestmark = pytest.mark.pg
@@ -90,13 +93,82 @@ async def test_lock_user_makes_a_second_caller_wait_until_the_first_commits(pg_c
             await asyncio.gather(task, return_exceptions=True)
 
 
-async def test_delete_account_on_postgres(pg_client: AsyncClient) -> None:
+async def _counts(user_id: uuid.UUID) -> tuple[int, int, int]:
+    async with db.get_sessionmaker()() as session:
+        users = await session.scalar(select(func.count()).select_from(User).where(User.id == user_id))
+        clips = await session.scalar(select(func.count()).select_from(Clip).where(Clip.user_id == user_id))
+        analyses = await session.scalar(select(func.count()).select_from(Analysis).where(Analysis.user_id == user_id))
+    return users or 0, clips or 0, analyses or 0
+
+
+async def _upload(client: AsyncClient, clip: Path):  # noqa: ANN202
+    return await client.post(
+        "/api/clips", files={"file": ("swing.mp4", clip.read_bytes(), "video/mp4")}, headers=CSRF
+    )
+
+
+async def test_delete_account_on_postgres(pg_client: AsyncClient, clip_files: dict[str, Path]) -> None:
     user_id = await _signed_up_user_id(pg_client)
+    assert (await _upload(pg_client, clip_files["mp4_4s"])).status_code == 201
+    folder = Path(os.environ["DATA_DIR"]) / "users" / str(user_id)
+    assert folder.is_dir()
+    assert await _counts(user_id) == (1, 1, 1)
 
     response = await pg_client.delete("/api/me", headers=CSRF)
 
     assert response.status_code == 204
-    async with db.get_sessionmaker()() as session:
-        count = await session.scalar(select(func.count()).select_from(User).where(User.id == user_id))
-    assert count == 0
+    # The cascade removes the player's clips and analyses with the users row.
+    assert await _counts(user_id) == (0, 0, 0)
+    assert not folder.exists()
     assert (await pg_client.get("/api/me")).status_code == 401
+
+
+async def test_deleting_a_clip_sets_the_analysis_clip_to_null(pg_client: AsyncClient, clip_files: dict[str, Path]) -> None:
+    user_id = await _signed_up_user_id(pg_client)
+    response = await _upload(pg_client, clip_files["mp4_4s"])
+    assert response.status_code == 201
+    clip_id, analysis_id = uuid.UUID(response.json()["clip_id"]), uuid.UUID(response.json()["analysis_id"])
+    async with db.get_sessionmaker()() as session:
+        await session.execute(delete(Clip).where(Clip.id == clip_id))
+        await session.commit()
+        analysis = (await session.scalars(select(Analysis).where(Analysis.id == analysis_id))).one()
+    assert analysis.clip_id is None and analysis.user_id == user_id
+    assert analysis.progress["steps"][0] == {"id": "pose", "state": "pending", "detail": None}
+
+
+async def test_two_concurrent_uploads_at_49_clips_give_201_and_409(
+    pg_client: AsyncClient, clip_files: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.swings.upload import service as upload_service
+
+    # Both uploads pass the count pre-check and the probe before either takes the lock, so the
+    # re-check under `lock_user` is what refuses the second one.
+    barrier = asyncio.Barrier(2)
+    real_probe = upload_service.probe
+
+    async def probe_together(path: Path):  # noqa: ANN202
+        result = await real_probe(path)
+        await asyncio.wait_for(barrier.wait(), timeout=30)
+        return result
+
+    monkeypatch.setattr(upload_service, "probe", probe_together)
+    user_id = await _signed_up_user_id(pg_client)
+    async with db.get_sessionmaker()() as session:
+        for _ in range(49):
+            await swings_repo.insert_clip_and_analysis(
+                session, user_id=user_id, clip_id=uuid.uuid4(), analysis_id=uuid.uuid4(), original_filename="a.mp4",
+                ext="mp4", size_bytes=1, duration_ms=1000, progress=swings_service.initial_progress(),
+                now=db.utcnow(),
+            )  # fmt: skip
+        await session.commit()
+
+    responses = await asyncio.gather(*(_upload(pg_client, clip_files["mp4_4s"]) for _ in range(2)))
+
+    assert sorted(r.status_code for r in responses) == [201, 409]
+    loser = next(r for r in responses if r.status_code == 409)
+    assert loser.json()["error"]["code"] == "library_full"
+    assert await _counts(user_id) == (1, 50, 50)
+    uploads = Path(os.environ["DATA_DIR"]) / "tmp" / "uploads"
+    assert list(uploads.iterdir()) == []
+    stored = list((Path(os.environ["DATA_DIR"]) / "users" / str(user_id) / "clips").iterdir())
+    assert len(stored) == 1

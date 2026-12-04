@@ -79,7 +79,12 @@
           "email_taken",
           "invalid_credentials",
           "not_authenticated",
-          "session_invalid"
+          "session_invalid",
+          "library_full",
+          "unsupported_format",
+          "no_video_stream",
+          "clip_too_long",
+          "upload_too_large"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -125,7 +130,7 @@
         "type": "object"
       },
       "MeOut": {
-        "description": "The signed-in player (counts are filled by later epics).",
+        "description": "The signed-in player and the size of their swing library.",
         "properties": {
           "analyses_count": {
             "title": "Analyses Count",
@@ -197,6 +202,27 @@
         },
         "title": "SignupIn",
         "type": "object"
+      },
+      "UploadOut": {
+        "description": "`201` answer of `POST /api/clips`: the queued analysis and the stored clip.",
+        "properties": {
+          "analysis_id": {
+            "format": "uuid",
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "clip_id": {
+            "format": "uuid",
+            "title": "Clip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "clip_id"
+        ],
+        "title": "UploadOut",
+        "type": "object"
       }
     }
   },
@@ -258,7 +284,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
           },
           "500": {
             "content": {
@@ -363,7 +389,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`)"
+            "description": "Conflict (`email_taken`, `library_full`)"
           },
           "422": {
             "content": {
@@ -373,7 +399,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
           },
           "500": {
             "content": {
@@ -389,6 +415,126 @@
         "summary": "Signup",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/clips": {
+      "post": {
+        "operationId": "upload_clip",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "CSRF header missing (`csrf_header_missing`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found (`not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict (`email_taken`, `library_full`)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Upload too large (`upload_too_large`)"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported format (`unsupported_format`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          }
+        },
+        "summary": "Upload Clip",
+        "tags": [
+          "swings"
         ]
       }
     },

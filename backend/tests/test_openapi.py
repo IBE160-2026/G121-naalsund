@@ -154,3 +154,30 @@ def test_delete_me_is_in_the_contract() -> None:
     for code in ("not_authenticated", "session_invalid"):
         assert code in responses["401"]["description"]
     assert "csrf_header_missing" in responses["403"]["description"]
+
+
+def test_upload_clip_is_in_the_contract() -> None:
+    schema = _schema()
+    assert set(schema["paths"]["/api/clips"]) == {"post"}
+    operation = schema["paths"]["/api/clips"]["post"]
+    assert operation["operationId"] == "upload_clip"
+    body = operation["requestBody"]
+    assert body["required"] is True
+    assert set(body["content"]) == {"multipart/form-data"}
+    form = body["content"]["multipart/form-data"]["schema"]
+    assert form["required"] == ["file"]
+    assert form["properties"] == {"file": {"type": "string", "format": "binary"}}
+    responses = operation["responses"]
+    assert set(responses) == {"201", "401", "403", "404", "409", "413", "415", "422", "500"}
+    assert responses["201"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/UploadOut"
+    assert "library_full" in responses["409"]["description"]
+    assert "upload_too_large" in responses["413"]["description"]
+    assert "unsupported_format" in responses["415"]["description"]
+    for code in ("no_video_stream", "clip_too_long", "validation_error"):
+        assert code in responses["422"]["description"]
+    components = schema["components"]["schemas"]
+    assert set(components["UploadOut"]["properties"]) == {"analysis_id", "clip_id"}
+    assert set(components["UploadOut"]["required"]) == {"analysis_id", "clip_id"}
+    assert set(components["ErrorCode"]["enum"]) >= {
+        "library_full", "unsupported_format", "no_video_stream", "clip_too_long", "upload_too_large",
+    }  # fmt: skip

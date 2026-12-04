@@ -36,6 +36,11 @@ class ErrorCode(StrEnum):
     INVALID_CREDENTIALS = "invalid_credentials"
     NOT_AUTHENTICATED = "not_authenticated"
     SESSION_INVALID = "session_invalid"
+    LIBRARY_FULL = "library_full"
+    UNSUPPORTED_FORMAT = "unsupported_format"
+    NO_VIDEO_STREAM = "no_video_stream"
+    CLIP_TOO_LONG = "clip_too_long"
+    UPLOAD_TOO_LARGE = "upload_too_large"
 
 
 class ErrorBody(BaseModel):
@@ -79,6 +84,11 @@ MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.INVALID_CREDENTIALS: "That email and password don't match.",
     ErrorCode.NOT_AUTHENTICATED: "Sign in to continue.",
     ErrorCode.SESSION_INVALID: "Your session has ended. Sign in again.",
+    ErrorCode.LIBRARY_FULL: "Your swing library is full (50 clips). Delete a clip before sending a new one.",
+    ErrorCode.UNSUPPORTED_FORMAT: "Send an mp4 or mov clip.",
+    ErrorCode.NO_VIDEO_STREAM: "I couldn't find a video in that file. Send an mp4 or mov clip.",
+    ErrorCode.CLIP_TOO_LONG: "That clip is longer than 15 s. Trim it to one swing and send it again.",
+    ErrorCode.UPLOAD_TOO_LARGE: "That file is over 300 MB. Trim it and send it again.",
 }
 
 
@@ -175,10 +185,12 @@ ERROR_RESPONSES: dict[int, dict[str, Any]] = {
     403: _response("CSRF header missing (`csrf_header_missing`)"),
     404: _response("Not found (`not_found`)"),
     405: _response("Method not allowed (`method_not_allowed`)"),
-    409: _response("Conflict (`email_taken`)"),
+    409: _response("Conflict (`email_taken`, `library_full`)"),
+    413: _response("Upload too large (`upload_too_large`)"),
+    415: _response("Unsupported format (`unsupported_format`)"),
     422: _response(
         "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, "
-        "`consent_outdated`)"
+        "`consent_outdated`, `no_video_stream`, `clip_too_long`)"
     ),
     500: _response("Internal error (`internal_error`)"),
     503: _response("Database unavailable (`database_unavailable`)"),

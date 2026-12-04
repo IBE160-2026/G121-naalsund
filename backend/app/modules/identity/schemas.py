@@ -24,7 +24,7 @@ class SignupIn(ApiModel):
 
 
 class MeOut(ApiModel):
-    """The signed-in player (counts are filled by later epics)."""
+    """The signed-in player and the size of their swing library."""
 
     email: str
     analyses_count: int

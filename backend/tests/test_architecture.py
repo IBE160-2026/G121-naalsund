@@ -159,3 +159,66 @@ def test_core_contract_breaks_when_core_imports_a_slice(app_copy: Path) -> None:
     out = _lint_copy(app_copy)
     assert out.returncode != 0, out.stdout + out.stderr
     assert "app.core.sneaky -> app.modules.system.service" in out.stdout, out.stdout
+
+
+# --- Swings slice rules (Story 3.2) -----------------------------------------------------------
+
+APP_DIR = BACKEND_DIR / "app"
+# Cross-user swings functions: only the startup hook and (from Story 3.3) the worker may import them.
+REPO_SYSTEM_IMPORTERS = {"app.modules.swings.startup", "app.modules.swings.analysis.worker"}
+
+
+def _module_imports() -> dict[str, set[str]]:
+    """Every module under `app/` and the absolute module names it imports (`from a import b` adds a and a.b)."""
+    import ast
+
+    found: dict[str, set[str]] = {}
+    for path in APP_DIR.rglob("*.py"):
+        parts = path.relative_to(BACKEND_DIR).with_suffix("").parts
+        module = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+        names: set[str] = set()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                assert node.level == 0, f"{module}: use absolute imports"
+                names.add(node.module)
+                names.update(f"{node.module}.{alias.name}" for alias in node.names)
+        found[module] = names
+    return found
+
+
+def test_repo_system_is_imported_only_by_the_startup_hook_and_the_worker() -> None:
+    importers = {
+        module
+        for module, names in _module_imports().items()
+        if any(n == "app.modules.swings.repo_system" for n in names)
+    }
+    assert importers, "nobody imports repo_system: the startup sweep should"
+    assert importers <= REPO_SYSTEM_IMPORTERS, importers
+
+
+def test_swings_never_imports_coach() -> None:
+    for module, names in _module_imports().items():
+        if module.startswith("app.modules.swings"):
+            assert not [n for n in names if n.startswith("app.modules.coach")], module
+
+
+def test_every_swings_repo_function_takes_a_keyword_required_user_id() -> None:
+    import inspect
+
+    from app.modules.swings import repo
+
+    functions = [f for name, f in inspect.getmembers(repo, inspect.isfunction) if f.__module__ == repo.__name__]
+    assert functions
+    for function in functions:
+        parameter = inspect.signature(function).parameters.get("user_id")
+        assert parameter is not None, function.__name__
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY, function.__name__
+        assert parameter.default is inspect.Parameter.empty, function.__name__
+
+
+def test_the_upload_route_streams_the_body_itself() -> None:
+    names = _module_imports()["app.modules.swings.upload.routes"]
+    for buffered in ("fastapi.UploadFile", "fastapi.Form", "fastapi.File", "starlette.datastructures.UploadFile"):
+        assert buffered not in names, buffered
