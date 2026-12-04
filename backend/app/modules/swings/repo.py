@@ -62,3 +62,18 @@ async def insert_clip_and_analysis(
         )
     )
     await session.flush()
+
+
+async def get_analysis_with_clip(
+    session: AsyncSession, *, user_id: UUID, analysis_id: UUID
+) -> tuple[Analysis, Clip | None] | None:
+    """The player's analysis and its clip (None once the clip is gone); None when it is not theirs."""
+    stmt = (
+        select(Analysis, Clip)
+        .outerjoin(Clip, Clip.id == Analysis.clip_id)
+        .where(Analysis.id == analysis_id, Analysis.user_id == user_id)
+    )
+    row = (await session.execute(stmt)).one_or_none()
+    if row is None:
+        return None
+    return row[0], row[1]

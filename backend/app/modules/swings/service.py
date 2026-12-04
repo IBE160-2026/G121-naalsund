@@ -1,9 +1,11 @@
-"""Swings public interface for other slices: library counts, the account purge and the initial progress.
+"""Swings public interface for other slices: library counts, the account purge, the initial progress
+and the two analysis hooks (`register_explanation_writer`, `register_after_terminal_hook`).
 
 Other slices use only this module. Logs carry IDs only, never a file name, email or file contents.
 """
 
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID
 
@@ -12,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.files import get_file_store
 from app.modules.swings import repo
+from app.modules.swings.analysis.explanation import ExplanationWriter, TemplateExplanationWriter
 
 log = logging.getLogger("app.swings")
 
@@ -31,7 +34,38 @@ def initial_progress() -> dict[str, Any]:
     return {
         "steps": [{"id": step_id, "state": "pending", "detail": None} for step_id in STEP_IDS],
         "partial_evidence": [],
+        "fps": None,
+        "fps_warning": None,
     }
+
+
+# --- Analysis hooks (Story 3.3) ------------------------------------------------------------------
+
+# `hook(analysis_id, user_id, status)`, awaited after a terminal write that matched its row.
+AfterTerminalHook = Callable[[UUID, UUID, str], Awaitable[None]]
+
+_explanation_writer: ExplanationWriter | None = None
+_after_terminal_hooks: list[AfterTerminalHook] = []
+
+
+def register_explanation_writer(writer: ExplanationWriter) -> None:
+    """Replace the explanation writer the worker uses (Epic 4 registers the LLM writer)."""
+    global _explanation_writer
+    _explanation_writer = writer
+
+
+def get_explanation_writer() -> ExplanationWriter:
+    """The registered writer, else the template writer (no database, no network)."""
+    return _explanation_writer if _explanation_writer is not None else TemplateExplanationWriter()
+
+
+def register_after_terminal_hook(hook: AfterTerminalHook) -> None:
+    """Add a hook the worker awaits after each terminal write (Epic 5: the playback transcode)."""
+    _after_terminal_hooks.append(hook)
+
+
+def after_terminal_hooks() -> tuple[AfterTerminalHook, ...]:
+    return tuple(_after_terminal_hooks)
 
 
 def purge_user_files(user_id: UUID) -> None:

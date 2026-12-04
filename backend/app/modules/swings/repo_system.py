@@ -1,19 +1,30 @@
 """Cross-user swings database access (AR-18).
 
-Only the startup hook (`swings/startup.py`) and, from Story 3.3, the worker
-(`swings/analysis/worker.py`) may import this module; `tests/test_architecture.py` asserts it.
-Request code always goes through `repo.py`, whose functions are scoped to one `user_id`.
+Only the startup hook (`swings/startup.py`) and the worker (`swings/analysis/worker.py`) may import
+this module; `tests/test_architecture.py` asserts it. Request code always goes through `repo.py`,
+whose functions are scoped to one `user_id`. No function here commits: the caller does.
 """
 
+from datetime import datetime
+from typing import Any, NamedTuple
 from uuid import UUID
 
-from sqlalchemy import Uuid, column, select, table
+from sqlalchemy import Uuid, column, null, select, table, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.swings.models import Analysis, Clip
+from app.modules.swings.models import Analysis, AnalysisStatus, Clip
 
 # The `users` table by name only: a slice never imports another slice's models.
 _users = table("users", column("id", Uuid()))
+
+
+class ClaimedJob(NamedTuple):
+    """A job the worker just claimed: the analysis, its player and its clip (None once deleted)."""
+
+    analysis_id: UUID
+    user_id: UUID
+    clip_id: UUID | None
+    ext: str | None
 
 
 async def list_ids_for_sweep(session: AsyncSession) -> tuple[set[UUID], set[UUID], set[UUID]]:
@@ -22,3 +33,75 @@ async def list_ids_for_sweep(session: AsyncSession) -> tuple[set[UUID], set[UUID
     clip_ids = set((await session.scalars(select(Clip.id))).all())
     analysis_ids = set((await session.scalars(select(Analysis.id))).all())
     return user_ids, clip_ids, analysis_ids
+
+
+async def claim_next_queued(session: AsyncSession, now: datetime) -> ClaimedJob | None:
+    """Claim the oldest `queued` analysis: one `UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED)`.
+
+    A row another session holds is skipped, so two claimers never get the same job (Postgres;
+    SQLite ignores the lock clause and has one writer anyway). Then one read of the job's clip.
+    """
+    oldest = (
+        select(Analysis.id)
+        .where(Analysis.status == AnalysisStatus.QUEUED.value)
+        .order_by(Analysis.created_at, Analysis.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+        .scalar_subquery()
+    )
+    stmt = (
+        update(Analysis)
+        .where(Analysis.id == oldest, Analysis.status == AnalysisStatus.QUEUED.value)
+        .values(status=AnalysisStatus.RUNNING.value, started_at=now)
+        .returning(Analysis.id)
+        .execution_options(synchronize_session=False)
+    )
+    analysis_id = (await session.execute(stmt)).scalar_one_or_none()
+    if analysis_id is None:
+        return None
+    row = (
+        await session.execute(
+            select(Analysis.user_id, Analysis.clip_id, Clip.ext)
+            .outerjoin(Clip, Clip.id == Analysis.clip_id)
+            .where(Analysis.id == analysis_id)
+        )
+    ).one()
+    return ClaimedJob(analysis_id=analysis_id, user_id=row[0], clip_id=row[1], ext=row[2])
+
+
+async def update_progress(session: AsyncSession, analysis_id: UUID, progress: dict[str, Any]) -> bool:
+    """Write `progress` while the analysis is still `running`; False when it is gone or no longer running."""
+    stmt = (
+        update(Analysis)
+        .where(Analysis.id == analysis_id, Analysis.status == AnalysisStatus.RUNNING.value)
+        .values(progress=progress)
+        .execution_options(synchronize_session=False)
+    )
+    return ((await session.execute(stmt)).rowcount or 0) > 0  # type: ignore[attr-defined]
+
+
+async def finish_job(
+    session: AsyncSession,
+    analysis_id: UUID,
+    *,
+    status: AnalysisStatus,
+    result: dict[str, Any] | None,
+    progress: dict[str, Any],
+    error: str | None,
+    finished_at: datetime,
+) -> bool:
+    """The one terminal write, only while the row is `running`; False when it matched no row."""
+    stmt = (
+        update(Analysis)
+        .where(Analysis.id == analysis_id, Analysis.status == AnalysisStatus.RUNNING.value)
+        .values(
+            status=status.value,
+            # SQL NULL, not the JSON `null`, for "no result".
+            result=result if result is not None else null(),
+            progress=progress,
+            error=error,
+            finished_at=finished_at,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return ((await session.execute(stmt)).rowcount or 0) > 0  # type: ignore[attr-defined]

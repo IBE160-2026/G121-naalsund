@@ -172,3 +172,74 @@ async def test_two_concurrent_uploads_at_49_clips_give_201_and_409(
     assert list(uploads.iterdir()) == []
     stored = list((Path(os.environ["DATA_DIR"]) / "users" / str(user_id) / "clips").iterdir())
     assert len(stored) == 1
+
+
+async def test_two_concurrent_claims_take_two_different_jobs(pg_client: AsyncClient) -> None:
+    from sqlalchemy import update
+
+    from app.modules.swings import repo_system
+    from app.modules.swings.models import AnalysisStatus
+
+    user_id = await _signed_up_user_id(pg_client)
+    maker = db.get_sessionmaker()
+    async with maker() as session:
+        # A scratch database: earlier tests may have left queued rows; take them out of the queue.
+        await session.execute(
+            update(Analysis).where(Analysis.status == AnalysisStatus.QUEUED.value).values(status="failed")
+        )
+        queued = [uuid.uuid4(), uuid.uuid4()]
+        for analysis_id in queued:
+            await swings_repo.insert_clip_and_analysis(
+                session, user_id=user_id, clip_id=uuid.uuid4(), analysis_id=analysis_id, original_filename="a.mp4",
+                ext="mp4", size_bytes=1, duration_ms=1000, progress=swings_service.initial_progress(),
+                now=db.utcnow(),
+            )  # fmt: skip
+        await session.commit()
+
+    async with maker() as a, maker() as b:
+        # Both claims run inside open transactions: the first holds its row lock while the second claims.
+        first = await repo_system.claim_next_queued(a, db.utcnow())
+        second = await asyncio.wait_for(repo_system.claim_next_queued(b, db.utcnow()), timeout=5)
+        await a.commit()
+        await b.commit()
+    assert first is not None and second is not None
+    assert {first.analysis_id, second.analysis_id} == set(queued)
+    assert first.ext == "mp4" and first.user_id == user_id
+
+    async with maker() as c:
+        assert await repo_system.claim_next_queued(c, db.utcnow()) is None
+        await c.rollback()
+        statuses = (await c.scalars(select(Analysis.status).where(Analysis.id.in_(queued)))).all()
+    assert sorted(statuses) == ["running", "running"]
+
+
+async def test_parallel_claims_from_gathered_sessions_never_share_a_job(pg_client: AsyncClient) -> None:
+    from sqlalchemy import update
+
+    from app.modules.swings import repo_system
+    from app.modules.swings.models import AnalysisStatus
+
+    user_id = await _signed_up_user_id(pg_client)
+    maker = db.get_sessionmaker()
+    async with maker() as session:
+        await session.execute(
+            update(Analysis).where(Analysis.status == AnalysisStatus.QUEUED.value).values(status="failed")
+        )
+        queued = [uuid.uuid4(), uuid.uuid4()]
+        for analysis_id in queued:
+            await swings_repo.insert_clip_and_analysis(
+                session, user_id=user_id, clip_id=uuid.uuid4(), analysis_id=analysis_id, original_filename="a.mp4",
+                ext="mp4", size_bytes=1, duration_ms=1000, progress=swings_service.initial_progress(),
+                now=db.utcnow(),
+            )  # fmt: skip
+        await session.commit()
+
+    async def claim() -> uuid.UUID | None:
+        async with maker() as s:
+            job = await repo_system.claim_next_queued(s, db.utcnow())
+            await asyncio.sleep(0.2)  # hold the lock while the other claimer runs
+            await s.commit()
+        return job.analysis_id if job is not None else None
+
+    claimed = await asyncio.gather(claim(), claim())
+    assert sorted(map(str, claimed)) == sorted(map(str, queued))

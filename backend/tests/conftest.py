@@ -86,7 +86,8 @@ async def _app_for(database_url: str, monkeypatch: pytest.MonkeyPatch) -> AsyncI
     _reset_caches()
     from app.main import create_app
 
-    app = create_app()
+    # The analysis worker has its own tests: API tests never spawn engines.
+    app = create_app(start_worker=False)
     async with app.router.lifespan_context(app):
         yield app
     _reset_caches()

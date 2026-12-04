@@ -4,6 +4,8 @@ Paths are built from UUIDs and a validated extension only, never from a client f
 
 - clip: `users/{user_id}/clips/{clip_id}/original.{mp4|mov}`
 - temp upload: `tmp/uploads/{uuid4}.part`
+- analysis: `users/{user_id}/analyses/{analysis_id}/`, key frames in its `keyframes/{event}.jpg`
+- engine scratch: `tmp/{analysis_id}/`
 
 FileStore only ever touches `DATA_DIR/users/` and `DATA_DIR/tmp/`; `DATA_DIR/system/` (the JWT
 secret) is out of its reach. It is the mechanism only: the `swings` slice decides what to write
@@ -48,6 +50,16 @@ class FileStore:
         if ext not in CLIP_EXTENSIONS:
             raise ValueError("clip extension must be mp4 or mov (lowercase)")
         return self.clip_dir(user_id, clip_id) / f"original.{ext}"
+
+    def analysis_dir(self, user_id: UUID, analysis_id: UUID) -> Path:
+        return self.user_dir(user_id) / "analyses" / str(_uuid(analysis_id))
+
+    def keyframes_dir(self, user_id: UUID, analysis_id: UUID) -> Path:
+        return self.analysis_dir(user_id, analysis_id) / "keyframes"
+
+    def scratch_dir(self, analysis_id: UUID) -> Path:
+        """The engine's scratch folder `tmp/{analysis_id}/` (its `out_dir`)."""
+        return self.tmp_root / str(_uuid(analysis_id))
 
     def new_upload_temp(self) -> Path:
         """A fresh, not yet existing temp path `tmp/uploads/{uuid4}.part` (its folder is created)."""

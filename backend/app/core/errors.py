@@ -41,6 +41,7 @@ class ErrorCode(StrEnum):
     NO_VIDEO_STREAM = "no_video_stream"
     CLIP_TOO_LONG = "clip_too_long"
     UPLOAD_TOO_LARGE = "upload_too_large"
+    RESULT_OUTDATED = "result_outdated"
 
 
 class ErrorBody(BaseModel):
@@ -89,6 +90,7 @@ MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.NO_VIDEO_STREAM: "I couldn't find a video in that file. Send an mp4 or mov clip.",
     ErrorCode.CLIP_TOO_LONG: "That clip is longer than 15 s. Trim it to one swing and send it again.",
     ErrorCode.UPLOAD_TOO_LARGE: "That file is over 300 MB. Trim it and send it again.",
+    ErrorCode.RESULT_OUTDATED: "This result was made by an older version of AIcoach and can't be shown.",
 }
 
 
@@ -185,7 +187,7 @@ ERROR_RESPONSES: dict[int, dict[str, Any]] = {
     403: _response("CSRF header missing (`csrf_header_missing`)"),
     404: _response("Not found (`not_found`)"),
     405: _response("Method not allowed (`method_not_allowed`)"),
-    409: _response("Conflict (`email_taken`, `library_full`)"),
+    409: _response("Conflict (`email_taken`, `library_full`, `result_outdated`)"),
     413: _response("Upload too large (`upload_too_large`)"),
     415: _response("Unsupported format (`unsupported_format`)"),
     422: _response(

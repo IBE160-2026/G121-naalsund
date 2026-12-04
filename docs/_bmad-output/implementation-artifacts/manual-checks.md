@@ -40,5 +40,6 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 3.1 — Filming guide on a real phone over plain HTTP, and visual sign-off — open `http://<laptop-ip>:8080/guide` on a phone on the same Wi-Fi, page through the six steps, and compare with `mockups/05-other-pages.svg` ("Filming guide" and "Filming guide · step"); screenshots in `screenshots/3-1-filming-guide-on-a-phone/`.
 - 3.1 — Remove verification leftovers when no longer needed — test account `guide-3-1-…@example.com` in the dev database.
 - 3.2 — Remove verification leftovers when no longer needed — test account `d12-32-…@example.com` in the dev database if it remains (upload through Caddy from a phone on the same Wi-Fi is covered by Story 3.6).
+- 3.3 — Remove verification leftovers when no longer needed — test account `d12-33-…@example.com` in the dev database if it remains; the live step log is seen in the UI in Story 3.5.
 
 ## Blocked

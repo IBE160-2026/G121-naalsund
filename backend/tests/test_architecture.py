@@ -204,6 +204,19 @@ def test_swings_never_imports_coach() -> None:
             assert not [n for n in names if n.startswith("app.modules.coach")], module
 
 
+def test_the_analysis_runner_imports_only_the_engine_and_the_standard_library() -> None:
+    import sys
+
+    names = _module_imports()["app.modules.swings.analysis.runner"]
+    for name in names:
+        top = name.split(".")[0]
+        assert top in ("aicoach_engine", "__future__") or top in sys.stdlib_module_names, name
+
+
+def test_the_worker_imports_repo_system() -> None:
+    assert "app.modules.swings.repo_system" in _module_imports()["app.modules.swings.analysis.worker"]
+
+
 def test_every_swings_repo_function_takes_a_keyword_required_user_id() -> None:
     import inspect
 

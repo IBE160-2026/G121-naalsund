@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/analyses/{analysis_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analysis */
+        get: operations["get_analysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/signin": {
         parameters: {
             query?: never;
@@ -129,6 +146,155 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AnalysisProgress
+         * @description `analyses.progress`: all five steps in order, the evidence known so far, and the fps once Pose is done.
+         */
+        AnalysisProgress: {
+            /** Fps */
+            fps?: number | null;
+            /** Fps Warning */
+            fps_warning?: string | null;
+            /** Partial Evidence */
+            partial_evidence?: components["schemas"]["EvidenceItem"][];
+            /** Steps */
+            steps: components["schemas"]["StepProgress"][];
+        };
+        /**
+         * AnalysisResult
+         * @description The one result document (AD-9).
+         */
+        AnalysisResult: {
+            clip: components["schemas"]["ClipInfo"] | null;
+            /** Clip Checks */
+            clip_checks: components["schemas"]["ClipCheck"][];
+            /** Events */
+            events: components["schemas"]["SwingEventItem"][];
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceItem"][];
+            explanation?: components["schemas"]["Explanation"] | null;
+            /** Faults */
+            faults: components["schemas"]["FaultItem"][];
+            /** Film Better */
+            film_better: components["schemas"]["FilmBetter"][];
+            /** Fps Warning */
+            fps_warning: string | null;
+            /** Key Frames */
+            key_frames: components["schemas"]["KeyFrame"][];
+            /** Main Finding */
+            main_finding: string | null;
+            /** Measurements */
+            measurements: components["schemas"]["MeasurementItem"][];
+            observation: components["schemas"]["ObservationItem"] | null;
+            /**
+             * Pose Backend
+             * @enum {string}
+             */
+            pose_backend: "mediapipe" | "rtmpose";
+            /** Reasons */
+            reasons: components["schemas"]["ReasonItem"][];
+            /** Rules Hash */
+            rules_hash: string;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** Step Timings */
+            step_timings: components["schemas"]["StepTiming"][];
+        };
+        /**
+         * AnalysisView
+         * @description `GET /api/analyses/{analysis_id}`: one analysis as its thread page reads it.
+         */
+        AnalysisView: {
+            clip: components["schemas"]["ClipSummary"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Fps */
+            fps: number | null;
+            /** Fps Warning */
+            fps_warning: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            progress: components["schemas"]["AnalysisProgress"];
+            result: components["schemas"]["AnalysisResult"] | null;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "result" | "rejection" | "failed";
+        };
+        /** ChainLink */
+        ChainLink: {
+            /** Evidence Ids */
+            evidence_ids: string[];
+            /** Label */
+            label: string;
+            /** Likely */
+            likely: boolean;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "cause" | "mechanism" | "fault";
+        };
+        /** ClipCheck */
+        ClipCheck: {
+            /** Display */
+            display: string;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "view" | "framing" | "fps" | "light" | "swing";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "pass" | "warn" | "fail";
+        };
+        /**
+         * ClipInfo
+         * @description What the VideoReader read: nominal fps, upright size, rotation applied at decode.
+         */
+        ClipInfo: {
+            /** Duration Ms */
+            duration_ms: number;
+            /** Fps */
+            fps: number;
+            /** Height */
+            height: number;
+            /**
+             * Rotation
+             * @enum {integer}
+             */
+            rotation: 0 | 90 | 180 | 270;
+            /** Width */
+            width: number;
+        };
+        /** ClipSummary */
+        ClipSummary: {
+            /**
+             * Clip Id
+             * Format: uuid
+             */
+            clip_id: string;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Original Filename */
+            original_filename: string;
+        };
+        /**
          * ConfigOut
          * @description Public runtime config. Only fields whose feature exists.
          */
@@ -160,13 +326,89 @@ export interface components {
          * @description The one list of error codes the API may emit.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing" | "email_invalid" | "password_invalid" | "consent_required" | "consent_outdated" | "email_taken" | "invalid_credentials" | "not_authenticated" | "session_invalid" | "library_full" | "unsupported_format" | "no_video_stream" | "clip_too_long" | "upload_too_large";
+        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing" | "email_invalid" | "password_invalid" | "consent_required" | "consent_outdated" | "email_taken" | "invalid_credentials" | "not_authenticated" | "session_invalid" | "library_full" | "unsupported_format" | "no_video_stream" | "clip_too_long" | "upload_too_large" | "result_outdated";
         /**
          * ErrorResponse
          * @description The error envelope: `{"error": {"code", "message"}}`.
          */
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
+        };
+        /** EvidenceItem */
+        EvidenceItem: {
+            /** Display */
+            display?: string | null;
+            /** Event */
+            event?: ("address" | "top" | "impact") | null;
+            /** Frame Index */
+            frame_index?: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "key_frame" | "measurement";
+            /** Label */
+            label: string;
+            /** Measurement Key */
+            measurement_key?: ("hip_toward_ball" | "posture_angle_change" | "hand_path_over_top" | "trail_hip_sway") | null;
+            /** T Ms */
+            t_ms?: number | null;
+        };
+        /** Exercise */
+        Exercise: {
+            /** Dose */
+            dose: string;
+            /** Instructions */
+            instructions: string[];
+            /** Name */
+            name: string;
+            /** Notice */
+            notice?: string | null;
+        };
+        /** Explanation */
+        Explanation: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "llm" | "template" | "mock";
+            /** Text */
+            text: string;
+        };
+        /** FaultItem */
+        FaultItem: {
+            /** Band */
+            band: ("high" | "medium" | "low") | null;
+            /** Chain */
+            chain: components["schemas"]["ChainLink"][];
+            /**
+             * Deciding Measurement
+             * @enum {string}
+             */
+            deciding_measurement: "hip_toward_ball" | "posture_angle_change" | "hand_path_over_top" | "trail_hip_sway";
+            drill: components["schemas"]["Exercise"] | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            mobility: components["schemas"]["Exercise"] | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "verified" | "possible" | "absent";
+        };
+        /** FilmBetter */
+        FilmBetter: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "not_dtl" | "body_out_of_frame" | "club_out_of_frame" | "fps_below_30" | "undecodable" | "no_swing" | "multiple_swings" | "too_dark_or_blurred" | "low_visibility" | "unclear_events" | "low_fps";
+            /** Guide Step */
+            guide_step: string;
         };
         /**
          * GuideStep
@@ -182,6 +424,22 @@ export interface components {
              */
             status: "ok";
         };
+        /** KeyFrame */
+        KeyFrame: {
+            /**
+             * Event
+             * @enum {string}
+             */
+            event: "address" | "top" | "impact";
+            /** Height */
+            height: number;
+            /** Image */
+            image: string;
+            /** Overlay */
+            overlay: (components["schemas"]["OverlayPoint"] | components["schemas"]["OverlaySegment"] | components["schemas"]["OverlayArrow"] | components["schemas"]["OverlayPolyline"])[];
+            /** Width */
+            width: number;
+        };
         /**
          * MeOut
          * @description The signed-in player and the size of their swing library.
@@ -193,6 +451,167 @@ export interface components {
             clips_count: number;
             /** Email */
             email: string;
+        };
+        /** MeasurementItem */
+        MeasurementItem: {
+            /**
+             * Band
+             * @enum {string}
+             */
+            band: "high" | "medium" | "low";
+            /** Display */
+            display: string;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "hip_toward_ball" | "posture_angle_change" | "hand_path_over_top" | "trail_hip_sway";
+            /** Label */
+            label: string;
+            thresholds: components["schemas"]["MeasurementThresholds"];
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "body_height_ratio" | "deg" | "ms" | "frames";
+            /** Value */
+            value: number;
+        };
+        /** MeasurementThresholds */
+        MeasurementThresholds: {
+            fault: components["schemas"]["ThresholdValue"];
+            potential: components["schemas"]["ThresholdValue"];
+        };
+        /** ObservationItem */
+        ObservationItem: {
+            /**
+             * Band
+             * @constant
+             */
+            band: "low";
+            /**
+             * Measurement Key
+             * @enum {string}
+             */
+            measurement_key: "hip_toward_ball" | "posture_angle_change" | "hand_path_over_top" | "trail_hip_sway";
+            /** Template Text */
+            template_text: string;
+            /** Text */
+            text: string;
+        };
+        /** OverlayArrow */
+        OverlayArrow: {
+            end: components["schemas"]["Point2"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "arrow";
+            /** Label */
+            label?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "pose" | "hip" | "address_line" | "ghost" | "dimension" | "backswing_path" | "downswing_path";
+            start: components["schemas"]["Point2"];
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "solid" | "dashed";
+        };
+        /** OverlayPoint */
+        OverlayPoint: {
+            at: components["schemas"]["Point2"];
+            /** Joint */
+            joint: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "point";
+            /**
+             * Ring
+             * @default false
+             */
+            ring: boolean;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "pose" | "hip" | "address_line" | "ghost" | "dimension" | "backswing_path" | "downswing_path";
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "solid" | "dashed";
+            /** Visibility */
+            visibility: number;
+        };
+        /** OverlayPolyline */
+        OverlayPolyline: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "polyline";
+            /** Points */
+            points: components["schemas"]["Point2"][];
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "pose" | "hip" | "address_line" | "ghost" | "dimension" | "backswing_path" | "downswing_path";
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "solid" | "dashed";
+        };
+        /** OverlaySegment */
+        OverlaySegment: {
+            end: components["schemas"]["Point2"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "segment";
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "pose" | "hip" | "address_line" | "ghost" | "dimension" | "backswing_path" | "downswing_path";
+            start: components["schemas"]["Point2"];
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "solid" | "dashed";
+        };
+        /**
+         * Point2
+         * @description A point normalised to the key-frame JPEG: (0, 0) top left, (1, 1) bottom right.
+         */
+        Point2: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** ReasonItem */
+        ReasonItem: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "not_dtl" | "body_out_of_frame" | "club_out_of_frame" | "fps_below_30" | "undecodable" | "no_swing" | "multiple_swings" | "too_dark_or_blurred" | "low_visibility" | "unclear_events" | "low_fps";
+            /** Detail */
+            detail: string;
+            /** Guide Step */
+            guide_step: string;
+            /** Label */
+            label: string;
         };
         /**
          * SigninIn
@@ -233,6 +652,52 @@ export interface components {
              */
             password: string;
         };
+        /** StepProgress */
+        StepProgress: {
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "pose" | "events" | "measurements" | "rules" | "explanation";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "running" | "done" | "skipped" | "stopped";
+        };
+        /** StepTiming */
+        StepTiming: {
+            /** Ms */
+            ms: number;
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "pose" | "events" | "measurements" | "rules" | "explanation";
+        };
+        /** SwingEventItem */
+        SwingEventItem: {
+            /** Clarity */
+            clarity: number;
+            /**
+             * Event
+             * @enum {string}
+             */
+            event: "address" | "top" | "impact";
+            /** Frame Index */
+            frame_index: number;
+            /** T Ms */
+            t_ms: number;
+        };
+        /** ThresholdValue */
+        ThresholdValue: {
+            /** Display */
+            display: string;
+            /** Value */
+            value: number;
+        };
         /**
          * UploadOut
          * @description `201` answer of `POST /api/clips`: the queued analysis and the stored clip.
@@ -258,6 +723,73 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_analysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                analysis_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisView"];
+                };
+            };
+            /** @description Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (`not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     signin: {
         parameters: {
             query?: never;
@@ -394,7 +926,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -475,7 +1007,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`) */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -30,6 +30,12 @@ class AnalysisStatus(StrEnum):
     FAILED = "failed"
 
 
+class AnalysisError(StrEnum):
+    """`analyses.error` of a `failed` analysis (Story 3.4 adds `timeout` and `restart`)."""
+
+    ENGINE_ERROR = "engine_error"
+
+
 def _in(column: str, values: type[StrEnum]) -> str:
     return f"{column} IN ({', '.join(repr(v.value) for v in values)})"
 

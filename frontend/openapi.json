@@ -1,6 +1,465 @@
 {
   "components": {
     "schemas": {
+      "AnalysisProgress": {
+        "description": "`analyses.progress`: all five steps in order, the evidence known so far, and the fps once Pose is done.",
+        "properties": {
+          "fps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps"
+          },
+          "fps_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps Warning"
+          },
+          "partial_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "title": "Partial Evidence",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepProgress"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "AnalysisProgress",
+        "type": "object"
+      },
+      "AnalysisResult": {
+        "additionalProperties": false,
+        "description": "The one result document (AD-9).",
+        "properties": {
+          "clip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClipInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clip_checks": {
+            "items": {
+              "$ref": "#/components/schemas/ClipCheck"
+            },
+            "title": "Clip Checks",
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/SwingEventItem"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Explanation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "faults": {
+            "items": {
+              "$ref": "#/components/schemas/FaultItem"
+            },
+            "title": "Faults",
+            "type": "array"
+          },
+          "film_better": {
+            "items": {
+              "$ref": "#/components/schemas/FilmBetter"
+            },
+            "title": "Film Better",
+            "type": "array"
+          },
+          "fps_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps Warning"
+          },
+          "key_frames": {
+            "items": {
+              "$ref": "#/components/schemas/KeyFrame"
+            },
+            "title": "Key Frames",
+            "type": "array"
+          },
+          "main_finding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Main Finding"
+          },
+          "measurements": {
+            "items": {
+              "$ref": "#/components/schemas/MeasurementItem"
+            },
+            "title": "Measurements",
+            "type": "array"
+          },
+          "observation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObservationItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pose_backend": {
+            "enum": [
+              "mediapipe",
+              "rtmpose"
+            ],
+            "title": "Pose Backend",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonItem"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "rules_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Rules Hash",
+            "type": "string"
+          },
+          "schema_version": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "step_timings": {
+            "items": {
+              "$ref": "#/components/schemas/StepTiming"
+            },
+            "title": "Step Timings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clip",
+          "clip_checks",
+          "fps_warning",
+          "events",
+          "measurements",
+          "faults",
+          "observation",
+          "film_better",
+          "reasons",
+          "evidence",
+          "key_frames",
+          "main_finding",
+          "step_timings",
+          "rules_hash",
+          "pose_backend"
+        ],
+        "title": "AnalysisResult",
+        "type": "object"
+      },
+      "AnalysisView": {
+        "description": "`GET /api/analyses/{analysis_id}`: one analysis as its thread page reads it.",
+        "properties": {
+          "clip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClipSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "fps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps"
+          },
+          "fps_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps Warning"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/AnalysisProgress"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "result",
+              "rejection",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "clip",
+          "progress",
+          "fps",
+          "fps_warning",
+          "result"
+        ],
+        "title": "AnalysisView",
+        "type": "object"
+      },
+      "ChainLink": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_ids": {
+            "items": {
+              "pattern": "^E[1-9]\\d*$",
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "likely": {
+            "title": "Likely",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "cause",
+              "mechanism",
+              "fault"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "label",
+          "likely",
+          "evidence_ids"
+        ],
+        "title": "ChainLink",
+        "type": "object"
+      },
+      "ClipCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "display": {
+            "minLength": 1,
+            "title": "Display",
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "view",
+              "framing",
+              "fps",
+              "light",
+              "swing"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "pass",
+              "warn",
+              "fail"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "outcome",
+          "display"
+        ],
+        "title": "ClipCheck",
+        "type": "object"
+      },
+      "ClipInfo": {
+        "additionalProperties": false,
+        "description": "What the VideoReader read: nominal fps, upright size, rotation applied at decode.",
+        "properties": {
+          "duration_ms": {
+            "minimum": 0.0,
+            "title": "Duration Ms",
+            "type": "number"
+          },
+          "fps": {
+            "exclusiveMinimum": 0.0,
+            "title": "Fps",
+            "type": "integer"
+          },
+          "height": {
+            "exclusiveMinimum": 0.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "rotation": {
+            "enum": [
+              0,
+              90,
+              180,
+              270
+            ],
+            "title": "Rotation",
+            "type": "integer"
+          },
+          "width": {
+            "exclusiveMinimum": 0.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fps",
+          "duration_ms",
+          "width",
+          "height",
+          "rotation"
+        ],
+        "title": "ClipInfo",
+        "type": "object"
+      },
+      "ClipSummary": {
+        "properties": {
+          "clip_id": {
+            "format": "uuid",
+            "title": "Clip Id",
+            "type": "string"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clip_id",
+          "original_filename",
+          "duration_ms"
+        ],
+        "title": "ClipSummary",
+        "type": "object"
+      },
       "ConfigOut": {
         "description": "Public runtime config. Only fields whose feature exists.",
         "properties": {
@@ -84,7 +543,8 @@
           "unsupported_format",
           "no_video_stream",
           "clip_too_long",
-          "upload_too_large"
+          "upload_too_large",
+          "result_outdated"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -100,6 +560,294 @@
           "error"
         ],
         "title": "ErrorResponse",
+        "type": "object"
+      },
+      "EvidenceItem": {
+        "additionalProperties": false,
+        "properties": {
+          "display": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display"
+          },
+          "event": {
+            "anyOf": [
+              {
+                "enum": [
+                  "address",
+                  "top",
+                  "impact"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event"
+          },
+          "frame_index": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Index"
+          },
+          "id": {
+            "pattern": "^E[1-9]\\d*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "key_frame",
+              "measurement"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "measurement_key": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hip_toward_ball",
+                  "posture_angle_change",
+                  "hand_path_over_top",
+                  "trail_hip_sway"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measurement Key"
+          },
+          "t_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Ms"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ],
+        "title": "EvidenceItem",
+        "type": "object"
+      },
+      "Exercise": {
+        "additionalProperties": false,
+        "properties": {
+          "dose": {
+            "minLength": 1,
+            "title": "Dose",
+            "type": "string"
+          },
+          "instructions": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Instructions",
+            "type": "array"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          }
+        },
+        "required": [
+          "name",
+          "dose",
+          "instructions"
+        ],
+        "title": "Exercise",
+        "type": "object"
+      },
+      "Explanation": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "enum": [
+              "llm",
+              "template",
+              "mock"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source"
+        ],
+        "title": "Explanation",
+        "type": "object"
+      },
+      "FaultItem": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "chain": {
+            "items": {
+              "$ref": "#/components/schemas/ChainLink"
+            },
+            "title": "Chain",
+            "type": "array"
+          },
+          "deciding_measurement": {
+            "enum": [
+              "hip_toward_ball",
+              "posture_angle_change",
+              "hand_path_over_top",
+              "trail_hip_sway"
+            ],
+            "title": "Deciding Measurement",
+            "type": "string"
+          },
+          "drill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Exercise"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "mobility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Exercise"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "verified",
+              "possible",
+              "absent"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "outcome",
+          "band",
+          "deciding_measurement",
+          "chain",
+          "drill",
+          "mobility"
+        ],
+        "title": "FaultItem",
+        "type": "object"
+      },
+      "FilmBetter": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "not_dtl",
+              "body_out_of_frame",
+              "club_out_of_frame",
+              "fps_below_30",
+              "undecodable",
+              "no_swing",
+              "multiple_swings",
+              "too_dark_or_blurred",
+              "low_visibility",
+              "unclear_events",
+              "low_fps"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "guide_step": {
+            "minLength": 1,
+            "title": "Guide Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "guide_step"
+        ],
+        "title": "FilmBetter",
         "type": "object"
       },
       "GuideStep": {
@@ -129,6 +877,73 @@
         "title": "HealthOut",
         "type": "object"
       },
+      "KeyFrame": {
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "enum": [
+              "address",
+              "top",
+              "impact"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "height": {
+            "exclusiveMinimum": 0.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "image": {
+            "minLength": 1,
+            "title": "Image",
+            "type": "string"
+          },
+          "overlay": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "arrow": "#/components/schemas/OverlayArrow",
+                  "point": "#/components/schemas/OverlayPoint",
+                  "polyline": "#/components/schemas/OverlayPolyline",
+                  "segment": "#/components/schemas/OverlaySegment"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/OverlayPoint"
+                },
+                {
+                  "$ref": "#/components/schemas/OverlaySegment"
+                },
+                {
+                  "$ref": "#/components/schemas/OverlayArrow"
+                },
+                {
+                  "$ref": "#/components/schemas/OverlayPolyline"
+                }
+              ]
+            },
+            "title": "Overlay",
+            "type": "array"
+          },
+          "width": {
+            "exclusiveMinimum": 0.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event",
+          "image",
+          "width",
+          "height",
+          "overlay"
+        ],
+        "title": "KeyFrame",
+        "type": "object"
+      },
       "MeOut": {
         "description": "The signed-in player and the size of their swing library.",
         "properties": {
@@ -151,6 +966,403 @@
           "clips_count"
         ],
         "title": "MeOut",
+        "type": "object"
+      },
+      "MeasurementItem": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Band",
+            "type": "string"
+          },
+          "display": {
+            "minLength": 1,
+            "title": "Display",
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "hip_toward_ball",
+              "posture_angle_change",
+              "hand_path_over_top",
+              "trail_hip_sway"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/MeasurementThresholds"
+          },
+          "unit": {
+            "enum": [
+              "body_height_ratio",
+              "deg",
+              "ms",
+              "frames"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value",
+          "unit",
+          "display",
+          "band",
+          "thresholds"
+        ],
+        "title": "MeasurementItem",
+        "type": "object"
+      },
+      "MeasurementThresholds": {
+        "additionalProperties": false,
+        "properties": {
+          "fault": {
+            "$ref": "#/components/schemas/ThresholdValue"
+          },
+          "potential": {
+            "$ref": "#/components/schemas/ThresholdValue"
+          }
+        },
+        "required": [
+          "potential",
+          "fault"
+        ],
+        "title": "MeasurementThresholds",
+        "type": "object"
+      },
+      "ObservationItem": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "const": "low",
+            "title": "Band",
+            "type": "string"
+          },
+          "measurement_key": {
+            "enum": [
+              "hip_toward_ball",
+              "posture_angle_change",
+              "hand_path_over_top",
+              "trail_hip_sway"
+            ],
+            "title": "Measurement Key",
+            "type": "string"
+          },
+          "template_text": {
+            "minLength": 1,
+            "title": "Template Text",
+            "type": "string"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "measurement_key",
+          "template_text",
+          "text",
+          "band"
+        ],
+        "title": "ObservationItem",
+        "type": "object"
+      },
+      "OverlayArrow": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "$ref": "#/components/schemas/Point2"
+          },
+          "kind": {
+            "const": "arrow",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "role": {
+            "enum": [
+              "pose",
+              "hip",
+              "address_line",
+              "ghost",
+              "dimension",
+              "backswing_path",
+              "downswing_path"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "start": {
+            "$ref": "#/components/schemas/Point2"
+          },
+          "style": {
+            "enum": [
+              "solid",
+              "dashed"
+            ],
+            "title": "Style",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "role",
+          "start",
+          "end",
+          "style"
+        ],
+        "title": "OverlayArrow",
+        "type": "object"
+      },
+      "OverlayPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Point2"
+          },
+          "joint": {
+            "minLength": 1,
+            "title": "Joint",
+            "type": "string"
+          },
+          "kind": {
+            "const": "point",
+            "title": "Kind",
+            "type": "string"
+          },
+          "ring": {
+            "default": false,
+            "title": "Ring",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "pose",
+              "hip",
+              "address_line",
+              "ghost",
+              "dimension",
+              "backswing_path",
+              "downswing_path"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "style": {
+            "enum": [
+              "solid",
+              "dashed"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "visibility": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Visibility",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "role",
+          "at",
+          "style",
+          "joint",
+          "visibility"
+        ],
+        "title": "OverlayPoint",
+        "type": "object"
+      },
+      "OverlayPolyline": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "polyline",
+            "title": "Kind",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Point2"
+            },
+            "minItems": 2,
+            "title": "Points",
+            "type": "array"
+          },
+          "role": {
+            "enum": [
+              "pose",
+              "hip",
+              "address_line",
+              "ghost",
+              "dimension",
+              "backswing_path",
+              "downswing_path"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "style": {
+            "enum": [
+              "solid",
+              "dashed"
+            ],
+            "title": "Style",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "role",
+          "points",
+          "style"
+        ],
+        "title": "OverlayPolyline",
+        "type": "object"
+      },
+      "OverlaySegment": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "$ref": "#/components/schemas/Point2"
+          },
+          "kind": {
+            "const": "segment",
+            "title": "Kind",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "pose",
+              "hip",
+              "address_line",
+              "ghost",
+              "dimension",
+              "backswing_path",
+              "downswing_path"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "start": {
+            "$ref": "#/components/schemas/Point2"
+          },
+          "style": {
+            "enum": [
+              "solid",
+              "dashed"
+            ],
+            "title": "Style",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "role",
+          "start",
+          "end",
+          "style"
+        ],
+        "title": "OverlaySegment",
+        "type": "object"
+      },
+      "Point2": {
+        "additionalProperties": false,
+        "description": "A point normalised to the key-frame JPEG: (0, 0) top left, (1, 1) bottom right.",
+        "properties": {
+          "x": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "Point2",
+        "type": "object"
+      },
+      "ReasonItem": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "not_dtl",
+              "body_out_of_frame",
+              "club_out_of_frame",
+              "fps_below_30",
+              "undecodable",
+              "no_swing",
+              "multiple_swings",
+              "too_dark_or_blurred",
+              "low_visibility",
+              "unclear_events",
+              "low_fps"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "minLength": 1,
+            "title": "Detail",
+            "type": "string"
+          },
+          "guide_step": {
+            "minLength": 1,
+            "title": "Guide Step",
+            "type": "string"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "guide_step",
+          "label",
+          "detail"
+        ],
+        "title": "ReasonItem",
         "type": "object"
       },
       "SigninIn": {
@@ -203,6 +1415,134 @@
         "title": "SignupIn",
         "type": "object"
       },
+      "StepProgress": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "id": {
+            "enum": [
+              "pose",
+              "events",
+              "measurements",
+              "rules",
+              "explanation"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "skipped",
+              "stopped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "title": "StepProgress",
+        "type": "object"
+      },
+      "StepTiming": {
+        "additionalProperties": false,
+        "properties": {
+          "ms": {
+            "minimum": 0.0,
+            "title": "Ms",
+            "type": "number"
+          },
+          "step": {
+            "enum": [
+              "pose",
+              "events",
+              "measurements",
+              "rules",
+              "explanation"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "ms"
+        ],
+        "title": "StepTiming",
+        "type": "object"
+      },
+      "SwingEventItem": {
+        "additionalProperties": false,
+        "properties": {
+          "clarity": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Clarity",
+            "type": "number"
+          },
+          "event": {
+            "enum": [
+              "address",
+              "top",
+              "impact"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "frame_index": {
+            "minimum": 0.0,
+            "title": "Frame Index",
+            "type": "integer"
+          },
+          "t_ms": {
+            "minimum": 0.0,
+            "title": "T Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "event",
+          "frame_index",
+          "t_ms",
+          "clarity"
+        ],
+        "title": "SwingEventItem",
+        "type": "object"
+      },
+      "ThresholdValue": {
+        "additionalProperties": false,
+        "properties": {
+          "display": {
+            "minLength": 1,
+            "title": "Display",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "display"
+        ],
+        "title": "ThresholdValue",
+        "type": "object"
+      },
       "UploadOut": {
         "description": "`201` answer of `POST /api/clips`: the queued analysis and the stored clip.",
         "properties": {
@@ -232,6 +1572,89 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/analyses/{analysis_id}": {
+      "get": {
+        "operationId": "get_analysis",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analysis_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Analysis Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found (`not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          }
+        },
+        "summary": "Get Analysis",
+        "tags": [
+          "swings"
+        ]
+      }
+    },
     "/api/auth/signin": {
       "post": {
         "operationId": "signin",
@@ -389,7 +1812,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`)"
           },
           "422": {
             "content": {
@@ -489,7 +1912,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`)"
           },
           "413": {
             "content": {

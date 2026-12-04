@@ -1,0 +1,654 @@
+"""The analysis worker (Story 3.3): claim, run the engine in the spawn pool, progress, terminal write.
+
+Every test runs a real one-process spawn pool with a stub engine from `tests/swings_stub_engine.py`
+on SQLite, through `AnalysisWorker.run_once()`.
+"""
+
+import asyncio
+import logging
+import shutil
+import subprocess
+from collections.abc import AsyncIterator, Callable
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import pytest
+from aicoach_engine import AnalysisResult
+from fastapi import FastAPI
+from httpx import AsyncClient
+from sqlalchemy import delete
+
+from app.core import db, security
+from app.core.files import get_file_store
+from app.core.rules import get_rule_table
+from app.core.settings import get_settings
+from app.modules.identity.models import User
+from app.modules.swings import service as swings_service
+from app.modules.swings.analysis.explanation import TemplateExplanationWriter
+from app.modules.swings.analysis.schemas import ExplanationOut
+from app.modules.swings.analysis.worker import AnalysisWorker
+from app.modules.swings.models import Analysis, Clip
+from tests import swings_stub_engine as stub
+from tests.conftest import CSRF, PlayerClient
+
+STEP_IDS = ["pose", "events", "measurements", "rules", "explanation"]
+LOGGER = "app.swings.analysis"
+
+
+# --- Fixtures and helpers ------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def fps_clips(tmp_path_factory: pytest.TempPathFactory) -> dict[int, Path]:
+    """1 s testsrc clips at 60 and 120 fps (the child reads their fps with the engine's `ingest`)."""
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        pytest.skip("ffmpeg/ffprobe is not on PATH")
+    folder = tmp_path_factory.mktemp("fps-clips")
+    clips: dict[int, Path] = {}
+    for fps in (60, 120):
+        clips[fps] = folder / f"clip{fps}.mp4"
+        subprocess.run(
+            [
+                "ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i", f"testsrc=s=64x48:r={fps}",
+                "-t", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clips[fps]),
+            ],  # fmt: skip
+            check=True,
+            capture_output=True,
+        )
+    return clips
+
+
+@pytest.fixture(autouse=True)
+def clean_registrations(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(swings_service, "_explanation_writer", None)
+    monkeypatch.setattr(swings_service, "_after_terminal_hooks", [])
+
+
+@pytest.fixture
+async def make_worker(api_app: FastAPI) -> AsyncIterator[Callable[..., AnalysisWorker]]:
+    workers: list[AnalysisWorker] = []
+
+    def make(engine_fn: Callable[..., AnalysisResult]) -> AnalysisWorker:
+        worker = AnalysisWorker(
+            db.get_sessionmaker(), get_file_store(), get_rule_table(), engine_fn=engine_fn, poll_interval=0.05
+        )
+        workers.append(worker)
+        return worker
+
+    yield make
+    for worker in workers:
+        await worker.stop()
+
+
+def _user_id(client: AsyncClient) -> UUID:
+    return UUID(security.decode_session_token(client.cookies[security.SESSION_COOKIE])["sub"])
+
+
+async def _queue(player_client: PlayerClient, clip: Path, *, name: str = "Private Name.mp4") -> tuple[UUID, UUID, UUID]:
+    """Sign up, upload `clip`: (user_id, analysis_id, clip_id) of the queued analysis."""
+    client = await player_client()
+    response = await client.post("/api/clips", files={"file": (name, clip.read_bytes(), "video/mp4")}, headers=CSRF)
+    assert response.status_code == 201, response.text
+    body = response.json()
+    return _user_id(client), UUID(body["analysis_id"]), UUID(body["clip_id"])
+
+
+async def _row(analysis_id: UUID) -> Analysis | None:
+    async with db.get_sessionmaker()() as session:
+        return await session.get(Analysis, analysis_id)
+
+
+def _states(row: Analysis) -> list[str]:
+    assert [s["id"] for s in row.progress["steps"]] == STEP_IDS
+    return [s["state"] for s in row.progress["steps"]]
+
+
+def _data() -> Path:
+    return Path(get_settings().DATA_DIR)
+
+
+def _keyframes(user_id: UUID, analysis_id: UUID) -> Path:
+    return _data() / "users" / str(user_id) / "analyses" / str(analysis_id) / "keyframes"
+
+
+def _scratch(analysis_id: UUID) -> Path:
+    return _data() / "tmp" / str(analysis_id)
+
+
+def _jpegs(user_id: UUID, analysis_id: UUID) -> list[str]:
+    folder = _keyframes(user_id, analysis_id)
+    return sorted(p.name for p in folder.iterdir()) if folder.exists() else []
+
+
+def _finished_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        r.getMessage() for r in caplog.records if r.name == LOGGER and "event=analysis_finished" in r.getMessage()
+    ]
+
+
+async def _wait_for(predicate: Callable[[], Any], timeout: float = 60.0) -> None:
+    deadline = asyncio.get_running_loop().time() + timeout
+    while not await predicate():
+        assert asyncio.get_running_loop().time() < deadline, "timed out"
+        await asyncio.sleep(0.05)
+
+
+# --- Outcomes ------------------------------------------------------------------------------------
+
+
+async def test_verified_fault_is_a_result_with_key_frames_and_the_template_text(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    user_id, analysis_id, clip_id = await _queue(player_client, fps_clips[120])
+    worker = make_worker(stub.fault)
+
+    assert await worker.run_once() is True
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "result" and row.error is None
+    assert _states(row) == ["done"] * 5
+    assert row.progress["fps"] == 120 and row.progress["fps_warning"] is None
+    result = AnalysisResult.model_validate(row.result)
+    assert result.explanation is not None and result.explanation.source == "template"
+    expected = TemplateExplanationWriter(get_rule_table()).render(stub.fault_result(get_rule_table()))
+    assert result.explanation.text == expected.explanation_text
+    rules = get_rule_table()
+    fault = rules.faults[stub.FAULT_KEY]
+    for part in (fault.label, rules.coach.band_phrases.high, fault.cause, fault.mechanism, fault.drill.name, "[E3]"):
+        assert part in result.explanation.text
+    assert "{" not in result.explanation.text
+    assert [t.step for t in result.step_timings][-1] == "explanation"
+    assert _jpegs(user_id, analysis_id) == ["address.jpg", "impact.jpg", "top.jpg"]
+    assert not _scratch(analysis_id).exists()
+    assert row.started_at is not None and row.finished_at is not None and row.finished_at >= row.started_at
+    lines = _finished_lines(caplog)
+    assert len(lines) == 1
+    assert lines[0].startswith(f"event=analysis_finished analysis_id={analysis_id} status=result total_ms=")
+    assert "Private Name" not in caplog.text and "@example.com" not in caplog.text
+    # The clip stays linked.
+    assert row.clip_id == clip_id
+    # Nothing more to claim.
+    assert await worker.run_once() is False
+
+
+async def test_no_fault_is_a_result_with_the_no_fault_text(
+    player_client: PlayerClient, fps_clips: dict[int, Path], make_worker: Callable[..., AnalysisWorker]
+) -> None:
+    _, analysis_id, _ = await _queue(player_client, fps_clips[120])
+
+    assert await make_worker(stub.no_fault).run_once() is True
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "result"
+    result = AnalysisResult.model_validate(row.result)
+    rules = get_rule_table()
+    labels = [f.label[0].lower() + f.label[1:] for f in rules.faults.values() if f.status != "reserve"]
+    checked = ", ".join(labels[:-1]) + " and " + labels[-1]
+    assert result.explanation is not None
+    assert result.explanation.text == rules.coach.templates.no_fault.format(checked_faults=checked)
+    assert result.explanation.source == "template"
+
+
+async def test_rejection_keeps_the_engine_steps_and_never_calls_the_writer(
+    player_client: PlayerClient, fps_clips: dict[int, Path], make_worker: Callable[..., AnalysisWorker]
+) -> None:
+    calls: list[AnalysisResult] = []
+
+    class Spy:
+        async def write(self, result: AnalysisResult) -> ExplanationOut:
+            calls.append(result)
+            return ExplanationOut(explanation_text="spy", source="mock")
+
+    swings_service.register_explanation_writer(Spy())
+    user_id, analysis_id, clip_id = await _queue(player_client, fps_clips[120])
+
+    assert await make_worker(stub.rejection).run_once() is True
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "rejection" and row.error is None
+    assert _states(row) == ["stopped", "skipped", "skipped", "skipped", "skipped"]
+    assert row.progress["steps"][0]["detail"] == "Filmed at 10 fps"
+    assert calls == []
+    assert row.result == stub.rejection_result(get_rule_table()).model_dump(mode="json")
+    assert [r["code"] for r in row.result["reasons"]] == ["fps_below_30"]
+    async with db.get_sessionmaker()() as session:
+        clip = await session.get(Clip, clip_id)
+    assert clip is not None and row.clip_id == clip_id
+    assert (_data() / "users" / str(user_id) / "clips" / str(clip_id) / "original.mp4").is_file()
+
+
+async def test_an_engine_exception_is_failed_with_the_running_step_stopped(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    user_id, analysis_id, clip_id = await _queue(player_client, fps_clips[120])
+
+    assert await make_worker(stub.raising).run_once() is True
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "failed" and row.error == "engine_error"
+    assert _states(row) == ["done", "stopped", "pending", "pending", "pending"]
+    assert row.result is None
+    assert row.clip_id == clip_id
+    assert (_data() / "users" / str(user_id) / "clips" / str(clip_id) / "original.mp4").is_file()
+    assert _jpegs(user_id, analysis_id) == []
+    assert not _scratch(analysis_id).exists()
+    failed = [r.getMessage() for r in caplog.records if r.name == LOGGER and "analysis_failed" in r.getMessage()]
+    assert failed == [f"event=analysis_failed analysis_id={analysis_id} exc=StubEngineError"]
+    assert "secret engine message" not in caplog.text and "Private Name" not in caplog.text
+    assert len(_finished_lines(caplog)) == 1
+
+
+async def test_a_crashed_child_is_failed_and_the_next_job_gets_a_fresh_pool(
+    player_client: PlayerClient, fps_clips: dict[int, Path], make_worker: Callable[..., AnalysisWorker]
+) -> None:
+    _, first, _ = await _queue(player_client, fps_clips[120])
+    worker = make_worker(stub.crashing)
+
+    assert await worker.run_once() is True
+
+    row = await _row(first)
+    assert row is not None and row.status == "failed" and row.error == "engine_error"
+    assert _states(row)[0] == "stopped"
+
+    # The broken pool is replaced: the next job runs.
+    _, second, _ = await _queue(player_client, fps_clips[120])
+    worker._engine_fn = stub.fault  # noqa: SLF001 - swap the stub for the second job
+    assert await worker.run_once() is True
+    row = await _row(second)
+    assert row is not None and row.status == "result"
+
+
+# --- The explanation writer ---------------------------------------------------------------------
+
+
+async def test_a_registered_writer_replaces_the_template(
+    player_client: PlayerClient, fps_clips: dict[int, Path], make_worker: Callable[..., AnalysisWorker]
+) -> None:
+    class Writer:
+        async def write(self, result: AnalysisResult) -> ExplanationOut:
+            return ExplanationOut(explanation_text="Mock text [E3].", observation_text=None, source="mock")
+
+    swings_service.register_explanation_writer(Writer())
+    _, analysis_id, _ = await _queue(player_client, fps_clips[120])
+
+    assert await make_worker(stub.fault).run_once() is True
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "result"
+    assert row.result["explanation"] == {"text": "Mock text [E3].", "source": "mock"}
+
+
+async def test_a_raising_writer_falls_back_to_the_template(
+    player_client: PlayerClient, fps_clips: dict[int, Path], make_worker: Callable[..., AnalysisWorker]
+) -> None:
+    class Broken:
+        async def write(self, result: AnalysisResult) -> ExplanationOut:
+            raise RuntimeError("the model said no")
+
+    swings_service.register_explanation_writer(Broken())
+    _, analysis_id, _ = await _queue(player_client, fps_clips[120])
+
+    assert await make_worker(stub.fault).run_once() is True
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "result"
+    assert _states(row)[-1] == "done"
+    assert row.result["explanation"]["source"] == "template"
+
+
+async def test_a_hanging_writer_times_out_to_the_template(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "1")
+    get_settings.cache_clear()
+
+    class Hanging:
+        async def write(self, result: AnalysisResult) -> ExplanationOut:
+            await asyncio.sleep(30)
+            raise AssertionError("not reached")
+
+    swings_service.register_explanation_writer(Hanging())
+    _, analysis_id, _ = await _queue(player_client, fps_clips[120])
+
+    started = asyncio.get_running_loop().time()
+    assert await make_worker(stub.fault).run_once() is True
+    assert asyncio.get_running_loop().time() - started < 25
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "result"
+    assert _states(row)[-1] == "done"
+    assert row.result["explanation"]["source"] == "template"
+
+
+# --- Mid-run -------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def stub_flags(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    """(waiting, go) flag files for `stub.slow_fault`; set before the pool is created."""
+    waiting, go = tmp_path / "stub-waiting", tmp_path / "stub-go"
+    monkeypatch.setenv("STUB_WAITING_FILE", str(waiting))
+    monkeypatch.setenv("STUB_GO_FILE", str(go))
+    return waiting, go
+
+
+async def test_progress_and_fps_are_written_while_the_run_goes_on(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    stub_flags: tuple[Path, Path],
+) -> None:
+    waiting, go = stub_flags
+    _, analysis_id, _ = await _queue(player_client, fps_clips[60])
+    task = asyncio.create_task(make_worker(stub.slow_fault).run_once())
+    try:
+
+        async def events_done() -> bool:
+            row = await _row(analysis_id)
+            return row is not None and row.progress["steps"][1]["state"] == "done"
+
+        await _wait_for(events_done)
+        row = await _row(analysis_id)
+        assert row is not None and row.status == "running"
+        assert _states(row) == ["done", "done", "pending", "pending", "pending"]
+        assert row.progress["steps"][0]["detail"] == "Read 20 frames at 120 fps"
+        # The engine-read fps of the 60 fps clip, and the server-written warning text.
+        assert row.progress["fps"] == 60
+        assert row.progress["fps_warning"] == get_rule_table().coach.fps_warning.format(fps="60")
+        assert [e["id"] for e in row.progress["partial_evidence"]] == ["E1", "E2", "E6"]
+        assert waiting.exists()
+    finally:
+        go.write_text("go", encoding="utf-8")
+        assert await asyncio.wait_for(task, 60) is True
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "result"
+    assert row.progress["fps"] == 60 and row.progress["fps_warning"]
+
+
+async def test_a_row_deleted_mid_run_leaves_no_files_and_calls_no_hook(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    stub_flags: tuple[Path, Path],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    waiting, go = stub_flags
+    hooks: list[tuple[UUID, UUID, str]] = []
+
+    async def hook(analysis_id: UUID, user_id: UUID, status: str) -> None:
+        hooks.append((analysis_id, user_id, status))
+
+    swings_service.register_after_terminal_hook(hook)
+    user_id, analysis_id, _ = await _queue(player_client, fps_clips[120])
+    task = asyncio.create_task(make_worker(stub.slow_fault).run_once())
+    try:
+
+        async def stub_waiting() -> bool:
+            return waiting.exists()
+
+        await _wait_for(stub_waiting)
+        async with db.get_sessionmaker()() as session:
+            await session.execute(delete(User).where(User.id == user_id))
+            await session.commit()
+        assert await _row(analysis_id) is None
+    finally:
+        go.write_text("go", encoding="utf-8")
+        assert await asyncio.wait_for(task, 60) is True
+
+    analysis_dir = _data() / "users" / str(user_id) / "analyses" / str(analysis_id)
+    assert not analysis_dir.exists() or [p for p in analysis_dir.rglob("*") if p.is_file()] == []
+    assert not _scratch(analysis_id).exists()
+    assert hooks == []
+    assert _finished_lines(caplog) == []
+
+
+async def test_hooks_run_after_the_terminal_write_and_a_failing_hook_is_logged(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    seen: list[tuple[UUID, UUID, str, str]] = []
+
+    async def broken(analysis_id: UUID, user_id: UUID, status: str) -> None:
+        raise RuntimeError("hook broke")
+
+    async def recorder(analysis_id: UUID, user_id: UUID, status: str) -> None:
+        row = await _row(analysis_id)
+        assert row is not None
+        seen.append((analysis_id, user_id, status, row.status))
+
+    swings_service.register_after_terminal_hook(broken)
+    swings_service.register_after_terminal_hook(recorder)
+    user_id, analysis_id, _ = await _queue(player_client, fps_clips[120])
+
+    assert await make_worker(stub.fault).run_once() is True
+
+    assert seen == [(analysis_id, user_id, "result", "result")]
+    assert any("event=after_terminal_hook outcome=failed" in r.getMessage() for r in caplog.records)
+
+
+async def test_stale_key_frames_are_removed_at_run_start(
+    player_client: PlayerClient, fps_clips: dict[int, Path], make_worker: Callable[..., AnalysisWorker]
+) -> None:
+    user_id, analysis_id, _ = await _queue(player_client, fps_clips[120])
+    stale = _keyframes(user_id, analysis_id) / "x.jpg"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(b"old")
+    leftover = _scratch(analysis_id) / "keyframes" / "old.jpg"
+    leftover.parent.mkdir(parents=True)
+    leftover.write_bytes(b"old")
+
+    assert await make_worker(stub.fault).run_once() is True
+
+    assert _jpegs(user_id, analysis_id) == ["address.jpg", "impact.jpg", "top.jpg"]
+    assert not _scratch(analysis_id).exists()
+
+
+async def test_jobs_are_claimed_oldest_first(
+    player_client: PlayerClient, fps_clips: dict[int, Path], make_worker: Callable[..., AnalysisWorker]
+) -> None:
+    _, first, _ = await _queue(player_client, fps_clips[120])
+    _, second, _ = await _queue(player_client, fps_clips[120])
+    worker = make_worker(stub.no_fault)
+
+    assert await worker.run_once() is True
+    assert (await _row(first)).status == "result"  # type: ignore[union-attr]
+    assert (await _row(second)).status == "queued"  # type: ignore[union-attr]
+
+
+async def test_the_started_worker_loop_runs_queued_jobs(
+    player_client: PlayerClient, fps_clips: dict[int, Path], make_worker: Callable[..., AnalysisWorker]
+) -> None:
+    _, analysis_id, _ = await _queue(player_client, fps_clips[120])
+    worker = make_worker(stub.no_fault)
+    worker.start()
+
+    async def finished() -> bool:
+        row = await _row(analysis_id)
+        return row is not None and row.status == "result"
+
+    await _wait_for(finished)
+    await worker.stop()
+
+
+# --- Lifespan ------------------------------------------------------------------------------------
+
+
+async def test_the_lifespan_starts_the_worker_after_the_sweep_and_stops_it(
+    app_env: None, database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import main
+    from app.modules.swings.analysis import worker as worker_module
+
+    order: list[str] = []
+
+    async def sweep() -> None:
+        order.append("sweep")
+
+    def start(self: AnalysisWorker) -> None:
+        order.append("start")
+
+    async def stop(self: AnalysisWorker) -> None:
+        order.append("stop")
+
+    monkeypatch.setattr(main.swings_startup, "run_startup_sweep", sweep)
+    monkeypatch.setattr(worker_module.AnalysisWorker, "start", start)
+    monkeypatch.setattr(worker_module.AnalysisWorker, "stop", stop)
+
+    app = main.create_app(start_worker=True)
+    async with app.router.lifespan_context(app):
+        assert order == ["sweep", "start"]
+    assert order == ["sweep", "start", "stop"]
+
+    order.clear()
+    app = main.create_app(start_worker=False)
+    async with app.router.lifespan_context(app):
+        pass
+    assert order == ["sweep"]
+
+
+def test_initial_progress_has_no_fps_yet() -> None:
+    progress = swings_service.initial_progress()
+    assert progress["fps"] is None and progress["fps_warning"] is None
+    assert [s["state"] for s in progress["steps"]] == ["pending"] * 5
+
+
+def test_the_template_writer_falls_back_when_a_value_is_missing() -> None:
+    rules = get_rule_table()
+    result = stub.fault_result(rules)
+    data = result.model_dump(mode="json")
+    for fault in data["faults"]:
+        if fault["key"] == stub.FAULT_KEY:
+            fault["drill"] = None
+    out = TemplateExplanationWriter(rules).render(AnalysisResult.model_validate(data))
+    label = rules.faults[stub.FAULT_KEY].label
+    assert out.explanation_text == f"{label}, {rules.coach.band_phrases.high}."
+    assert out.source == "template"
+
+    data = stub.no_fault_result(rules).model_dump(mode="json")
+    data["faults"] = []
+    out = TemplateExplanationWriter(rules).render(AnalysisResult.model_validate(data))
+    assert out.explanation_text == rules.coach.ui_copy.no_fault_title + "."
+
+
+
+# --- Review follow-ups ---------------------------------------------------------------------------
+
+
+async def test_a_writer_observation_text_is_stored_and_the_template_uses_the_template_text(
+    player_client: PlayerClient, fps_clips: dict[int, Path], make_worker: Callable[..., AnalysisWorker]
+) -> None:
+    class Writer:
+        async def write(self, result: AnalysisResult) -> ExplanationOut:
+            return ExplanationOut(explanation_text="Mock text.", observation_text="X", source="mock")
+
+    swings_service.register_explanation_writer(Writer())
+    _, analysis_id, _ = await _queue(player_client, fps_clips[120])
+
+    assert await make_worker(stub.fault_with_observation).run_once() is True
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "result"
+    result = AnalysisResult.model_validate(row.result)
+    assert result.observation is not None and result.observation.text == "X"
+
+    rules = get_rule_table()
+    out = TemplateExplanationWriter(rules).render(stub.fault_with_observation_result(rules))
+    assert out.observation_text == rules.observations["trail_hip_sway"].template
+
+
+async def test_a_progress_write_error_fails_the_job_and_the_next_job_still_runs(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.swings import repo_system
+
+    real = repo_system.update_progress
+
+    async def broken(*_: object, **__: object) -> bool:
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(repo_system, "update_progress", broken)
+    _, first, _ = await _queue(player_client, fps_clips[120])
+    worker = make_worker(stub.fault)
+
+    assert await worker.run_once() is True
+
+    row = await _row(first)
+    assert row is not None and row.status == "failed" and row.error == "engine_error"
+    assert row.result is None
+
+    monkeypatch.setattr(repo_system, "update_progress", real)
+    _, second, _ = await _queue(player_client, fps_clips[120])
+    assert await asyncio.wait_for(worker.run_once(), 60) is True
+    row = await _row(second)
+    assert row is not None and row.status == "result"
+
+
+async def test_a_key_frame_import_error_is_failed_with_no_files_left(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.files import FileStore
+
+    def broken(self: FileStore, src: Path, dest: Path) -> None:
+        raise OSError("disk full")
+
+    user_id, analysis_id, _ = await _queue(player_client, fps_clips[120])
+    monkeypatch.setattr(FileStore, "move_in", broken)
+
+    assert await make_worker(stub.fault).run_once() is True
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "failed" and row.error == "engine_error"
+    assert row.result is None
+    assert _jpegs(user_id, analysis_id) == []
+    assert not _scratch(analysis_id).exists()
+
+
+async def test_stop_during_a_job_kills_the_child_and_leaves_the_row_running(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    stub_flags: tuple[Path, Path],
+) -> None:
+    waiting, _go = stub_flags  # the go flag is never written
+    _, analysis_id, _ = await _queue(player_client, fps_clips[120])
+    worker = make_worker(stub.slow_fault)
+    worker.start()
+
+    async def stub_waiting() -> bool:
+        return waiting.exists()
+
+    await _wait_for(stub_waiting)
+    pool = worker._pool  # noqa: SLF001 - the child to check
+    assert pool is not None
+    children = list(pool._processes.values())  # noqa: SLF001
+    assert children
+
+    await asyncio.wait_for(worker.stop(), 15)
+
+    for child in children:
+        child.join(10)
+        assert not child.is_alive()
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "running"

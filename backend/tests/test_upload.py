@@ -128,6 +128,8 @@ async def test_happy_mp4_is_stored_and_queued(
     assert analysis.progress == {
         "steps": [{"id": step, "state": "pending", "detail": None} for step in STEP_IDS],
         "partial_evidence": [],
+        "fps": None,
+        "fps_warning": None,
     }
     # FR-18: every stored clip belongs to an account with a stored consent version.
     assert user.consent_version == CONSENT_VERSION
