@@ -104,3 +104,8 @@
 - [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — godkjenn visuelt klebrig «Jump to»-rad og [review]-valgene i specen
 - [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — Epic 6: skjul chatboksen på /swing/new når chat_enabled er false
 - [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — slett testkontoen d12-410-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — test på ekte mobil på Wi-Fi (Safari/Chrome), inkludert å lukke skuffen ved å sveipe ned
+- [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — sjekk mobilresultatet med tekst på 200 %
+- [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — sjekk mobilresultatet med skjermleser (skjult h1, «Next»-raden)
+- [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — godkjenn visuelt mobil verdict-kort, «Next»-rad og rekkefølge mot mockup 03 [review]
+- [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — slett testkontoen d12-411-a@example.com fra dev-databasen
