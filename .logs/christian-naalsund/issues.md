@@ -95,3 +95,6 @@
 - [ ] 2026-12-05 [story-4-8-aarsakskjede-og-oevelser](979-2026-12-05-20-17-43-story-4-8-aarsakskjede-og-oevelser.md) — gå gjennom Why- og Practise-seksjonene med skjermleser
 - [ ] 2026-12-05 [story-4-8-aarsakskjede-og-oevelser](979-2026-12-05-20-17-43-story-4-8-aarsakskjede-og-oevelser.md) — godkjenn kjede- og øvelseskortet visuelt og de to intro-linjene fra mockupen ([review] i specen)
 - [ ] 2026-12-05 [story-4-8-aarsakskjede-og-oevelser](979-2026-12-05-20-17-43-story-4-8-aarsakskjede-og-oevelser.md) — slett testkontoen d12-48-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-9-ogsaa-sjekket-observasjon-ingen-feil](978-2026-12-05-20-31-07-story-4-9-ogsaa-sjekket-observasjon-ingen-feil.md) — observasjonskortet er bare dekket av Vitest (ingen tuning-klipp ga observasjon); godkjenn det visuelt i et ekte resultat
+- [ ] 2026-12-05 [story-4-9-ogsaa-sjekket-observasjon-ingen-feil](978-2026-12-05-20-31-07-story-4-9-ogsaa-sjekket-observasjon-ingen-feil.md) — gå gjennom Also checked og ingen-feil-meldingen med skjermleser
+- [ ] 2026-12-05 [story-4-9-ogsaa-sjekket-observasjon-ingen-feil](978-2026-12-05-20-31-07-story-4-9-ogsaa-sjekket-observasjon-ingen-feil.md) — slett testkontoen d12-49-a@example.com fra dev-databasen
