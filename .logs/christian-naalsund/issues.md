@@ -92,3 +92,6 @@
 - [ ] 2026-12-05 [story-4-7-verdict-og-forklaring](980-2026-12-05-19-58-30-story-4-7-verdict-og-forklaring.md) — gå gjennom verdict-seksjonen med skjermleser
 - [ ] 2026-12-05 [story-4-7-verdict-og-forklaring](980-2026-12-05-19-58-30-story-4-7-verdict-og-forklaring.md) — godkjenn verdict-kortet visuelt og de tre nye lead-linjene i rules.yaml ([review] i specen)
 - [ ] 2026-12-05 [story-4-7-verdict-og-forklaring](980-2026-12-05-19-58-30-story-4-7-verdict-og-forklaring.md) — slett testkontoen d12-47-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-8-aarsakskjede-og-oevelser](979-2026-12-05-20-17-43-story-4-8-aarsakskjede-og-oevelser.md) — gå gjennom Why- og Practise-seksjonene med skjermleser
+- [ ] 2026-12-05 [story-4-8-aarsakskjede-og-oevelser](979-2026-12-05-20-17-43-story-4-8-aarsakskjede-og-oevelser.md) — godkjenn kjede- og øvelseskortet visuelt og de to intro-linjene fra mockupen ([review] i specen)
+- [ ] 2026-12-05 [story-4-8-aarsakskjede-og-oevelser](979-2026-12-05-20-17-43-story-4-8-aarsakskjede-og-oevelser.md) — slett testkontoen d12-48-a@example.com fra dev-databasen
