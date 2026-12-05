@@ -1,11 +1,15 @@
 """Swings public interface for other slices: library counts, the account purge, the initial progress
 and the two analysis hooks (`register_explanation_writer`, `register_after_terminal_hook`).
 
-Other slices use only this module. Logs carry IDs only, never a file name, email or file contents.
+Other slices use only this module. The coach slice (Story 4.3) reaches swings only through it: the
+re-exported `ExplanationOut` and `TemplateExplanationWriter`, `register_explanation_writer` and
+`current_analysis_id()` (the ID of the analysis whose explanation is being written, set by the worker
+around the writer call, used only for log lines). Logs carry IDs only, never a file name, email or file contents.
 """
 
 import logging
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar, Token
 from typing import Any
 from uuid import UUID
 
@@ -15,6 +19,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.files import get_file_store
 from app.modules.swings import repo
 from app.modules.swings.analysis.explanation import ExplanationWriter, TemplateExplanationWriter
+from app.modules.swings.analysis.schemas import ExplanationOut
+
+__all__ = [
+    "AfterTerminalHook",
+    "ExplanationOut",
+    "ExplanationWriter",
+    "TemplateExplanationWriter",
+    "after_terminal_hooks",
+    "count_analyses",
+    "count_clips",
+    "current_analysis_id",
+    "get_explanation_writer",
+    "initial_progress",
+    "purge_user_files",
+    "register_after_terminal_hook",
+    "register_explanation_writer",
+    "reset_current_analysis_id",
+    "set_current_analysis_id",
+]
 
 log = logging.getLogger("app.swings")
 
@@ -57,6 +80,24 @@ def register_explanation_writer(writer: ExplanationWriter) -> None:
 def get_explanation_writer() -> ExplanationWriter:
     """The registered writer, else the template writer (no database, no network)."""
     return _explanation_writer if _explanation_writer is not None else TemplateExplanationWriter()
+
+
+# The analysis whose explanation is being written: set by the worker around the writer call, read by
+# the writer for its log lines only (the writer interface takes only the result, AD-6).
+_current_analysis_id: ContextVar[UUID | None] = ContextVar("current_analysis_id", default=None)
+
+
+def current_analysis_id() -> UUID | None:
+    """The ID of the analysis whose explanation is being written, else None."""
+    return _current_analysis_id.get()
+
+
+def set_current_analysis_id(analysis_id: UUID | None) -> Token[UUID | None]:
+    return _current_analysis_id.set(analysis_id)
+
+
+def reset_current_analysis_id(token: Token[UUID | None]) -> None:
+    _current_analysis_id.reset(token)
 
 
 def register_after_terminal_hook(hook: AfterTerminalHook) -> None:

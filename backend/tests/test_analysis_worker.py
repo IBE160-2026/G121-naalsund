@@ -67,7 +67,12 @@ def clean_registrations(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-async def make_worker(api_app: FastAPI) -> AsyncIterator[Callable[..., AnalysisWorker]]:
+async def make_worker(
+    api_app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Callable[..., AnalysisWorker]]:
+    # The lifespan registered the coach writer (Story 4.3); these tests start from the swings
+    # template default and register their own writer where they need one.
+    monkeypatch.setattr(swings_service, "_explanation_writer", None)
     workers: list[AnalysisWorker] = []
 
     def make(engine_fn: Callable[..., AnalysisResult], *, analysis_timeout: float | None = None) -> AnalysisWorker:
@@ -784,3 +789,135 @@ async def test_a_crash_logs_one_failure_line_with_the_stopped_step(
 async def test_the_default_timeout_comes_from_the_settings(api_app: FastAPI) -> None:
     worker = AnalysisWorker(db.get_sessionmaker(), get_file_store(), get_rule_table())
     assert worker._analysis_timeout == get_settings().ANALYSIS_TIMEOUT_SECONDS  # noqa: SLF001
+
+
+# --- The coach writer (Story 4.3) ----------------------------------------------------------------
+
+
+async def test_the_lifespan_registers_the_coach_writer(api_app: FastAPI) -> None:
+    from app.modules.coach.explanation.writer import CoachExplanationWriter
+
+    writer = swings_service.get_explanation_writer()
+    assert isinstance(writer, CoachExplanationWriter)
+    assert writer.source == "mock"
+
+
+def _register_coach_writer(llm: Any = None) -> Any:
+    from app.modules.coach.explanation.service import register_coach_explanation_writer
+    from app.modules.coach.explanation.writer import CoachExplanationWriter
+
+    if llm is None:
+        return register_coach_explanation_writer(get_settings(), get_rule_table())
+    writer = CoachExplanationWriter(
+        llm, get_rule_table(), source="llm", timeout_seconds=get_settings().LLM_TIMEOUT_SECONDS
+    )
+    swings_service.register_explanation_writer(writer)
+    return writer
+
+
+async def test_mock_mode_upload_to_result_has_the_grounded_mock_explanation(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.modules.coach.facts import build_coach_facts
+    from app.modules.coach.grounding import ExplainOut, FeelCue, grounding_check
+
+    caplog.set_level(logging.INFO)
+    _register_coach_writer()
+    client = await player_client()
+    response = await client.post(
+        "/api/clips", files={"file": ("Private Name.mp4", fps_clips[120].read_bytes(), "video/mp4")}, headers=CSRF
+    )
+    assert response.status_code == 201, response.text
+    analysis_id = response.json()["analysis_id"]
+
+    assert await make_worker(stub.fault_with_observation).run_once() is True
+
+    body = (await client.get(f"/api/analyses/{analysis_id}")).json()
+    assert body["status"] == "result"
+    assert [s["state"] for s in body["progress"]["steps"]] == ["done"] * 5
+    result = AnalysisResult.model_validate(body["result"])
+    assert result.explanation is not None and result.explanation.source == "mock"
+    assert result.explanation.text
+    assert result.observation is not None and result.observation.text == result.observation.template_text
+
+    # The stored text is the mock body + one feel cue per verified fault, and it passes grounding.
+    rules = get_rule_table()
+    facts = build_coach_facts(result, rules)
+    body_text, *cues = result.explanation.text.split("\n\n")
+    verified = [f.key for f in facts.faults if f.outcome == "verified"]
+    assert len(cues) == len(verified) >= 1
+    checked = ExplainOut(
+        body=body_text, feel_cues=[FeelCue(fault_key=k, text=t) for k, t in zip(verified, cues, strict=True)]
+    )
+    assert grounding_check(checked, facts, "explanation").passed
+
+    timing = next(t for t in result.step_timings if t.step == "explanation")
+    assert timing.ms < 1000
+    assert [r.getMessage() for r in caplog.records if "event=explanation_fallback" in r.getMessage()] == []
+    assert "Private Name" not in caplog.text and "@example.com" not in caplog.text
+
+
+async def test_a_hanging_model_inside_the_coach_writer_ends_with_the_template(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "1")
+    get_settings.cache_clear()
+
+    class HangingLLM:
+        async def explain(self, facts: Any, *, analysis_id: str | None = None) -> Any:
+            await asyncio.sleep(30)
+            raise AssertionError("not reached")
+
+    _register_coach_writer(HangingLLM())
+    _, analysis_id, _ = await _queue(player_client, fps_clips[120])
+
+    started = asyncio.get_running_loop().time()
+    assert await make_worker(stub.fault).run_once() is True
+    assert asyncio.get_running_loop().time() - started < 25
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "result"
+    assert _states(row)[-1] == "done"
+    assert row.result["explanation"]["source"] == "template"
+    expected = TemplateExplanationWriter(get_rule_table()).render(stub.fault_result(get_rule_table()))
+    assert row.result["explanation"]["text"] == expected.explanation_text
+    # The writer's own timeout won the race (the worker's outer timeout has a grace).
+    fallbacks = [r.getMessage() for r in caplog.records if "event=explanation_fallback" in r.getMessage()]
+    assert fallbacks == [f"event=explanation_fallback analysis_id={analysis_id} part=explanation reason=timeout"]
+
+
+async def test_a_rejection_never_calls_the_coach_writer(
+    player_client: PlayerClient, fps_clips: dict[int, Path], make_worker: Callable[..., AnalysisWorker]
+) -> None:
+    calls: list[str | None] = []
+
+    class SpyLLM:
+        async def explain(self, facts: Any, *, analysis_id: str | None = None) -> Any:
+            calls.append(analysis_id)
+            raise AssertionError("not called for a rejection")
+
+    writer = _register_coach_writer(SpyLLM())
+    write_calls: list[AnalysisResult] = []
+    real_write = writer.write
+
+    async def spy_write(result: AnalysisResult) -> ExplanationOut:
+        write_calls.append(result)
+        return await real_write(result)
+
+    writer.write = spy_write
+    _, analysis_id, _ = await _queue(player_client, fps_clips[120])
+
+    assert await make_worker(stub.rejection).run_once() is True
+
+    row = await _row(analysis_id)
+    assert row is not None and row.status == "rejection"
+    assert AnalysisResult.model_validate(row.result).explanation is None
+    assert write_calls == [] and calls == []

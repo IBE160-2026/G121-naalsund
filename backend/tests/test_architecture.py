@@ -90,11 +90,18 @@ def test_core_and_slice_contracts_are_declared() -> None:
     }
 
 
+def test_swings_no_coach_contract_is_declared() -> None:
+    contract = _contract("swings-no-coach")
+    assert contract["type"] == "forbidden"
+    assert _list(contract["source_modules"]) == ["app.modules.swings"]
+    assert _list(contract["forbidden_modules"]) == ["app.modules.coach"]
+
+
 def test_import_linter_contracts_are_kept() -> None:
     out = _run_lint(BACKEND_DIR, CONFIG)
     assert out.returncode == 0, out.stdout + out.stderr
     assert "0 broken" in out.stdout
-    assert "4 kept" in out.stdout  # engine purity, pose libraries, core -> slices, slice boundaries
+    assert "5 kept" in out.stdout  # engine purity, pose libraries, core -> slices, slice boundaries, swings -> coach
 
 
 def test_pose_contract_breaks_when_a_non_adapter_module_imports_mediapipe(tmp_path: Path) -> None:
@@ -140,7 +147,7 @@ def test_app_copy_with_a_clean_fake_slice_is_kept(app_copy: Path) -> None:
     )
     out = _lint_copy(app_copy)
     assert out.returncode == 0, out.stdout + out.stderr
-    assert "4 kept" in out.stdout
+    assert "5 kept" in out.stdout
 
 
 @pytest.mark.parametrize("part", ["routes", "schemas"])
@@ -159,6 +166,15 @@ def test_core_contract_breaks_when_core_imports_a_slice(app_copy: Path) -> None:
     out = _lint_copy(app_copy)
     assert out.returncode != 0, out.stdout + out.stderr
     assert "app.core.sneaky -> app.modules.system.service" in out.stdout, out.stdout
+
+
+def test_swings_contract_breaks_when_swings_imports_coach(app_copy: Path) -> None:
+    (app_copy / "app" / "modules" / "swings" / "sneaky.py").write_text(
+        "from app.modules.coach.explanation import writer\n", encoding="utf-8"
+    )
+    out = _lint_copy(app_copy)
+    assert out.returncode != 0, out.stdout + out.stderr
+    assert "app.modules.swings.sneaky -> app.modules.coach.explanation.writer" in out.stdout, out.stdout
 
 
 # --- Swings slice rules (Story 3.2) -----------------------------------------------------------

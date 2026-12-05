@@ -64,5 +64,7 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 3.9 — Remove verification leftovers when no longer needed — test account `d12-39-a@example.com` in the dev database (one failed analysis has `clip_id` set to NULL by hand; its clip row is still in the library).
 - 4.2 — Real-model gateway run (pending: needs OPENROUTER_MODEL, Story 6.1) — once a model is chosen and set in `.env`, run `cd backend; uv run pytest -m llm -q`: the five SM-7 fixtures go through the OpenRouter adapter and must pass `grounding_check`; check the `llm_call` lines show tokens and a cost.
 - 4.2 — Sign off the new mock-mode copy — read `coach.mock_explanations` in `config/rules.yaml` (verified_fault and no_fault texts, marked [review] in the spec) and approve or reword them.
+- 4.3 — Real-model explanation and observation (pending: needs OPENROUTER_MODEL, Story 6.1) — with a key and a model set, run one tuning clip: `GET /api/analyses/{id}` shows `explanation.source = "llm"` (or `template` with an `event=explanation_fallback … reason=…` line in the backend log), and an observation, if any, is reworded or kept as `template_text`. Until a model is set, a key with a blank `OPENROUTER_MODEL` gives `source = "template"` with `reason=llm_unavailable`.
+- 4.3 — Remove verification leftovers when no longer needed — test account `d12-43-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`.
 
 ## Blocked

@@ -164,9 +164,27 @@ def fault_result(rules: RuleTable) -> AnalysisResult:
 
 
 def fault_with_observation_result(rules: RuleTable) -> AnalysisResult:
-    template = rules.observations["trail_hip_sway"].template
-    observation = ObservationItem(measurement_key="trail_hip_sway", template_text=template, text=template, band="low")
-    return fault_result(rules).model_copy(update={"observation": observation})
+    """The fault result plus the sway observation and its measurement (as the engine reports it)."""
+    key = "trail_hip_sway"
+    template = rules.observations[key].template
+    observation = ObservationItem(measurement_key=key, template_text=template, text=template, band="low")
+    result = fault_result(rules)
+    sway = next(f for f in rules.faults.values() if f.measurement.key == key)
+    measurement = _measurement(key, sway, verified=False).model_copy(update={"band": "low"})
+    evidence = EvidenceItem(
+        id=f"E{len(result.evidence) + 1}",
+        kind="measurement",
+        measurement_key=key,
+        label=measurement.label,
+        display=measurement.display,
+    )
+    return result.model_copy(
+        update={
+            "observation": observation,
+            "measurements": [*result.measurements, measurement],
+            "evidence": [*result.evidence, evidence],
+        }
+    )
 
 
 def no_fault_result(rules: RuleTable) -> AnalysisResult:

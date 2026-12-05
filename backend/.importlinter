@@ -58,3 +58,11 @@ forbidden_modules =
     app.modules.*.schemas
 # Direct imports only: a slice's own service may use its own schemas (same-slice pairs are skipped).
 allow_indirect_imports = True
+
+[importlinter:contract:swings-no-coach]
+name = The swings slice never imports the coach slice (coach registers its writer through swings.service)
+type = forbidden
+source_modules =
+    app.modules.swings
+forbidden_modules =
+    app.modules.coach

@@ -9,7 +9,9 @@ The `analyses` row is the job. The loop claims the oldest `queued` row with `FOR
    written to `analyses.progress` while the row is still `running`; the queue is drained up to the
    child's `end` message, so no progress write comes after the terminal write;
 3. a result (not a rejection) gets its explanation: the registered `ExplanationWriter` under
-   `LLM_TIMEOUT_SECONDS`, the template writer on any error or timeout (the step never fails);
+   `LLM_TIMEOUT_SECONDS + WRITER_GRACE_SECONDS` (the grace lets a writer's own `LLM_TIMEOUT_SECONDS`
+   fallback fire first), with `swings.service.current_analysis_id()` set for its log lines; the
+   template writer on any error or timeout is the last net (the step never fails);
 4. import `tmp/{analysis_id}/keyframes/*.jpg` to `users/{uid}/analyses/{aid}/keyframes/`, delete
    the scratch folder;
 5. one conditional terminal `UPDATE … WHERE status='running'` (`repo_system.finish_job`); if it
@@ -67,6 +69,9 @@ CANNOT_ANALYSE = "cannot_analyse"
 QUEUE_POLL_SECONDS = 0.2
 # After the engine future resolved, how long to wait for the child's `end` message.
 END_GRACE_SECONDS = 10.0
+# Added to `LLM_TIMEOUT_SECONDS` for the worker's outer timeout around the writer, so the writer's own
+# timeout (and its reason-coded fallback) wins the race (Story 4.3).
+WRITER_GRACE_SECONDS = 5.0
 _KEYFRAME_FILE = re.compile(r"^[a-z_]+\.jpg$")
 
 
@@ -269,14 +274,20 @@ class AnalysisWorker:
         return written
 
     async def _explain(self, analysis_id: UUID, result: AnalysisResult, progress: dict[str, Any]) -> AnalysisResult:
-        """The explanation step: the registered writer under a timeout, the template on any error."""
+        """The explanation step: the registered writer under a timeout, the template on any error.
+
+        The outer timeout is `LLM_TIMEOUT_SECONDS + WRITER_GRACE_SECONDS`; `current_analysis_id()` is
+        set for the writer (the `wait_for` task copies the context) and reset afterwards.
+        """
         _set_step(progress, "explanation", "running")
         await self._write_progress(analysis_id, progress)
         writer = swings_service.get_explanation_writer()
         started = perf_counter()
+        token = swings_service.set_current_analysis_id(analysis_id)
         try:
             out = await asyncio.wait_for(
-                writer.write(result.model_copy(deep=True)), get_settings().LLM_TIMEOUT_SECONDS
+                writer.write(result.model_copy(deep=True)),
+                get_settings().LLM_TIMEOUT_SECONDS + WRITER_GRACE_SECONDS,
             )
             merged = _merge(result, ExplanationOut.model_validate(out), started)
         except asyncio.CancelledError:
@@ -284,6 +295,8 @@ class AnalysisWorker:
         except Exception as exc:  # noqa: BLE001 - any writer error or timeout falls back to the template
             log.warning("event=explanation_fallback analysis_id=%s exc=%s", analysis_id, type(exc).__name__)
             merged = _merge(result, TemplateExplanationWriter(self._rules).render(result), started)
+        finally:
+            swings_service.reset_current_analysis_id(token)
         _set_step(progress, "explanation", "done")
         await self._write_progress(analysis_id, progress)
         return merged

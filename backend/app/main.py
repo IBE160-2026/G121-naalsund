@@ -18,6 +18,7 @@ from app.core.files import get_file_store
 from app.core.logging import RequestLogMiddleware, configure_logging
 from app.core.rules import get_rule_table
 from app.core.settings import get_settings
+from app.modules.coach.explanation import service as coach_explanation
 from app.modules.identity import service as identity_service
 from app.modules.identity.routes import router as identity_router
 from app.modules.swings import startup as swings_startup
@@ -46,6 +47,9 @@ def make_lifespan(*, start_worker: bool) -> Callable[[FastAPI], AbstractAsyncCon
         # Then the rule table (AR-7): already loaded when the system schemas were imported (a bad
         # rules.yaml stops the app at import); kept here as an explicit startup step.
         rules = get_rule_table()
+        # The coach's grounded explanation writer replaces the template-only writer (Story 4.3); it
+        # never raises because a key or model is missing (then it falls back to the template).
+        coach_explanation.register_coach_explanation_writer(get_settings(), rules)
         log.info("event=migrations_start")
         await asyncio.to_thread(run_migrations)
         log.info("event=migrations_done")
