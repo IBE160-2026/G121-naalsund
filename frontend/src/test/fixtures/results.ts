@@ -143,13 +143,33 @@ const KEY_FRAMES: KeyFrame[] = [
 
 // --------------------------------------------------------------------------- faults
 
-const FAULT_FOR: Record<string, { label: string; measurement: MeasurementKey; cites: string[] }> = {
-  early_extension: { label: "Early extension", measurement: "hip_toward_ball", cites: ["E1", "E2", "E3"] },
-  loss_of_posture: { label: "Loss of posture", measurement: "posture_angle_change", cites: ["E1", "E2", "E4"] },
-  over_the_top: { label: "Over the top", measurement: "hand_path_over_top", cites: ["E7", "E2", "E5"] },
+// `lead` and `feel_cue` are the `rules.yaml` texts the engine snapshots into each fault item (Story 4.7).
+const FAULT_FOR: Record<string, { label: string; measurement: MeasurementKey; cites: string[]; lead: string; feelCue: string }> = {
+  early_extension: {
+    label: "Early extension",
+    measurement: "hip_toward_ball",
+    cites: ["E1", "E2", "E3"],
+    lead: "Your hips are moving toward the ball through impact. That's early extension",
+    feelCue: "It may feel like you stay down, but at impact your hips have moved toward the ball.",
+  },
+  loss_of_posture: {
+    label: "Loss of posture",
+    measurement: "posture_angle_change",
+    cites: ["E1", "E2", "E4"],
+    lead: "Your head and chest rise out of your posture in the downswing. That's loss of posture",
+    feelCue: "It may feel like you keep your posture, but in the downswing your head and chest rise.",
+  },
+  over_the_top: {
+    label: "Over the top",
+    measurement: "hand_path_over_top",
+    cites: ["E7", "E2", "E5"],
+    lead: "Your hands start the downswing out and over the backswing path. That's over the top",
+    feelCue: "It may feel like you swing from the inside, but your hands start the downswing out and over.",
+  },
 };
 
-function fault(key: string, outcome: FaultItem["outcome"], band: FaultItem["band"]): FaultItem {
+/** A fault item; `copy: false` leaves out `lead` and `feel_cue`, as on a result stored before Story 4.7. */
+function fault(key: string, outcome: FaultItem["outcome"], band: FaultItem["band"], copy = true): FaultItem {
   const f = FAULT_FOR[key];
   const verified = outcome === "verified";
   const link = (role: "cause" | "mechanism" | "fault") => ({ role, label: `${f.label} ${role}`, likely: role === "cause", evidence_ids: f.cites });
@@ -164,6 +184,7 @@ function fault(key: string, outcome: FaultItem["outcome"], band: FaultItem["band
     mobility: verified
       ? { name: "Hip hinge", dose: "2 × 8", instructions: ["Hinge.", "Return."], notice: "Not medical advice." }
       : null,
+    ...(copy ? { lead: f.lead, feel_cue: f.feelCue } : {}),
   };
 }
 
@@ -190,6 +211,9 @@ type Options = {
   ruler?: boolean;
   /** The coach's explanation text (Story 4.6: with `[E<n>]` citations); none → `explanation: null`. */
   explanation?: string;
+  /** The explanation's source (default `mock`, what the mock adapter writes). */
+  explanationSource?: "llm" | "template" | "mock";
+  filmBetter?: AnalysisResult["film_better"];
 };
 
 function resultView(o: Options): AnalysisView {
@@ -199,7 +223,7 @@ function resultView(o: Options): AnalysisView {
     clip: { fps: o.fps, duration_ms: 3800, width: 1080, height: 1920, rotation: 0 },
     clip_checks: CLIP_CHECKS(o.fps, fpsWarning ? "warn" : "pass"),
     fps_warning: fpsWarning,
-    film_better: [],
+    film_better: o.filmBetter ?? [],
     reasons: [],
     main_finding: o.mainFinding,
     events: [
@@ -212,7 +236,7 @@ function resultView(o: Options): AnalysisView {
     observation: o.observation ?? null,
     evidence: FIXTURE_EVIDENCE,
     key_frames: KEY_FRAMES,
-    explanation: o.explanation === undefined ? null : { source: "mock", text: o.explanation },
+    explanation: o.explanation === undefined ? null : { source: o.explanationSource ?? "mock", text: o.explanation },
     step_timings: [],
     rules_hash: "0".repeat(63) + "a",
     pose_backend: "mediapipe",
@@ -304,14 +328,51 @@ export const sixtyFps = resultView({
   fpsWarning: "Filmed at 60 fps — nothing can be rated 'high'.",
 });
 
-/** A result stored before Story 4.5: no `ruler` on any measurement. */
+/** A result stored before Stories 4.5 and 4.7: no `ruler`, no `lead`/`feel_cue`, no film-better copy. */
 export const oldResult = resultView({
   id: "fx-old",
   fps: 120,
   bands: ALL_HIGH,
-  faults: [fault("early_extension", "verified", "high"), ABSENT("loss_of_posture"), ABSENT("over_the_top")],
+  faults: [fault("early_extension", "verified", "high", false), ABSENT("loss_of_posture"), ABSENT("over_the_top")],
   mainFinding: "early_extension",
   ruler: false,
+  explanation: "I found Early extension. I measured 7% of body height [E3].",
+  explanationSource: "template",
+});
+
+/** Two verified faults, over the top (medium) first in the result: early extension (high) still leads. */
+export const twoVerifiedOutOfOrder = resultView({
+  id: "fx-two-order",
+  fps: 120,
+  bands: ALL_HIGH,
+  faults: [ABSENT("loss_of_posture"), fault("over_the_top", "verified", "medium"), fault("early_extension", "verified", "high")],
+  mainFinding: "early_extension",
+});
+
+/** Two verified faults with the same band (medium): the result's order is kept. */
+export const twoVerifiedTie = resultView({
+  id: "fx-two-tie",
+  fps: 120,
+  bands: { ...ALL_HIGH, hip_toward_ball: "medium", posture_angle_change: "medium" },
+  faults: [fault("loss_of_posture", "verified", "medium"), fault("early_extension", "verified", "medium"), ABSENT("over_the_top")],
+  mainFinding: "loss_of_posture",
+});
+
+/** Early extension verified with a low band, a film-better hint from `rules.reasons.low_visibility`. */
+export const lowBand = resultView({
+  id: "fx-low",
+  fps: 120,
+  bands: { ...ALL_HIGH, hip_toward_ball: "low" },
+  faults: [fault("early_extension", "verified", "low"), ABSENT("loss_of_posture"), ABSENT("over_the_top")],
+  mainFinding: "early_extension",
+  filmBetter: [
+    {
+      code: "low_visibility",
+      guide_step: "framing",
+      label: "Body hard to see",
+      detail: "Parts of your body were hard to see, so I'm less sure.",
+    },
+  ],
 });
 
 export const RESULT_FIXTURES = {
@@ -322,4 +383,7 @@ export const RESULT_FIXTURES = {
   noFaultNoObservation,
   sixtyFps,
   oldResult,
+  twoVerifiedOutOfOrder,
+  twoVerifiedTie,
+  lowBand,
 } as const;

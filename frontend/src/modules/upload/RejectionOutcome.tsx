@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 
-import { type ReasonItem, useConfig } from "@/shared/api";
+import { guideStepNumber, type ReasonItem, useConfig } from "@/shared/api";
 import { CoachMessage } from "@/shared/conversation";
 import { buttonVariants } from "@/shared/ui";
 
 import { OUTCOME_COPY as COPY } from "./copy";
-import { guideStepNumber } from "./outcome";
 
 /** The ink-2 × mark at the start of a reason row (mockup 05-other-pages, 18px). */
 function CrossMark() {

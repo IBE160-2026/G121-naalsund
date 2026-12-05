@@ -132,7 +132,7 @@ def test_threshold_source_comment_names_addendum_and_conversion() -> None:
 
 def test_every_fault_is_complete(table: RuleTable) -> None:
     for fault in table.faults.values():
-        for text in (fault.label, fault.measurement.label, fault.cause, fault.mechanism, fault.feel_cue):
+        for text in (fault.label, fault.lead, fault.measurement.label, fault.cause, fault.mechanism, fault.feel_cue):
             assert text.strip()
         assert fault.key_frames
         for exercise in (fault.drill, fault.mobility):
@@ -158,6 +158,18 @@ def test_early_extension_feel_cue(table: RuleTable) -> None:
     assert table.faults["early_extension"].feel_cue == (
         "It may feel like you stay down, but at impact your hips have moved toward the ball."
     )
+
+
+def test_lead_lines_name_their_fault_without_band_words(table: RuleTable) -> None:
+    """Story 4.7: the UI joins `{lead}, {band phrase}.`, so a lead has no band word and no end punctuation."""
+    assert table.faults["early_extension"].lead == (
+        "Your hips are moving toward the ball through impact. That's early extension"
+    )
+    for key, fault in table.faults.items():
+        assert fault.lead.endswith(f"That's {fault.label.lower()}"), key
+        assert not fault.lead.rstrip().endswith((".", ",", "!", "?")), key
+        words = set(fault.lead.lower().replace(".", " ").split())
+        assert not words & {"high", "medium", "low", "sure", "confidence"}, key
 
 
 def test_observations(table: RuleTable) -> None:

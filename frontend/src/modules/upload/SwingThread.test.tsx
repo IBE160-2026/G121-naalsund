@@ -146,7 +146,10 @@ describe("SwingThread", () => {
   it("holds dashed placeholders, never a spinner, before the first response", () => {
     fallback = () => new Promise<Response>(() => {});
     const { container } = renderThread();
-    expect(container.querySelectorAll("[data-slot='placeholder']").length).toBeGreaterThanOrEqual(3);
+    // Story 4.7: in the final positions — system line, coach lead, verdict card (~150px), feel cue
+    // (~80px), explanation row (44px).
+    const holders = container.querySelectorAll<HTMLElement>("[data-slot='thread-placeholders'] > [data-slot='placeholder']");
+    expect(Array.from(holders).map((h) => /h-\[(\d+)px\]/.exec(h.className)?.[1])).toEqual(["44", "76", "150", "80", "44"]);
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(container.querySelector("main")).toBeNull();
   });
@@ -604,10 +607,16 @@ describe("SwingThread outcome (Story 3.8)", () => {
     expect(
       screen.getByText("No result was made. The clip is in your swing library; delete it there if you don't need it."),
     ).toBeTruthy();
-    expect(container.querySelector("[data-slot='verdict-summary']")).toBeNull();
+    expect(container.querySelector("[data-slot='result-view']")).toBeNull();
     expect(container.querySelector("[data-slot='confidence-band']")).toBeNull();
     expect(container.querySelector("[data-slot='disabled-composer']")).toBeNull();
     expect(screen.queryByText("No verified fault found")).toBeNull();
+
+    // Story 4.7: the header holds the evidence chip then the library status; no result meta.
+    const action = container.querySelector<HTMLElement>("[data-slot='page-header-action']")!;
+    expect(within(action).getByRole("link", { name: "In your swing library ›" }).getAttribute("href")).toBe("/library/c1");
+    expect(screen.getByTestId("top-bar").textContent).toBe("Fri 4 Dec 2026|");
+    expect(container.textContent).not.toMatch(/\bsaved\b/i);
   });
 
   it("says 'One thing got in the way:' for one reason", async () => {
@@ -638,10 +647,22 @@ describe("SwingThread outcome (Story 3.8)", () => {
     await tick(0);
     await tick();
     expect(screen.queryByText("Coach is watching your swing…")).toBeNull();
-    const verdict = container.querySelector<HTMLElement>("[data-slot='verdict-summary']")!;
+    // Story 4.7: the result view replaces Epic 3's plain verdict summary, below the step log.
+    expect(container.querySelector("[data-slot='verdict-summary']")).toBeNull();
+    const verdict = container.querySelector<HTMLElement>("[data-slot='verdict'][data-fault='early_extension']")!;
     expect(within(verdict).getByText("Early extension").className).toContain("type-fault-name");
     expect(within(verdict).getByText("confidence: medium")).toBeTruthy();
     expect(verdict.querySelector("[data-slot='confidence-band']")!.getAttribute("data-level")).toBe("medium");
+    // A result stored without `lead`: the label stands in, with the band phrase.
+    expect(verdict.querySelector("[data-slot='verdict-lead']")!.textContent).toBe("Early extension, I'm fairly sure.");
+    const stepLog = container.querySelector("[data-slot='step-log-focus']")!;
+    expect(stepLog.compareDocumentPosition(verdict) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The header: result meta and the library status after the evidence chip; never "Saved".
+    expect(screen.getByTestId("top-bar").textContent).toBe("Fri 4 Dec 2026|Analysed in 41 s · 120 fps · down the line");
+    const action = container.querySelector<HTMLElement>("[data-slot='page-header-action']")!;
+    const library = within(action).getByRole("link", { name: "In your swing library ›" });
+    expect(library.getAttribute("href")).toBe("/library/c1");
+    expect(container.textContent).not.toMatch(/\bsaved\b/i);
     expect(announcer().textContent).toBe("Explanation done. 5 of 5. Early extension, confidence: medium.");
     expect(screen.queryByText("Cannot analyse")).toBeNull();
     expect(container.querySelector("[data-slot='disabled-composer']")).toBeNull();
@@ -660,14 +681,34 @@ describe("SwingThread outcome (Story 3.8)", () => {
     expect(container.querySelector("[data-slot='confidence-band']")).toBeNull();
   });
 
-  it("renders no verdict message when the main finding names no fault", async () => {
+  it("renders no result view for a result status without a stored result", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    fallback = () => json(finishedResult({ main_finding: "sway" }));
+    fallback = () => json(finishedResult({}, { result: null }));
     const { container } = renderThread();
     await tick(0);
-    expect(container.querySelector("[data-slot='verdict-summary']")).toBeNull();
+    expect(container.querySelector("[data-slot='result-view']")).toBeNull();
     expect(screen.queryByText("No verified fault found")).toBeNull();
     expect(screen.getByText("Clip received · 7-iron_dtl.mov · 3.8 s · analysed in 41 s")).toBeTruthy();
+  });
+
+  it("result header: missing parts dropped from the meta; a deleted clip reads 'Clip deleted', not a link", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(finishedResult({}, { clip: null, fps: null, started_at: null }));
+    const { container } = renderThread();
+    await tick(0);
+    expect(screen.getByTestId("top-bar").textContent).toBe("Fri 4 Dec 2026|down the line");
+    const action = container.querySelector<HTMLElement>("[data-slot='page-header-action']")!;
+    expect(within(action).getByText("Clip deleted").tagName).toBe("P");
+    expect(within(action).queryByRole("link")).toBeNull();
+  });
+
+  it("result header: the clip's own fps wins over the read model's", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const clip = { fps: 239.76, duration_ms: 3800, width: 1080, height: 1920, rotation: 0 as const };
+    fallback = () => json(finishedResult({ clip }));
+    renderThread();
+    await tick(0);
+    expect(screen.getByTestId("top-bar").textContent).toBe("Fri 4 Dec 2026|Analysed in 41 s · 240 fps · down the line");
   });
 
   it("shows the fps warning under the fps line during analysis and after the outcome, announced politely once", async () => {
@@ -819,7 +860,7 @@ describe("SwingThread failed outcome (Story 3.9)", () => {
     expect(container.querySelector("a[href^='/guide/']")).toBeNull();
     expect(screen.queryByText("Cannot analyse")).toBeNull();
     expect(screen.queryByRole("link", { name: "Film again" })).toBeNull();
-    expect(container.querySelector("[data-slot='verdict-summary']")).toBeNull();
+    expect(container.querySelector("[data-slot='result-view']")).toBeNull();
     expect(container.querySelector("[data-slot='confidence-band']")).toBeNull();
     expect(container.querySelector("[data-slot='disabled-composer']")).toBeNull();
     expect(screen.queryByText("Before you film")).toBeNull();
@@ -1073,12 +1114,13 @@ describe("SwingThread failed outcome (Story 3.9)", () => {
   });
 });
 
-describe("SwingThread citations (Story 4.6)", () => {
+describe("SwingThread result view and citations (Stories 4.6, 4.7)", () => {
   const E3 = "Evidence 3, hip movement toward the ball, 7% of body height, confidence high";
-  const findVerdict = (container: HTMLElement) =>
+  const E2 = "Evidence 2, impact frame, 2.07 s";
+  const findResult = (container: HTMLElement) =>
     vi.waitFor(() => {
-      const el = container.querySelector<HTMLElement>("[data-slot='verdict-summary']");
-      if (!el) throw new Error("no verdict yet");
+      const el = container.querySelector<HTMLElement>("[data-slot='result-view']");
+      if (!el) throw new Error("no result yet");
       return el;
     });
   function renderResult(fixture: AnalysisView) {
@@ -1093,57 +1135,101 @@ describe("SwingThread citations (Story 4.6)", () => {
       </QueryClientProvider>,
     );
   }
-
-  it("a verified fault: the cited value under the band and the explanation with its citations as buttons", async () => {
-    const { container } = renderResult(RESULT_FIXTURES.earlyExtension);
-    const verdict = await findVerdict(container);
-    const value = await vi.waitFor(() => {
-      const el = verdict.querySelector<HTMLElement>("[data-slot='cited-value']");
-      if (!el) throw new Error("no cited value yet");
+  const aside = () => screen.getByRole("complementary", { name: "Evidence" });
+  const findButton = (root: HTMLElement, selector: string) =>
+    vi.waitFor(() => {
+      const el = root.querySelector<HTMLElement>(selector);
+      if (!el || el.tagName !== "BUTTON") throw new Error(`no ${selector} button yet`);
       return el;
     });
-    expect(value.tagName).toBe("BUTTON");
+
+  it("a verified fault at 1344px: lead, card, feel cue, collapsed explanation; Epic 3's summary is gone", async () => {
+    const { container } = renderResult(RESULT_FIXTURES.earlyExtension);
+    const view = await findResult(container);
+    expect(container.querySelector("[data-slot='verdict-summary']")).toBeNull();
+    const system = container.querySelector("[data-slot='collapsed-system-line']")!;
+    expect(system.compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const section = view.querySelector<HTMLElement>("[data-slot='verdict']")!;
+    expect(section.querySelector("[data-slot='verdict-lead']")!.textContent).toBe(
+      "Your hips are moving toward the ball through impact. That's early extension, and I'm sure of it.",
+    );
+    const value = await findButton(section, "[data-slot='cited-value']");
     expect(value.getAttribute("aria-label")).toBe(E3);
-    expect(within(value).getByText("Hip movement toward the ball")).toBeTruthy();
-    expect(value.querySelector("[data-slot='pin']")!.textContent).toBe("3");
-    expect(value.querySelector("[data-slot='measurement-display']")!.textContent).toBe("7% of body height");
-    expect(value.querySelector("[data-slot='confidence-band']")!.getAttribute("data-level")).toBe("high");
-    // The value row comes after the verdict band.
-    const bands = verdict.querySelectorAll("[data-slot='confidence-band']");
-    expect(bands[0].compareDocumentPosition(value) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(value.querySelector("[data-slot='verdict-value']")!.textContent).toBe("7%");
+    expect(value.querySelector("[data-slot='verdict-rule']")!.textContent).toBe("rule: 9%");
+    expect(view.querySelectorAll("button div, button p")).toHaveLength(0);
+    expect(section.querySelector("[data-slot='feel-cue-meta']")!.textContent).toBe(
+      "Feel cue · check it in the impact frame [2]",
+    );
+    const row = within(view).getByRole("button", { name: /Read my full explanation/ });
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(within(view.querySelector<HTMLElement>("[data-slot='explanation']")!).getByText("Mock mode")).toBeTruthy();
+    // Header: the evidence chip, then the library status.
+    const action = container.querySelector<HTMLElement>("[data-slot='page-header-action']")!;
+    const chip = action.querySelector("[data-slot='evidence-chip']")!;
+    const library = action.querySelector("[data-slot='library-status']")!;
+    expect(chip.compareDocumentPosition(library) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(library.textContent).toBe("Clip deleted"); // the fixture's view has `clip: null`
+  });
 
-    const text = verdict.querySelector<HTMLElement>("[data-slot='verdict-explanation']")!;
-    expect(text.tagName).toBe("P");
-    const citation = within(text).getByRole("button", { name: E3 });
-    expect(citation.textContent).toBe("[3]");
-    // The unknown ID stays raw text.
-    expect(text.textContent).toContain("[E9]");
-    expect(within(text).getAllByRole("button")).toHaveLength(1);
-
-    // Activating the citation lights the measurement card in the panel.
-    await act(async () => citation.click());
-    const aside = screen.getByRole("complementary", { name: "Evidence" });
-    const card = aside.querySelector("[data-slot='measurement-card']")!;
+  it("the card's value cites its measurement: the panel card is lit", async () => {
+    const { container } = renderResult(RESULT_FIXTURES.earlyExtension);
+    const view = await findResult(container);
+    const value = await findButton(view, "[data-slot='cited-value']");
+    await act(async () => value.click());
+    const card = aside().querySelector("[data-slot='measurement-card']")!;
     expect(card.getAttribute("data-entry")).toBe("E3");
     expect(card.getAttribute("aria-current")).toBe("true");
-    expect(citation.getAttribute("data-lit")).toBe("true");
     expect(value.getAttribute("data-lit")).toBe("true");
   });
 
-  it("no verified fault: no cited value row, the explanation still shown", async () => {
+  it("the card's pin cites its measurement", async () => {
+    const { container } = renderResult(RESULT_FIXTURES.earlyExtension);
+    const view = await findResult(container);
+    const pin = await findButton(view, "[data-slot='verdict-card'] [data-slot='cite-pin']");
+    expect(pin.getAttribute("aria-label")).toBe(E3);
+    await act(async () => pin.click());
+    expect(aside().querySelector("[data-slot='measurement-card']")!.getAttribute("aria-current")).toBe("true");
+    expect(pin.getAttribute("data-lit")).toBe("true");
+  });
+
+  it("the feel cue's [n] cites the impact key frame", async () => {
+    const { container } = renderResult(RESULT_FIXTURES.earlyExtension);
+    const view = await findResult(container);
+    const citation = await findButton(view, "[data-slot='feel-cue-meta'] [data-slot='citation']");
+    expect(citation.getAttribute("aria-label")).toBe(E2);
+    await act(async () => citation.click());
+    expect(citation.getAttribute("data-lit")).toBe("true");
+    expect(aside().querySelector("[data-entry='E2'][aria-current='true']")).not.toBeNull();
+  });
+
+  it("the explanation opens in place with its citations as buttons; an unknown ID stays raw", async () => {
+    const { container } = renderResult(RESULT_FIXTURES.earlyExtension);
+    const view = await findResult(container);
+    await act(async () => within(view).getByRole("button", { name: /Read my full explanation/ }).click());
+    const text = view.querySelector<HTMLElement>("[data-slot='explanation-text']")!;
+    const citation = await vi.waitFor(() => within(text).getByRole("button", { name: E3 }));
+    expect(citation.textContent).toBe("[3]");
+    expect(text.textContent).toContain("[E9]");
+    await act(async () => citation.click());
+    expect(aside().querySelector("[data-slot='measurement-card']")!.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("no verified fault: 'No verified fault found', no card; the explanation row still shown", async () => {
     const { container } = renderResult(RESULT_FIXTURES.noFaultNoObservation);
-    const verdict = await findVerdict(container);
-    expect(verdict.querySelector("[data-slot='cited-value']")).toBeNull();
-    expect(within(verdict).queryAllByRole("button")).toHaveLength(0);
-    expect(verdict.querySelector("[data-slot='verdict-explanation']")!.textContent).toBe(
+    const view = await findResult(container);
+    expect(within(view).getByText("No verified fault found")).toBeTruthy();
+    expect(view.querySelector("[data-slot='verdict-card']")).toBeNull();
+    await act(async () => within(view).getByRole("button", { name: /Read my full explanation/ }).click());
+    expect(view.querySelector("[data-slot='explanation-text']")!.textContent).toBe(
       "No verified fault found in this swing. None of my three rules fired, so I have no drill to give you.",
     );
   });
 
-  it("a possible fault only: no cited value row; no explanation → no paragraph", async () => {
+  it("a possible fault only: no verdict section; no explanation → no row", async () => {
     const { container } = renderResult(RESULT_FIXTURES.possibleFault);
-    const verdict = await findVerdict(container);
-    expect(verdict.querySelector("[data-slot='cited-value']")).toBeNull();
-    expect(verdict.querySelector("[data-slot='verdict-explanation']")).toBeNull();
+    const view = await findResult(container);
+    expect(view.querySelector("[data-slot='verdict']")).toBeNull();
+    expect(view.querySelector("[data-slot='explanation']")).toBeNull();
   });
 });

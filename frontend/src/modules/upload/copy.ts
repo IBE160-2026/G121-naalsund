@@ -139,10 +139,14 @@ export const OUTCOME_COPY = {
   filmAgain: "Film again",
   filmAgainHref: "/swing/new",
   rejectionFooter: "No result was made. The clip is in your swing library; delete it there if you don't need it.",
-  noFault: "No verified fault found",
   /** "Clip received · 7-iron_dtl.mov · 3.8 s · analysed in 41 s". */
   systemLine: ({ fileName, length, analysedSeconds }: SystemLineParts) =>
     ["Clip received", fileName, length, analysedSeconds === null ? null : `analysed in ${analysedSeconds} s`]
+      .filter((part): part is string => part !== null)
+      .join(" · "),
+  /** The result header's meta: "Analysed in 41 s · 120 fps · down the line"; missing parts dropped. */
+  resultMeta: ({ analysedSeconds, fps }: { analysedSeconds: number | null; fps: number | null }) =>
+    [analysedSeconds === null ? null : `Analysed in ${analysedSeconds} s`, fps === null ? null : `${fps} fps`, "down the line"]
       .filter((part): part is string => part !== null)
       .join(" · "),
   outdated: "This result was made by an older version of AIcoach and can't be shown.",

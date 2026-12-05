@@ -78,5 +78,8 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 4.6 — Citation on a real phone — tap `[n]` with a finger (44px hit area), the tray opens at the item; keyboard focus ring visible on the citation and the pin.
 - 4.6 — Reduced motion on a device — with "reduce motion" on, activating a citation jumps to the item (no glide) and lit pins never pulse.
 - 4.6 — Remove verification leftovers when no longer needed — test account `d12-46-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`.
+- 4.7 — Verdict section with a screen reader — on `/swing/{id}` the lead line, the card value button ("Evidence n, …"), the feel cue's `[n]` and the "Read my full explanation · n words" row (expanded/collapsed) read in order; tab order follows the reading order.
+- 4.7 — Visual sign-off and copy review — compare the verdict card, feel cue and explanation row (screenshots in `screenshots/4-7-read-verdict-feel-cue-full-explanation/`) with `mockups/04-result.svg`; approve the new `lead` lines in `config/rules.yaml` for loss of posture, over the top and sway, and the other [review] Design Notes in the spec (result snapshots lead/feel cue/film-better copy).
+- 4.7 — Remove verification leftovers when no longer needed — test account `d12-47-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`.
 
 ## Blocked

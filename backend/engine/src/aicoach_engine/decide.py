@@ -39,6 +39,7 @@ __all__ = [
     "NO_FAULT",
     "Decision",
     "decide",
+    "describe_film_better",
     "fault_items",
     "film_better_for",
     "main_finding",
@@ -84,6 +85,8 @@ def fault_items(measurements: Sequence[MeasurementItem], rules: RuleTable) -> li
                 chain=[],
                 drill=None,
                 mobility=None,
+                lead=fault.lead,
+                feel_cue=fault.feel_cue,
             )
         )
     return items
@@ -148,7 +151,21 @@ def film_better_for(
         if code in wanted and code not in have:
             result.append(FilmBetter(code=code, guide_step=rules.reasons[code].guide_step))
             have.add(code)
-    return result
+    return describe_film_better(result, rules)
+
+
+def describe_film_better(hints: Sequence[FilmBetter], rules: RuleTable) -> list[FilmBetter]:
+    """The hints with their reason's `label` and `detail` from `rules.reasons` (Story 4.7).
+
+    Hints are built with `code` and `guide_step` only (ingest, the low-band hints); this is the one
+    function that adds their copy. `film_better_for` and the pipeline's final result (which also
+    covers ingest hints on a rejected clip) both run their list through it; it is idempotent.
+    """
+    described: list[FilmBetter] = []
+    for hint in hints:
+        reason = rules.reasons[hint.code]
+        described.append(hint.model_copy(update={"label": reason.label, "detail": reason.detail}))
+    return described
 
 
 def decide(

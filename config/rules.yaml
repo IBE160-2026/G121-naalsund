@@ -22,6 +22,7 @@
 faults:
   early_extension:
     label: Early extension
+    lead: "Your hips are moving toward the ball through impact. That's early extension"
     status: active
     measurement:
       key: hip_toward_ball
@@ -51,6 +52,7 @@ faults:
 
   loss_of_posture:
     label: Loss of posture
+    lead: "Your head and chest rise out of your posture in the downswing. That's loss of posture"
     status: active
     measurement:
       key: posture_angle_change
@@ -80,6 +82,7 @@ faults:
 
   over_the_top:
     label: Over the top
+    lead: "Your hands start the downswing out and over the backswing path. That's over the top"
     status: active
     measurement:
       key: hand_path_over_top
@@ -108,6 +111,7 @@ faults:
 
   sway:
     label: Sway
+    lead: "Your hips slide away from the target in the backswing. That's sway"
     status: reserve
     measurement:
       key: trail_hip_sway

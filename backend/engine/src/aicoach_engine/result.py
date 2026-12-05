@@ -178,6 +178,9 @@ class FaultItem(_Model):
     chain: list[ChainLink]
     drill: Exercise | None
     mobility: Exercise | None
+    # coaching copy snapshotted from the rule table (Story 4.7); optional so older stored results stay readable
+    lead: Text | None = None
+    feel_cue: Text | None = None
 
 
 class ObservationItem(_Model):
@@ -190,6 +193,9 @@ class ObservationItem(_Model):
 class FilmBetter(_Model):
     code: ReasonCode
     guide_step: Text
+    # the reason's copy from `rules.reasons` (Story 4.7); optional so older stored results stay readable
+    label: Text | None = None
+    detail: Text | None = None
 
 
 class ReasonItem(_Model):

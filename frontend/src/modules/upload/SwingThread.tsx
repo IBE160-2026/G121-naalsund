@@ -11,7 +11,8 @@ import {
   TypingIndicator,
 } from "@/shared/conversation";
 import { EvidencePeekSpacer, useRegisterEvidence } from "@/shared/evidence";
-import { PageHeader, notFoundOnApi404 } from "@/shared/layout";
+import { ResultView } from "@/modules/result";
+import { LibraryStatus, PageHeader, notFoundOnApi404 } from "@/shared/layout";
 import { Button, InlineMessage, LoadFailed, Placeholder } from "@/shared/ui";
 
 import { OUTCOME_COPY, UPLOAD_COPY as COPY } from "./copy";
@@ -20,18 +21,10 @@ import { FailedOutcome } from "./FailedOutcome";
 import { clockTime, threadDate } from "./format";
 import { HeaderEvidenceChip } from "./HeaderEvidenceChip";
 import { StepLog } from "./StepLogCard";
-import {
-  citedValueOf,
-  completionAnnouncement,
-  failureAnnouncement,
-  outcomeOf,
-  systemLineText,
-  verdictOf,
-} from "./outcome";
+import { completionAnnouncement, failureAnnouncement, outcomeOf, resultMetaText, systemLineText } from "./outcome";
 import { RejectionOutcome } from "./RejectionOutcome";
 import { fpsLine, stepAnnouncements } from "./stepLog";
 import { isNetworkError, useAnalysis } from "./useAnalysis";
-import { VerdictSummary } from "./VerdictSummary";
 
 const isActive = (view: AnalysisView) => view.status === "queued" || view.status === "running";
 const showsSlowLine = (view: AnalysisView) => view.slow && view.status === "running";
@@ -88,15 +81,28 @@ function useAnnouncement(view: AnalysisView | undefined, fetchedAfterMount: bool
   return message;
 }
 
+/**
+ * Cold load (Story 4.7): dashed placeholders in the final positions of a finished result — the
+ * collapsed system line, the coach lead, the verdict card, the feel cue and the explanation row.
+ */
 function ThreadPlaceholders() {
   return (
     <div aria-busy="true" data-slot="thread-placeholders" className="flex flex-col gap-6">
-      <Placeholder className="h-[96px] w-full rounded-md" />
-      <Placeholder className="ml-auto h-[96px] w-full max-w-[296px] rounded-lg" />
-      <Placeholder className="h-[300px] w-full rounded-md" />
-      <Placeholder className="h-[32px] w-full max-w-[320px] rounded-full" />
+      <Placeholder className="h-[44px] w-full max-w-[420px] rounded-full" />
+      <Placeholder className="h-[76px] w-full rounded-md" />
+      <Placeholder className="h-[150px] w-full rounded-md" />
+      <Placeholder className="h-[80px] w-full rounded-md" />
+      <Placeholder className="h-[44px] w-full rounded-sm" />
     </div>
   );
+}
+
+/** The header meta: "Analysing…" while active, the result meta line on a result, else none. */
+function headerMeta(view: AnalysisView | undefined): string | undefined {
+  if (view === undefined) return undefined;
+  if (isActive(view)) return COPY.analysing;
+  if (view.status === "result") return resultMetaText(view);
+  return undefined;
 }
 
 /**
@@ -143,7 +149,6 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
     const fps = visibleFpsLine(view);
     const startedAt = view.started_at ?? view.created_at;
     const finishedAt = view.finished_at ?? startedAt;
-    const verdict = outcome === "result" ? verdictOf(view.result) : null;
     const exchange = (
       <>
         <CoachMessage time={clockTime(view.created_at)}>{COPY.request}</CoachMessage>
@@ -176,13 +181,8 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
         {outcome === "rejection" ? (
           <RejectionOutcome reasons={view.result?.reasons ?? []} time={clockTime(finishedAt)} />
         ) : null}
-        {verdict !== null ? (
-          <VerdictSummary
-            verdict={verdict}
-            time={clockTime(finishedAt)}
-            cited={citedValueOf(view.result)}
-            explanation={view.result?.explanation?.text ?? null}
-          />
+        {outcome === "result" && view.result !== null ? (
+          <ResultView result={view.result} time={clockTime(finishedAt)} />
         ) : null}
         {view.status === "failed" ? (
           <FailedOutcome
@@ -219,8 +219,17 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
     <div className="flex min-w-0 flex-1 flex-col gap-6">
       <PageHeader
         title={view ? threadDate(view.created_at) : COPY.loadingTitle}
-        meta={view && isActive(view) ? COPY.analysing : undefined}
-        action={<HeaderEvidenceChip />}
+        meta={headerMeta(view)}
+        action={
+          view !== undefined && outcomeOf(view) !== null ? (
+            <div data-slot="header-status" className="flex items-center gap-4">
+              <HeaderEvidenceChip />
+              <LibraryStatus clipId={view.clip?.clip_id ?? null} />
+            </div>
+          ) : (
+            <HeaderEvidenceChip />
+          )
+        }
       />
       {body}
       <PoliteAnnouncer message={announcement} />

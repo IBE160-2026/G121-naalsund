@@ -8,13 +8,10 @@ import {
   completionAnnouncement,
   failureAnnouncement,
   countWord,
-  guideStepNumber,
   outcomeOf,
   systemLineText,
   verdictOf,
 } from "./outcome";
-
-const GUIDE_STEPS = ["view", "position", "distance", "frame-rate", "framing", "one-swing-light"];
 
 function fault(key: string, label: string, band: FaultItem["band"]): FaultItem {
   return { key, label, band, outcome: "verified", chain: [], deciding_measurement: "hip_toward_ball", drill: null, mobility: null };
@@ -82,16 +79,8 @@ describe("countWord", () => {
   });
 });
 
-describe("guideStepNumber", () => {
-  it("is the slug's 1-based position in guide_steps", () => {
-    expect(guideStepNumber("view", GUIDE_STEPS)).toBe(1);
-    expect(guideStepNumber("frame-rate", GUIDE_STEPS)).toBe(4);
-    expect(guideStepNumber("framing", GUIDE_STEPS)).toBe(5);
-  });
-
-  it("is null without config or for an unknown slug; the link then has no number", () => {
-    expect(guideStepNumber("view", undefined)).toBeNull();
-    expect(guideStepNumber("nope", GUIDE_STEPS)).toBeNull();
+describe("guideLink", () => {
+  it("has no step number without one (guideStepNumber moved to @/shared/api, Story 4.7)", () => {
     expect(OUTCOME_COPY.guideLink(null)).toBe("Filming guide ›");
     expect(OUTCOME_COPY.guideLink(4)).toBe("Filming guide · step 4 ›");
   });

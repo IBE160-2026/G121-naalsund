@@ -60,7 +60,7 @@ from time import perf_counter
 
 from aicoach_engine.adapters.video_cv import Frame, FrameLight, VideoProbe, VideoReader, frame_light, write_jpeg
 from aicoach_engine.config import EngineConfig
-from aicoach_engine.decide import decide
+from aicoach_engine.decide import decide, describe_film_better
 from aicoach_engine.events import create_event_detector
 from aicoach_engine.evidence import (
     KEY_FRAME_EVENTS,
@@ -329,7 +329,7 @@ def analyse(
         measurements=measurements,
         faults=faults,
         observation=observation,
-        film_better=film_better,
+        film_better=describe_film_better(film_better, rules),
         reasons=reasons,
         evidence=evidence,
         key_frames=key_frames,

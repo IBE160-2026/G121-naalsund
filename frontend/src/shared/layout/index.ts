@@ -1,5 +1,6 @@
 export { AppShell } from "./AppShell";
 export { CoachMark } from "./CoachMark";
+export { LIBRARY_STATUS_COPY, LibraryStatus, libraryClipHref } from "./LibraryStatus";
 export { NOT_FOUND_COPY, NotFoundView, SWINGS_HREF } from "./NotFoundView";
 export { notFoundOnApi404 } from "./notFound";
 export { PageHeader } from "./PageHeader";

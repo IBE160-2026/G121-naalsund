@@ -13,6 +13,7 @@ from aicoach_engine.decide import (
     NO_FAULT,
     decide,
     fault_items,
+    describe_film_better,
     film_better_for,
     main_finding,
     pick_observation,
@@ -161,6 +162,8 @@ def test_fault_items_carry_label_measurement_and_band(rules: RuleTable) -> None:
     assert (ott.outcome, ott.band) == ("absent", None)
     for f in items:
         assert f.label == rules.faults[f.key].label
+        assert f.lead == rules.faults[f.key].lead  # Story 4.7: every item, whatever its outcome
+        assert f.feel_cue == rules.faults[f.key].feel_cue
         assert f.chain == [] and f.drill is None and f.mobility is None
 
 
@@ -246,6 +249,7 @@ def test_low_band_film_better_hints(rules: RuleTable) -> None:
     ]
     for h in d.film_better:
         assert h.guide_step == rules.reasons[h.code].guide_step
+        assert (h.label, h.detail) == (rules.reasons[h.code].label, rules.reasons[h.code].detail)  # Story 4.7
 
 
 def test_low_band_hints_order_without_ingest_hint(rules: RuleTable) -> None:
@@ -356,3 +360,13 @@ def test_threshold_zero_scores_infinite(rules: RuleTable) -> None:
     obs = pick_observation(_measurements(trail_hip_sway=-300.0, hand_path_over_top=1e-6), table)
     assert obs is not None and obs.measurement_key == "hand_path_over_top"
     assert pick_observation(_measurements(hand_path_over_top=0.0), table) is None  # not strictly past
+
+
+def test_describe_film_better_adds_the_reason_copy_and_is_idempotent(rules: RuleTable) -> None:
+    hints = [LOW_FPS_HINT, FilmBetter(code="low_visibility", guide_step="framing")]
+    described = describe_film_better(hints, rules)
+    assert [(h.code, h.guide_step, h.label, h.detail) for h in described] == [
+        (h.code, h.guide_step, rules.reasons[h.code].label, rules.reasons[h.code].detail) for h in hints
+    ]
+    assert describe_film_better(described, rules) == described
+    assert hints[0].label is None  # the input is not changed

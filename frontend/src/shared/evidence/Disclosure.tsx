@@ -10,6 +10,8 @@ const ROW = {
   filled: "min-h-[66px] bg-paper-2",
   /** "Clip checks passed · n of n": hairline outline, 46px. */
   outline: "min-h-[46px] border border-hairline",
+  /** "Read my full explanation · n words" (Story 4.7): no fill, no border; row-title + meta count, 44px. */
+  text: "min-h-11 px-0",
 } as const;
 
 type DisclosureProps = {

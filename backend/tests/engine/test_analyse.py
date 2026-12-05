@@ -44,6 +44,14 @@ Steps = list[tuple[str, str, str | None]]
 KEY_FRAME_FILES = ("address.jpg", "top.jpg", "impact.jpg")
 
 
+LOW_FPS_HINT = {
+    "code": "low_fps",
+    "guide_step": "frame-rate",
+    "label": "Low frame rate",
+    "detail": "Film at 120 fps or more so a rating can be 'high'.",
+}  # Story 4.7: every film-better hint carries its reason's copy
+
+
 def _run(clip: Path, rules: RuleTable, out: Path) -> tuple[AnalysisResult, Steps]:
     steps: Steps = []
     evidence: list[list[EvidenceItem]] = []
@@ -417,6 +425,10 @@ def test_rules_step_wires_components_observation_and_film_better(
     assert (result.faults[0].outcome, result.faults[0].band) == ("verified", "low")
     assert result.observation is not None and result.observation.measurement_key == "trail_hip_sway"
     assert [h.code for h in result.film_better] == ["low_visibility", "unclear_events"]  # 120 fps: no low_fps
+    for hint in result.film_better:  # Story 4.7: each hint carries its reason's copy
+        assert (hint.label, hint.detail) == (rules.reasons[hint.code].label, rules.reasons[hint.code].detail)
+    for fault in result.faults:  # Story 4.7: lead line and feel cue snapshotted from the rule table
+        assert (fault.lead, fault.feel_cue) == (rules.faults[fault.key].lead, rules.faults[fault.key].feel_cue)
     assert steps[-2:] == [("rules", "running", None), ("rules", "done", None)]
 
 
@@ -432,7 +444,7 @@ def test_60_fps_clip_gets_the_warning(make_clip: MakeClip, rules: RuleTable, tmp
     ]
     assert result.fps_warning == "Filmed at 60 fps — nothing can be rated 'high'."
     assert result.fps_warning == rules.coach.fps_warning.format(fps="60")
-    assert [f.model_dump() for f in result.film_better] == [{"code": "low_fps", "guide_step": "frame-rate"}]
+    assert [f.model_dump() for f in result.film_better] == [LOW_FPS_HINT]
     # 20 frames hold no swing: the fps warning stays, and the clip is rejected in pose
     assert [r.code for r in result.reasons] == ["no_swing"]
     assert result.main_finding == "cannot_analyse"
@@ -447,7 +459,7 @@ def test_60_fps_clip_with_a_swing_passes_with_the_warning(
     assert result.fps_warning is not None
     assert result.reasons == [] and result.main_finding == "no_fault"
     # ingest's low_fps hint survives the rules step on a successful 30-119 fps clip
-    assert [h.model_dump() for h in result.film_better] == [{"code": "low_fps", "guide_step": "frame-rate"}]
+    assert [h.model_dump() for h in result.film_better] == [LOW_FPS_HINT]
     assert [e.event for e in result.events] == ["address", "top", "impact"]
     _assert_empty_later_sections(result, events=True)
     assert all(m.band != "high" for m in result.measurements)  # under 120 fps nothing is high

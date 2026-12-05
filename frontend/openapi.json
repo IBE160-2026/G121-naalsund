@@ -784,6 +784,18 @@
               }
             ]
           },
+          "feel_cue": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feel Cue"
+          },
           "key": {
             "minLength": 1,
             "title": "Key",
@@ -793,6 +805,18 @@
             "minLength": 1,
             "title": "Label",
             "type": "string"
+          },
+          "lead": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead"
           },
           "mobility": {
             "anyOf": [
@@ -847,10 +871,34 @@
             "title": "Code",
             "type": "string"
           },
+          "detail": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
           "guide_step": {
             "minLength": 1,
             "title": "Guide Step",
             "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
           }
         },
         "required": [

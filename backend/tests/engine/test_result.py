@@ -407,3 +407,38 @@ def test_a_ruler_round_trips() -> None:
     m["ruler"]["extra"] = 1
     with pytest.raises(ValidationError):
         AnalysisResult.model_validate(data)
+
+
+# --------------------------------------------------------------------------- Story 4.7: snapshotted coaching copy
+
+
+def test_lead_feel_cue_and_film_better_copy_are_optional_in_the_schema() -> None:
+    defs = AnalysisResult.model_json_schema()["$defs"]
+    for model, fields in (("FaultItem", ("lead", "feel_cue")), ("FilmBetter", ("label", "detail"))):
+        for name in fields:
+            assert name in defs[model]["properties"], (model, name)
+            assert name not in defs[model].get("required", []), (model, name)
+    assert SCHEMA_VERSION == 1  # no bump: the new fields are optional
+
+
+def test_a_stored_result_without_the_story_4_7_fields_still_validates() -> None:
+    data = sample_result().model_dump()
+    for f in data["faults"]:
+        f.pop("lead", None)
+        f.pop("feel_cue", None)
+    for h in data["film_better"]:
+        h.pop("label", None)
+        h.pop("detail", None)
+    again = AnalysisResult.model_validate(data)
+    assert all(f.lead is None and f.feel_cue is None for f in again.faults)
+    assert all(h.label is None and h.detail is None for h in again.film_better)
+
+
+def test_the_story_4_7_fields_round_trip() -> None:
+    data = sample_result().model_dump()
+    data["faults"][0].update(lead="Your hips move. That's early extension", feel_cue="It may feel like it.")
+    data["film_better"][0].update(label="Low frame rate", detail="Film at 120 fps.")
+    again = AnalysisResult.model_validate_json(AnalysisResult.model_validate(data).model_dump_json())
+    assert again.faults[0].lead == "Your hips move. That's early extension"
+    assert again.faults[0].feel_cue == "It may feel like it."
+    assert (again.film_better[0].label, again.film_better[0].detail) == ("Low frame rate", "Film at 120 fps.")

@@ -432,10 +432,14 @@ export interface components {
              */
             deciding_measurement: "hip_toward_ball" | "posture_angle_change" | "hand_path_over_top" | "trail_hip_sway";
             drill: components["schemas"]["Exercise"] | null;
+            /** Feel Cue */
+            feel_cue?: string | null;
             /** Key */
             key: string;
             /** Label */
             label: string;
+            /** Lead */
+            lead?: string | null;
             mobility: components["schemas"]["Exercise"] | null;
             /**
              * Outcome
@@ -450,8 +454,12 @@ export interface components {
              * @enum {string}
              */
             code: "not_dtl" | "body_out_of_frame" | "club_out_of_frame" | "fps_below_30" | "undecodable" | "no_swing" | "multiple_swings" | "too_dark_or_blurred" | "low_visibility" | "unclear_events" | "low_fps";
+            /** Detail */
+            detail?: string | null;
             /** Guide Step */
             guide_step: string;
+            /** Label */
+            label?: string | null;
         };
         /**
          * GuideStep

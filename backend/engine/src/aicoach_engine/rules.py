@@ -134,6 +134,7 @@ class Exercise(_Model):
 
 class Fault(_Model):
     label: Text
+    lead: Text  # the coach lead line ("… That's early extension"); the UI adds the band phrase (Story 4.7)
     status: Status
     measurement: Measurement
     thresholds: Thresholds

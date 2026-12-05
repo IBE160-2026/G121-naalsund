@@ -1,6 +1,7 @@
 // Public surface of the API layer. Generated types come from `schema.d.ts` (`npm run gen:api`).
 export { ApiError, apiGet, apiSend, isSignedOutError, setUnauthorizedHandler } from "./client";
 export type { ClientErrorCode, ErrorCode } from "./client";
+export { guideStepNumber } from "./guide";
 export { queryKeys } from "./queryKeys";
 export { useConfig } from "./useConfig";
 export { useMe } from "./useMe";
@@ -17,7 +18,9 @@ export type ClipUploadOut = components["schemas"]["UploadOut"];
 export type ConfigOut = components["schemas"]["ConfigOut"];
 export type ConsentOut = components["schemas"]["ConsentOut"];
 export type EvidenceItem = components["schemas"]["EvidenceItem"];
+export type Explanation = components["schemas"]["Explanation"];
 export type FaultItem = components["schemas"]["FaultItem"];
+export type FilmBetter = components["schemas"]["FilmBetter"];
 export type GuideStep = components["schemas"]["GuideStep"];
 export type KeyFrame = components["schemas"]["KeyFrame"];
 export type MeasurementItem = components["schemas"]["MeasurementItem"];
