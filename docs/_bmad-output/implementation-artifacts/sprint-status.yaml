@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 01:40
-last_updated: 12-05-2026 05:13
+last_updated: 12-05-2026 05:47
 project: AIcoach
 project_key: NOKEY
 tracking_system: file-system
@@ -76,8 +76,8 @@ development_status:
   epic-4: in-progress
   4-1-check-every-coach-text-against-the-analysis: done
   4-2-reach-the-language-model-through-one-gateway-with-mock-mode: done
-  4-3-write-the-grounded-explanation-and-observation-when-the-anal: in-progress
-  4-4-see-my-key-frames-with-my-body-lines-drawn-on-them: backlog
+  4-3-write-the-grounded-explanation-and-observation-when-the-anal: done
+  4-4-see-my-key-frames-with-my-body-lines-drawn-on-them: in-progress
   4-5-check-each-measurement-against-its-rule-in-the-evidence-pane: backlog
   4-6-follow-any-pin-or-citation-to-its-evidence: backlog
   4-7-read-the-verdict-the-feel-cue-and-the-full-explanation: backlog
