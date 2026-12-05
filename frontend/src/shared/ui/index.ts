@@ -8,3 +8,4 @@ export { LOAD_FAILED_COPY, LoadFailed } from "./load-failed";
 export { PLACEMENT_DIAGRAM_COPY, PlacementDiagram } from "./placement-diagram";
 export { Placeholder } from "./placeholder";
 export { SWIPE_CLOSE_PX, Sheet } from "./sheet";
+export { StatusChip } from "./status-chip";

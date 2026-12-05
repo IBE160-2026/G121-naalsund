@@ -111,3 +111,49 @@ export function exercisesOf(fault: FaultItem): { drill: Exercise | null; mobilit
     mobility: mobility && mobility.notice?.trim() ? mobility : null,
   };
 }
+
+// --------------------------------------------------------------------------- Story 4.9: also checked, no fault
+
+/** The faults the engine checked that are not verified (possible / absent), in result order. */
+export function otherFaults(result: AnalysisResult): FaultItem[] {
+  return result.faults.filter((f) => f.outcome !== "verified");
+}
+
+/** What one "Also checked" row shows besides the fault's name and chip. */
+export type AlsoCheckedRow = {
+  /** The deciding measurement's band, else the fault's; null when neither. */
+  band: ConfidenceLevel | null;
+  /** The numbered measurement evidence item's ID (`E<n>`) the pin cites; null when there is none. */
+  pinKey: string | null;
+  /** The ink-2 line under the row; null when there is nothing to say. */
+  line: string | null;
+};
+
+export function alsoCheckedRowOf(result: AnalysisResult, fault: FaultItem): AlsoCheckedRow {
+  const measurement = (result.measurements ?? []).find((m) => m.key === fault.deciding_measurement);
+  const item = (result.evidence ?? []).find(
+    (e) => e.kind === "measurement" && e.measurement_key === fault.deciding_measurement && pinNumber(e.id) !== null,
+  );
+  const possible = fault.outcome === "possible";
+  let line: string | null = possible ? COPY.noDrillShort : null;
+  if (measurement) {
+    const { potential, fault: faultLine } = measurement.thresholds;
+    // The fault side is up when the fault threshold is at or above the potential one: the value sits below it.
+    const side = faultLine.value >= potential.value ? "below" : "above";
+    const faultDisplay = measurement.ruler ? measurement.ruler.fault.display : faultLine.display;
+    const text = COPY.faultLine(measurement.label, measurement.display, side, faultDisplay);
+    line = possible ? `${text} ${COPY.noDrillShort}` : text;
+  }
+  return {
+    band: measurement?.band ?? fault.band ?? null,
+    pinKey: item ? item.id : null,
+    line,
+  };
+}
+
+/** "Checked: " + every checked fault's label (first letter lowered, possible ones tagged), result order; null when none. */
+export function checkedLine(result: AnalysisResult): string | null {
+  const faults = result.faults ?? [];
+  if (faults.length === 0) return null;
+  return COPY.checked(faults.map((f) => lowerFirst(f.label) + (f.outcome === "possible" ? COPY.possibleTag : "")));
+}

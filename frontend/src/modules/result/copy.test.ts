@@ -17,3 +17,13 @@ describe("RESULT_COPY.bandPhrase", () => {
     expect(RESULT_COPY.bandPhrase).toEqual({ high, medium, low });
   });
 });
+
+describe("RESULT_COPY and coach.ui_copy", () => {
+  it("the no-fault title, observation label, no-drill and no-observation lines equal config/rules.yaml", () => {
+    const ui = rules.coach.ui_copy;
+    expect(RESULT_COPY.noFault).toBe(ui.no_fault_title);
+    expect(RESULT_COPY.unverifiedLabel).toBe(ui.unverified_label);
+    expect(RESULT_COPY.noDrill).toBe(ui.no_drill);
+    expect(RESULT_COPY.noFaultLineNoObservation).toBe(ui.no_observation);
+  });
+});

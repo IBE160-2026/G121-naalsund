@@ -388,6 +388,21 @@ export const mobilityNoNotice = resultView({
   mainFinding: "early_extension",
 });
 
+/** Early extension verified, loss of posture possible (medium), over the top absent, a sway observation (Story 4.9). */
+export const verifiedWithPossibleAndObservation = resultView({
+  id: "fx-possible-observation",
+  fps: 120,
+  bands: { ...ALL_HIGH, posture_angle_change: "medium" },
+  faults: [fault("early_extension", "verified", "high"), fault("loss_of_posture", "possible", "medium"), ABSENT("over_the_top")],
+  mainFinding: "early_extension",
+  observation: {
+    measurement_key: "trail_hip_sway",
+    template_text: "Your trail hip moved 4° away from the target in the backswing.",
+    text: "Your trail hip moved 4° away from the target in the backswing.",
+    band: "low",
+  },
+});
+
 export const RESULT_FIXTURES = {
   earlyExtension,
   possibleFault,
@@ -400,4 +415,5 @@ export const RESULT_FIXTURES = {
   twoVerifiedTie,
   lowBand,
   mobilityNoNotice,
+  verifiedWithPossibleAndObservation,
 } as const;

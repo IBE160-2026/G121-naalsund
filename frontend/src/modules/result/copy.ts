@@ -21,7 +21,7 @@ export const RESULT_COPY = {
   /** The low band's film-better link; without a step number while `/api/config` is not loaded. */
   guideLink: (step: number | null) => (step === null ? "Filming guide ›" : `Filming guide · step ${step} ›`),
   guideHref: (slug: string) => `/guide/${slug}`,
-  /** The no-fault answer (the same words as the upload slice's `OUTCOME_COPY.announce.noFault`, without the full stop); Story 4.9 extends it. */
+  /** The no-fault answer (the same words as the upload slice's `OUTCOME_COPY.announce.noFault`, without the full stop; `coach.ui_copy.no_fault_title`). */
   noFault: "No verified fault found",
   // Story 4.8: the fault chain and the exercise card (mockup 04 coach lines; DESIGN.md Fault chain,
   // Exercise card). The medical notice is never here: it comes from the result (`mobility.notice`).
@@ -39,4 +39,23 @@ export const RESULT_COPY = {
     several ? "One drill and one mobility exercise." : "One drill and one mobility exercise. Nothing else this bucket.",
   drillFor: (fault: string) => `Drill · for ${fault}`,
   mobilityFor: "Mobility · for the likely cause",
+  // Story 4.9: Also checked, the unverified observation and the no-fault answer (mockup 04, story
+  // ACs approved as written, D1). The label, no-drill and no-observation lines are `coach.ui_copy`.
+  alsoChecked: "Also checked",
+  otherFaults: (n: number) => `${n} other ${n === 1 ? "fault" : "faults"} in my rule table`,
+  status: {
+    possible: "possible",
+    notFound: "not found",
+  },
+  /** "Posture angle change: 6°, below the 30° fault line." */
+  faultLine: (label: string, display: string, side: "below" | "above", fault: string) =>
+    `${label}: ${display}, ${side} the ${fault} fault line.`,
+  noDrillShort: "No drill.",
+  unverifiedLabel: "Unverified — confirm with a coach",
+  noDrill: "No drill: this is not in my rule table.",
+  noFaultLineWithObservation: "None of my three rules fired. That's a real answer, so I won't invent a drill.",
+  noFaultLineNoObservation:
+    "None of my three rules fired, and nothing else stood out that I can measure. That's a real answer.",
+  checked: (list: readonly string[]) => `Checked: ${list.join(" · ")}`,
+  possibleTag: " (possible)",
 } as const;
