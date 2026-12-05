@@ -70,5 +70,9 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 4.4 — Key frames with a screen reader — with NVDA/VoiceOver: a frame entry reads "Evidence 2, impact frame" with the alt text as its description; the sheet takes focus, Esc/scrim close it and focus returns to the frame (or to the Evidence chip when opened from the drawer/tray). Scrim-close focus return is covered only by the browser, not jsdom.
 - 4.4 — Swipe down on a real phone closes the key frame sheet.
 - 4.4 — Remove verification leftovers when no longer needed — test account `d12-44-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`.
+- 4.5 — Visual sign-off of the Evidence result section — compare panel, measurement card, threshold ruler (labels "rule …" above the track, end labels below), legend and the two disclosure rows (screenshots in `screenshots/4-5-check-each-measurement-against-its-rule-in-the-evidence-panel/`) with `mockups/04-result.svg`; decide on the [review] items in the spec (engine `ruler` strings, five clip checks listed, remaining frames after the clip checks, new legend wording, older results shown without ruler).
+- 4.5 — Evidence result section with a screen reader — the card reads label, value, unit line, "Rule: …" and the band; the disclosure rows announce expanded/collapsed; selecting a row under "n more measurements" keeps focus and marks it current.
+- 4.5 — 200 % text in the Evidence panel, drawer and tray — the 52px value, ruler labels and disclosure rows stay readable with no horizontal scroll.
+- 4.5 — Remove verification leftovers when no longer needed — test account `d12-45-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`.
 
 ## Blocked

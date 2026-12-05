@@ -1,15 +1,20 @@
 // The Evidence model for the swing pages (Story 3.7): pure functions from the analysis read model to
 // the shared panel's view model. Pins come from `partial_evidence` (or the result's evidence); the
 // placeholders are this slice's copy. For a finished result, frame entries carry their key frame
-// (Story 4.4) and the frame slots follow the main finding's rule events.
-import type { AnalysisResult, AnalysisView, EvidenceItem, FaultItem, KeyFrame } from "@/shared/api";
+// (Story 4.4) and the frame slots follow the main finding's rule events. A finished result also
+// gets its result section (Story 4.5): frames, legend, measurements with their ruler strings, the
+// cited measurement, clip checks and the remaining frames. Every number is an engine `display`.
+import type { AnalysisResult, AnalysisView, EvidenceItem, FaultItem, KeyFrame, OverlayItem } from "@/shared/api";
 import {
   arrowLabel,
   type EvidenceEntry,
   type EvidenceFrame,
+  type EvidenceMeasurement,
   type EvidenceModel,
+  type EvidenceResult,
   frameTime,
   keyFrameAlt,
+  MEASUREMENT_COPY,
   pinNumber,
 } from "@/shared/evidence";
 
@@ -34,6 +39,16 @@ function placeholders(status?: string): EvidenceEntry[] {
 /** `/swing/new`, before upload: the diagram, three placeholders (names only), no pins, no peek. */
 export function newSwingEvidence(): EvidenceModel {
   return { subtitle: COPY.none, entries: placeholders(), diagram: true, peek: false };
+}
+
+/** `/swing/{id}` on a cold load (no data yet): the three dashed placeholders in place, never a spinner. */
+export function loadingEvidence(): EvidenceModel {
+  return { subtitle: COPY.none, entries: placeholders(), diagram: false, peek: false };
+}
+
+/** `/swing/{id}` when the analysis failed to load: the shared load-failure line with its retry. */
+export function failedEvidence(onRetry: () => void): EvidenceModel {
+  return { subtitle: COPY.none, entries: [], diagram: false, peek: false, failed: { onRetry } };
 }
 
 /** The status a waiting placeholder shows: which step is drawing or measuring right now. */
@@ -93,10 +108,71 @@ function frameOf(view: AnalysisView, item: EvidenceItem, fault: FaultItem | null
   };
 }
 
+/** Dashed overlay roles with a legend line, in legend order. */
+const LEGEND_ROLES = ["address_line", "ghost", "downswing_path"] as const;
+
+/** One legend line per dashed role drawn in the lead frames; none → no legend. */
+function legendOf(entries: readonly EvidenceEntry[]): string[] {
+  const overlay: OverlayItem[] = entries.flatMap((e) => (e.kind === "pin" && e.frame ? [...e.frame.overlay] : []));
+  const dashed = new Set(overlay.filter((item) => item.style === "dashed").map((item) => item.role));
+  return LEGEND_ROLES.filter((role) => dashed.has(role)).map((role) => MEASUREMENT_COPY.legend[role]);
+}
+
+/** The measurements in evidence order, each joined to its result item (display, band, ruler). */
+function measurementsOf(result: AnalysisResult, items: EvidenceItem[]): EvidenceMeasurement[] {
+  const byKey = new Map((result.measurements ?? []).map((m) => [m.key, m]));
+  const possible = new Set(
+    (result.faults ?? []).filter((f) => f.outcome === "possible").map((f) => f.deciding_measurement),
+  );
+  return items.flatMap((item) => {
+    const n = pinNumber(item.id);
+    const m = item.kind === "measurement" && item.measurement_key ? byKey.get(item.measurement_key) : undefined;
+    if (n === null || !m) return [];
+    return [
+      {
+        key: item.id,
+        n,
+        label: m.label,
+        display: m.display,
+        ruleDisplay: m.thresholds.fault.display,
+        band: m.band,
+        value: m.value,
+        ...(m.ruler ? { ruler: m.ruler } : {}),
+        possible: possible.has(m.key),
+      },
+    ];
+  });
+}
+
+/**
+ * The default cited measurement: the main verified fault's deciding measurement; with no verified
+ * main fault the observation's measurement; else the first measurement in evidence order.
+ */
+function citedOf(result: AnalysisResult, fault: FaultItem | null, items: EvidenceItem[], measurements: EvidenceMeasurement[]): string | null {
+  const keyOf = (measurementKey: string | undefined) =>
+    measurementKey === undefined
+      ? undefined
+      : items.find((i) => i.kind === "measurement" && i.measurement_key === measurementKey && measurements.some((m) => m.key === i.id))?.id;
+  const wanted = fault ? fault.deciding_measurement : result.observation?.measurement_key;
+  return keyOf(wanted) ?? measurements[0]?.key ?? null;
+}
+
+/** The clip checks: all of them, `warn` counted as passed, with the fps warning line. */
+function clipChecksOf(result: AnalysisResult): EvidenceResult["clipChecks"] {
+  const items = (result.clip_checks ?? []).map((c) => ({ key: c.key, outcome: c.outcome, display: c.display }));
+  return {
+    items,
+    passed: items.filter((c) => c.outcome !== "fail").length,
+    total: items.length,
+    warning: result.fps_warning ?? null,
+  };
+}
+
 /**
  * A finished result: the frame slots hold the key frames of the main finding's rule events (the
  * `key_frame` items its chain cites, in event order), then the measurements, then the other key
  * frames. With no verified main fault the slots stay address + impact. Each frame draws its key frame.
+ * `entries` keeps that flat order; `result` is what the panel, drawer and tray show (Story 4.5).
  */
 function resultEvidence(view: AnalysisView, items: EvidenceItem[]): EvidenceModel {
   const result = view.result as AnalysisResult;
@@ -117,18 +193,39 @@ function resultEvidence(view: AnalysisView, items: EvidenceItem[]): EvidenceMode
   };
   const placeholder = (slot: Slot): EvidenceEntry => ({ kind: "placeholder", key: slot, layout: layoutOf(slot), name: COPY[slot] });
 
-  const entries: EvidenceEntry[] = [];
-  if (leadFrames.length > 0) entries.push(...lead.flatMap(pin));
+  const leadEntries: EvidenceEntry[] = [];
+  if (leadFrames.length > 0) leadEntries.push(...lead.flatMap(pin));
   else
     for (const slot of ["address", "impact"] as const) {
       const found = lead.filter((i) => i.event === slot);
-      entries.push(...(found.length > 0 ? found.flatMap(pin) : [placeholder(slot)]));
+      leadEntries.push(...(found.length > 0 ? found.flatMap(pin) : [placeholder(slot)]));
     }
   const measured = measurements.flatMap(pin);
-  entries.push(...(measured.length > 0 ? measured : [placeholder("measurement")]));
-  entries.push(...rest.flatMap(pin));
+  const otherFrames = rest.flatMap(pin);
+  const entries: EvidenceEntry[] = [
+    ...leadEntries,
+    ...(measured.length > 0 ? measured : [placeholder("measurement")]),
+    ...otherFrames,
+  ];
   const n = entries.filter((e) => e.kind === "pin").length;
-  return { subtitle: n === 0 ? COPY.none : COPY.total(n), entries, diagram: false, peek: false };
+  const cards = measurementsOf(result, items);
+  const section: EvidenceResult = {
+    frames: leadEntries,
+    legend: legendOf(leadEntries),
+    measurements: cards,
+    cited: citedOf(result, fault, items, cards),
+    clipChecks: clipChecksOf(result),
+    otherFrames,
+  };
+  return {
+    subtitle: n === 0 ? COPY.none : COPY.result,
+    entries,
+    diagram: false,
+    peek: false,
+    count: items.filter((i) => pinNumber(i.id) !== null).length,
+    // With no evidence at all the three placeholders stay (nothing to cite).
+    ...(n > 0 ? { result: section } : {}),
+  };
 }
 
 /**

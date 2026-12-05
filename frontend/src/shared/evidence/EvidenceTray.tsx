@@ -3,13 +3,15 @@
 import { useRef } from "react";
 
 import { cn } from "@/lib/utils";
-import { Sheet } from "@/shared/ui";
+import { LoadFailed, Sheet } from "@/shared/ui";
 
 import { EVIDENCE_PANEL_COPY as COPY } from "./copy";
 import { DiagramBlock, useScrollSelectedIntoView } from "./EvidenceContent";
 import { EvidenceEntryBox } from "./EvidenceEntryBox";
+import { trayMeasurements } from "./EvidenceResult";
 import { useEvidence } from "./EvidenceProvider";
-import type { EvidenceModel } from "./model";
+import { MeasurementCard } from "./MeasurementCard";
+import type { EvidenceEntry, EvidenceModel } from "./model";
 
 type TrayRowProps = {
   model: EvidenceModel;
@@ -18,10 +20,25 @@ type TrayRowProps = {
   onOpenFrame: (key: string, opener: HTMLElement) => void;
 };
 
-/** The entries in one horizontal row that scrolls inside itself; the selected one scrolls into view. */
+/**
+ * The entries in one horizontal row that scrolls inside itself; the selected one scrolls into view.
+ * On a finished result (Story 4.5): the lead frames, a measurement card per measurement (cited
+ * first, then evidence order), then the remaining frames.
+ */
 function TrayRow({ model, selected, onSelect, onOpenFrame }: TrayRowProps) {
   const ref = useRef<HTMLDivElement>(null);
   useScrollSelectedIntoView(ref, selected);
+  const box = (entry: EvidenceEntry) => (
+    <EvidenceEntryBox
+      key={entry.key}
+      entry={entry}
+      selected={entry.key === selected}
+      onSelect={onSelect}
+      onOpenFrame={onOpenFrame}
+      className={cn("shrink-0", entry.layout === "measurement" ? "w-[220px]" : "w-[140px]")}
+    />
+  );
+  const result = model.result;
   return (
     <div
       ref={ref}
@@ -29,16 +46,23 @@ function TrayRow({ model, selected, onSelect, onOpenFrame }: TrayRowProps) {
       // The vertical padding keeps a cited frame's outline (3px outside) clear of the row's clip.
       className="-mx-6 flex items-start gap-3 overflow-x-auto overscroll-x-contain px-6 py-2"
     >
-      {model.entries.map((entry) => (
-        <EvidenceEntryBox
-          key={entry.key}
-          entry={entry}
-          selected={entry.key === selected}
-          onSelect={onSelect}
-          onOpenFrame={onOpenFrame}
-          className={cn("shrink-0", entry.layout === "measurement" ? "w-[220px]" : "w-[140px]")}
-        />
-      ))}
+      {result ? (
+        <>
+          {result.frames.map(box)}
+          {trayMeasurements(result).map((m) => (
+            <MeasurementCard
+              key={m.key}
+              measurement={m}
+              selected={m.key === selected}
+              size="card"
+              className="w-[260px] shrink-0"
+            />
+          ))}
+          {result.otherFrames.map(box)}
+        </>
+      ) : (
+        model.entries.map(box)
+      )}
     </div>
   );
 }
@@ -63,6 +87,7 @@ export function EvidenceTray() {
       description={model.subtitle}
       className="md:hidden"
     >
+      {model.failed ? <LoadFailed onRetry={model.failed.onRetry} /> : null}
       {model.diagram ? <DiagramBlock /> : null}
       <TrayRow model={model} selected={selected} onSelect={select} onOpenFrame={openFrame} />
     </Sheet>

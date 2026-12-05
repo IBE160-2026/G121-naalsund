@@ -20,6 +20,7 @@ from aicoach_engine.measures import (
     measure,
     measure_detailed,
     posture_angle_change,
+    ruler_for,
     swing_for,
     trail_hip_sway,
 )
@@ -487,3 +488,59 @@ def test_body_unit_reads_an_ankle_at_the_joint_threshold(vis: float) -> None:
 def test_body_unit_below_the_joint_threshold_is_a_measurement_error() -> None:
     with pytest.raises(MeasurementError, match=r"body unit: .*l_ankle visibility 0\.20 < 0\.3"):
         swing_for(make_track(_ankle_vis(0.2)), events())
+
+
+# --------------------------------------------------------------------------- Story 4.5: the threshold ruler
+
+
+@pytest.mark.parametrize(
+    ("value", "potential", "fault", "unit", "direction", "expected"),
+    [
+        # early extension: "0%" -> "10%", "rule 9%", value "7%"
+        (0.07, 0.047, 0.094, "body_height_ratio", "above", ("7%", "0%", "10%", "5%", "9%")),
+        # below: start is the non-fault end (0), end the fault-side end
+        (-6.0, 0.0, -3.0, "deg", "below", ("-6°", "0°", "-10°", "0°", "-3°")),
+        # value on the good side of a below rule
+        (4.0, 0.0, -3.0, "deg", "below", ("4°", "5°", "-5°", "0°", "-3°")),
+        # all zero: widened by one step on the fault side
+        (0.0, 0.0, 0.0, "deg", "below", ("0°", "0°", "-5°", "0°", "0°")),
+        (0.0, 0.0, 0.0, "body_height_ratio", "above", ("0%", "0%", "5%", "0%", "0%")),
+        # range already on a step stays put
+        (0.1, 0.047, 0.094, "body_height_ratio", "above", ("10%", "0%", "10%", "5%", "9%")),
+        (12.0, 14.8, 29.5, "deg", "above", ("12°", "0°", "30°", "15°", "30°")),
+        (700.0, 0.0, 1200.0, "ms", "above", ("0.70 s", "0.00 s", "1.50 s", "0.00 s", "1.20 s")),
+        (3.0, 0.0, 6.0, "frames", "above", ("3 frames", "0 frames", "10 frames", "0 frames", "6 frames")),
+    ],
+)
+def test_ruler_for(
+    value: float, potential: float, fault: float, unit: str, direction: str, expected: tuple[str, ...]
+) -> None:
+    r = ruler_for(value, potential, fault, unit, direction)  # type: ignore[arg-type]
+    assert (r.value_display, r.start.display, r.end.display, r.potential.display, r.fault.display) == expected
+    assert (r.potential.value, r.fault.value) == (potential, fault)
+    lo, hi = sorted((r.start.value, r.end.value))
+    assert lo <= min(0.0, value, potential, fault) and hi >= max(0.0, value, potential, fault)
+    assert lo < hi
+    assert r.unit_line == ("of body height" if unit == "body_height_ratio" else None)
+
+
+def test_ruler_end_values() -> None:
+    r = ruler_for(0.07, 0.047, 0.094, "body_height_ratio", "above")
+    assert (r.start.value, r.end.value) == (0.0, 0.1)
+    r = ruler_for(-6.0, 0.0, -3.0, "deg", "below")
+    assert (r.start.value, r.end.value) == (0.0, -10.0)
+
+
+def test_measure_items_carry_a_ruler(rules: RuleTable) -> None:
+    for item in measure(make_track(hips_move(0.07)), events(), rules, 240):
+        assert item.ruler is not None
+        fault = next(f for f in rules.faults.values() if f.measurement.key == item.key)
+        assert item.ruler.fault.value == fault.thresholds.fault
+        assert item.ruler.potential.value == fault.thresholds.potential
+        line = item.ruler.unit_line
+        assert item.display == (f"{item.ruler.value_display} {line}" if line else item.ruler.value_display)
+        expected_start, expected_end = sorted((item.ruler.start.value, item.ruler.end.value))
+        if fault.direction == "above":
+            assert (item.ruler.start.value, item.ruler.end.value) == (expected_start, expected_end)
+        else:
+            assert (item.ruler.start.value, item.ruler.end.value) == (expected_end, expected_start)

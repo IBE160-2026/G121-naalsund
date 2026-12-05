@@ -45,6 +45,7 @@ __all__ = [
     "FilmBetter",
     "KeyFrame",
     "MeasurementItem",
+    "MeasurementRuler",
     "MeasurementThresholds",
     "MeasurementUnit",
     "ObservationItem",
@@ -58,6 +59,7 @@ __all__ = [
     "Point2",
     "PoseBackend",
     "ReasonItem",
+    "RulerMark",
     "StepId",
     "StepState",
     "StepTiming",
@@ -123,6 +125,25 @@ class MeasurementThresholds(_Model):
     fault: ThresholdValue
 
 
+class RulerMark(_Model):
+    value: float
+    display: Text  # short display (`format_short`): "0%", "9%", "-5°"
+
+
+class MeasurementRuler(_Model):
+    """Short display strings for the threshold ruler (Story 4.5); the frontend only positions them.
+
+    `start` is the non-fault end, `end` the fault-side end of the ruler's range.
+    """
+
+    value_display: Text  # `format_short(value, unit)`, e.g. "7%"
+    unit_line: Text | None  # "of body height" for `body_height_ratio`, else None
+    start: RulerMark
+    end: RulerMark
+    potential: RulerMark
+    fault: RulerMark
+
+
 class MeasurementItem(_Model):
     key: MeasurementKey
     label: Text
@@ -131,6 +152,7 @@ class MeasurementItem(_Model):
     display: Text
     band: Band
     thresholds: MeasurementThresholds
+    ruler: MeasurementRuler | None = None  # optional: results stored before Story 4.5 have none
 
 
 class Exercise(_Model):

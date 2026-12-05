@@ -4,17 +4,17 @@ import { cn } from "@/lib/utils";
 
 import { EVIDENCE_PANEL_COPY as COPY } from "./copy";
 import { useEvidence } from "./EvidenceProvider";
-import { pinCount } from "./model";
+import { evidenceCount } from "./model";
 
 /**
- * The Evidence chip (UX-DR13): "Evidence · n", a 30px pill in a 44px hit area. Idle (paper-2) at
- * 0 pins, teal tint from the first pin. It opens the drawer (768–1343px) or the tray (<768px).
+ * The Evidence chip (UX-DR13): "Evidence · n" (n = evidence items), a 30px pill in a 44px hit
+ * area. Idle (paper-2) at 0 pins, teal tint from the first pin. It opens the drawer (768–1343px) or the tray (<768px).
  * Nothing while no page has registered an Evidence model.
  */
 export function EvidenceChip({ className }: { className?: string }) {
   const { model, overlay, openOverlay } = useEvidence();
   if (!model) return null;
-  const n = pinCount(model);
+  const n = evidenceCount(model);
   return (
     <button
       type="button"

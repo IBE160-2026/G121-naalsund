@@ -12,6 +12,7 @@ import type { components } from "./schema";
 
 export type AnalysisResult = components["schemas"]["AnalysisResult"];
 export type AnalysisView = components["schemas"]["AnalysisView"];
+export type ClipCheck = components["schemas"]["ClipCheck"];
 export type ClipUploadOut = components["schemas"]["UploadOut"];
 export type ConfigOut = components["schemas"]["ConfigOut"];
 export type ConsentOut = components["schemas"]["ConsentOut"];
@@ -19,6 +20,8 @@ export type EvidenceItem = components["schemas"]["EvidenceItem"];
 export type FaultItem = components["schemas"]["FaultItem"];
 export type GuideStep = components["schemas"]["GuideStep"];
 export type KeyFrame = components["schemas"]["KeyFrame"];
+export type MeasurementItem = components["schemas"]["MeasurementItem"];
+export type MeasurementRuler = components["schemas"]["MeasurementRuler"];
 export type MeOut = components["schemas"]["MeOut"];
 /** One drawn item of a key frame overlay (point, segment, arrow or polyline), coordinates normalised to [0, 1]. */
 export type OverlayItem = KeyFrame["overlay"][number];

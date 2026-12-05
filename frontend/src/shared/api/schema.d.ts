@@ -511,6 +511,7 @@ export interface components {
             key: "hip_toward_ball" | "posture_angle_change" | "hand_path_over_top" | "trail_hip_sway";
             /** Label */
             label: string;
+            ruler?: components["schemas"]["MeasurementRuler"] | null;
             thresholds: components["schemas"]["MeasurementThresholds"];
             /**
              * Unit
@@ -519,6 +520,22 @@ export interface components {
             unit: "body_height_ratio" | "deg" | "ms" | "frames";
             /** Value */
             value: number;
+        };
+        /**
+         * MeasurementRuler
+         * @description Short display strings for the threshold ruler (Story 4.5); the frontend only positions them.
+         *
+         *     `start` is the non-fault end, `end` the fault-side end of the ruler's range.
+         */
+        MeasurementRuler: {
+            end: components["schemas"]["RulerMark"];
+            fault: components["schemas"]["RulerMark"];
+            potential: components["schemas"]["RulerMark"];
+            start: components["schemas"]["RulerMark"];
+            /** Unit Line */
+            unit_line: string | null;
+            /** Value Display */
+            value_display: string;
         };
         /** MeasurementThresholds */
         MeasurementThresholds: {
@@ -655,6 +672,13 @@ export interface components {
             guide_step: string;
             /** Label */
             label: string;
+        };
+        /** RulerMark */
+        RulerMark: {
+            /** Display */
+            display: string;
+            /** Value */
+            value: number;
         };
         /**
          * SigninIn

@@ -369,7 +369,7 @@ describe("SwingThread", () => {
     );
   });
 
-  it("registers no Evidence before the analysis has loaded", () => {
+  it("cold load: the Evidence panel shows the dashed placeholders, never a spinner (Story 4.5)", () => {
     fallback = () => new Promise<Response>(() => {});
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { container } = render(
@@ -380,8 +380,82 @@ describe("SwingThread", () => {
         </EvidenceProvider>
       </QueryClientProvider>,
     );
-    expect(container.querySelector("aside")).toBeNull();
-    expect(container.querySelector("[data-slot='evidence-chip']")).toBeNull();
+    const aside = container.querySelector<HTMLElement>("aside[data-slot='evidence']")!;
+    expect(aside).toBeTruthy();
+    expect(Array.from(aside.querySelectorAll("[data-slot='evidence-placeholder']")).map((p) => p.textContent)).toEqual([
+      "Address frame",
+      "Impact frame",
+      "Measurement",
+    ]);
+    expect(within(aside).getByText("0 pins · Nothing measured yet.")).toBeTruthy();
+    expect(aside.querySelector("[data-slot='load-failed']")).toBeNull();
+    expect(container.querySelector("[role='progressbar'], [data-slot='spinner'], .animate-spin")).toBeNull();
+  });
+
+  it("load failure: the Evidence panel shows the shared failure line, and Try again refetches (Story 4.5)", async () => {
+    fallback = () => envelope("internal", 500);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <EvidenceProvider>
+          <SwingThread analysisId={ID} />
+          <EvidencePanel />
+        </EvidenceProvider>
+      </QueryClientProvider>,
+    );
+    const aside = container.querySelector<HTMLElement>("aside[data-slot='evidence']")!;
+    expect(await within(aside).findByText("Couldn't load this. Try again.")).toBeTruthy();
+    expect(aside.querySelector("[data-slot='evidence-placeholder']")).toBeNull();
+    expect(calls()).toBe(1);
+    fallback = () => json(QUEUED);
+    await act(async () => within(aside).getByRole("button", { name: "Try again" }).click());
+    await vi.waitFor(() => expect(calls()).toBe(2));
+    await vi.waitFor(() => expect(aside.querySelector("[data-slot='load-failed']")).toBeNull());
+    expect(aside.querySelectorAll("[data-slot='evidence-placeholder']")).toHaveLength(3);
+  });
+
+  function renderWithPanel() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <EvidenceProvider>
+          <SwingThread analysisId={ID} />
+          <EvidencePanel />
+        </EvidenceProvider>
+      </QueryClientProvider>,
+    );
+  }
+  /** No load-failure line, no "Try again" and no placeholders in the Evidence area. */
+  function expectNoEvidenceState(container: HTMLElement) {
+    const aside = container.querySelector<HTMLElement>("aside[data-slot='evidence']");
+    expect(aside?.querySelector("[data-slot='load-failed']") ?? null).toBeNull();
+    expect(aside?.querySelector("[data-slot='evidence-placeholder']") ?? null).toBeNull();
+    if (aside) expect(within(aside).queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(container.querySelector("[data-slot='load-failed']")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  }
+
+  it("an outdated cold read (409 result_outdated): no failure line and no placeholders in the Evidence panel", async () => {
+    fallback = () => envelope("result_outdated", 409);
+    const { container } = renderWithPanel();
+    expect(await screen.findByText("This result was made by an older version of AIcoach and can't be shown.")).toBeTruthy();
+    expectNoEvidenceState(container);
+  });
+
+  it("a signed-out cold read (401): no failure line and no placeholders in the Evidence panel", async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    try {
+      fallback = () => envelope("not_authenticated", 401);
+      const { container } = renderWithPanel();
+      await vi.waitFor(() => expect(onUnauthorized).toHaveBeenCalled());
+      // The cold-load placeholders leave the panel once the read has failed signed out (the thread
+      // keeps its own placeholders while the app redirects).
+      await vi.waitFor(() => expect(container.querySelector("aside[data-slot='evidence']")).toBeNull());
+      expectNoEvidenceState(container);
+    } finally {
+      setUnauthorizedHandler(null);
+    }
   });
 
   it("omits the clip echo when the clip is gone", async () => {

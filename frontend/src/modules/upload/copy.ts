@@ -98,6 +98,8 @@ export const EVIDENCE_COPY = {
   none: "0 pins · Nothing measured yet.",
   soFar: (n: number) => `${pins(n)} so far`,
   total: (n: number) => pins(n),
+  /** The subtitle of a finished result (Story 4.5); the count sits in the header. */
+  result: "Measured from your clip. Cited pins light up.",
 } as const;
 
 const NUMBER_WORDS = [

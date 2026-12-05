@@ -40,6 +40,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import NamedTuple
 
 import numpy as np
@@ -47,10 +48,17 @@ import numpy.typing as npt
 
 from aicoach_engine.confidence import BandComponents, FaultRule, band, components
 from aicoach_engine.events import DetectedEvent, hand_points
-from aicoach_engine.formatting import format_display
+from aicoach_engine.formatting import format_display, format_short, unit_line
 from aicoach_engine.pose import JOINTS, Joint, PixelTrack, PoseError, body_height_px, lead_trail
-from aicoach_engine.result import MeasurementItem, MeasurementThresholds, MeasurementUnit, ThresholdValue
-from aicoach_engine.rules import RuleTable, SwingEvent
+from aicoach_engine.result import (
+    MeasurementItem,
+    MeasurementRuler,
+    MeasurementThresholds,
+    MeasurementUnit,
+    RulerMark,
+    ThresholdValue,
+)
+from aicoach_engine.rules import Direction, RuleTable, SwingEvent
 
 __all__ = [
     "MIN_JOINT_VISIBILITY",
@@ -63,6 +71,7 @@ __all__ = [
     "measure",
     "measure_detailed",
     "posture_angle_change",
+    "ruler_for",
     "trail_hip_sway",
 ]
 
@@ -304,6 +313,47 @@ MEASURES: dict[str, Callable[[Swing, Sequence[SwingEvent]], Measured]] = {
 }
 
 
+# --------------------------------------------------------------------------- the threshold ruler (Story 4.5)
+
+# The ruler's range is rounded outwards to this step, so its end labels are round numbers.
+RULER_STEPS: dict[MeasurementUnit, str] = {"body_height_ratio": "0.05", "deg": "5", "ms": "500", "frames": "5"}
+
+
+def _outward(value: float, step: Decimal, rounding: str) -> Decimal:
+    return (Decimal(str(value)) / step).quantize(Decimal(1), rounding=rounding) * step
+
+
+def ruler_for(value: float, potential: float, fault: float, unit: MeasurementUnit, direction: Direction) -> MeasurementRuler:
+    """The ruler's range and short labels for one measurement (the frontend only positions them).
+
+    Range: from min(0, value, potential, fault) to max(...), rounded outwards to the unit's step.
+    `start` is the non-fault end and `end` the fault-side end (`above`: start = lo, end = hi;
+    `below`: start = hi, end = lo). An all-zero range is widened by one step on the fault side.
+    """
+    step = Decimal(RULER_STEPS[unit])
+    numbers = (0.0, value, potential, fault)
+    lo = _outward(min(numbers), step, ROUND_FLOOR)
+    hi = _outward(max(numbers), step, ROUND_CEILING)
+    if lo == hi:
+        if direction == "above":
+            hi += step
+        else:
+            lo -= step
+    start, end = (lo, hi) if direction == "above" else (hi, lo)
+
+    def mark(v: float) -> RulerMark:
+        return RulerMark(value=v, display=format_short(v, unit))
+
+    return MeasurementRuler(
+        value_display=format_short(value, unit),
+        unit_line=unit_line(unit),
+        start=mark(float(start)),
+        end=mark(float(end)),
+        potential=mark(float(potential)),
+        fault=mark(float(fault)),
+    )
+
+
 # --------------------------------------------------------------------------- the step
 
 
@@ -346,6 +396,7 @@ def measure_detailed(
                 potential=ThresholdValue(value=float(t.potential), display=format_display(t.potential, unit)),
                 fault=ThresholdValue(value=float(t.fault), display=format_display(t.fault, unit)),
             ),
+            ruler=ruler_for(value, float(t.potential), float(t.fault), unit, fault.direction),
         )
         items.append((item, components(measured, rule, events, measured.visibility, fps)))
     return items

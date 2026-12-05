@@ -1,10 +1,11 @@
 // The Evidence model the swing pages register (Story 3.7): every row of the spec's I/O matrix.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { AnalysisView, EvidenceItem, StepProgress } from "@/shared/api";
 import type { EvidenceEntry, EvidenceModel } from "@/shared/evidence";
+import { RESULT_FIXTURES } from "@/test/fixtures/results";
 
-import { analysisEvidence, newSwingEvidence } from "./evidence";
+import { analysisEvidence, failedEvidence, loadingEvidence, newSwingEvidence } from "./evidence";
 
 const IDS: StepProgress["id"][] = ["pose", "events", "measurements", "rules", "explanation"];
 const steps = (...states: StepProgress["state"][]): StepProgress[] =>
@@ -101,10 +102,11 @@ describe("analysisEvidence", () => {
     expect(model.subtitle).toBe("7 pins so far");
   });
 
-  it("result: the result's evidence when it is longer, the terminal subtitle, no peek", () => {
+  it("result: the result's evidence when it is longer, the result subtitle and count, no peek", () => {
     const model = analysisEvidence(view("result", ["done", "done", "done", "done", "done"], FRAMES, ALL));
     expect(model.entries.filter((e) => e.kind === "pin")).toHaveLength(7);
-    expect(model.subtitle).toBe("7 pins");
+    expect(model.subtitle).toBe("Measured from your clip. Cited pins light up.");
+    expect(model.count).toBe(7);
     expect(model.peek).toBe(false);
   });
 
@@ -199,8 +201,24 @@ function resultView(mainFinding: string, faults: Fault[], id = "a1"): AnalysisVi
       faults,
       main_finding: mainFinding,
       measurements: [
-        { key: "hip_toward_ball", label: "Hip movement toward the ball", display: "+7% of body height" },
-        { key: "hand_path_over_top", label: "Hand path", display: "4 cm" },
+        {
+          key: "hip_toward_ball",
+          label: "Hip movement toward the ball",
+          value: 0.07,
+          unit: "body_height_ratio",
+          display: "+7% of body height",
+          band: "high",
+          thresholds: { potential: { value: 0.047, display: "5% of body height" }, fault: { value: 0.094, display: "9% of body height" } },
+        },
+        {
+          key: "hand_path_over_top",
+          label: "Hand path",
+          value: 0.04,
+          unit: "body_height_ratio",
+          display: "4 cm",
+          band: "medium",
+          thresholds: { potential: { value: 0.022, display: "2% of body height" }, fault: { value: 0.044, display: "4% of body height" } },
+        },
       ],
     } as unknown as Result,
   };
@@ -222,7 +240,7 @@ describe("analysisEvidence for a finished result (Story 4.4)", () => {
       "pin 7 frame",
     ]);
     expect(frameKeys(model)).toEqual(["E1+frame", "E2+frame", "E7+frame"]);
-    expect(model.subtitle).toBe("7 pins");
+    expect(model.subtitle).toBe("Measured from your clip. Cited pins light up.");
     expect(model.peek).toBe(false);
   });
 
@@ -264,7 +282,8 @@ describe("analysisEvidence for a finished result (Story 4.4)", () => {
     (v.result as Result).evidence = [RESULT_FRAMES[1]];
     const model = analysisEvidence(v);
     expect(shape(model)).toEqual(["placeholder Address frame", "pin 2 frame", "placeholder Measurement"]);
-    expect(model.subtitle).toBe("1 pin");
+    expect(model.subtitle).toBe("Measured from your clip. Cited pins light up.");
+    expect(model.count).toBe(1);
   });
 
   it("frame data: the encoded API URL, size, overlay, name, mono time and alt text", () => {
@@ -290,5 +309,94 @@ describe("analysisEvidence for a finished result (Story 4.4)", () => {
   it("while queued or running nothing changes: no frames", () => {
     const model = analysisEvidence(view("running", ["done", "done", "running"], RESULT_FRAMES));
     expect(model.entries.some((e) => e.kind === "pin" && e.frame)).toBe(false);
+  });
+});
+
+// --------------------------------------------------------------------------- Story 4.5: the result section
+
+describe("the result section (Story 4.5)", () => {
+  it("early extension: lead frames, legend, measurements with rulers, cited E3, clip checks, other frames, count", () => {
+    const model = analysisEvidence(RESULT_FIXTURES.earlyExtension);
+    const r = model.result!;
+    expect(r.frames.map((e) => e.key)).toEqual(["E1", "E2"]);
+    expect(r.legend).toEqual(["your hips at address", "your address pose"]);
+    expect(r.measurements.map((m) => `${m.key}:${m.band}`)).toEqual(["E3:high", "E4:high", "E5:medium", "E6:low"]);
+    expect(r.measurements[0]).toMatchObject({ n: 3, display: "7% of body height", ruleDisplay: "9% of body height", value: 0.07, possible: false });
+    expect(r.measurements[0].ruler?.value_display).toBe("7%");
+    expect(r.cited).toBe("E3");
+    expect(r.clipChecks).toMatchObject({ passed: 5, total: 5, warning: null });
+    expect(r.otherFrames.map((e) => e.key)).toEqual(["E7"]);
+    expect(model.count).toBe(7);
+    expect(model.subtitle).toBe("Measured from your clip. Cited pins light up.");
+  });
+
+  it.each([
+    ["twoVerifiedFaults", "E3"],
+    ["possibleFault", "E3"],
+    ["noFaultWithObservation", "E4"],
+    ["noFaultNoObservation", "E3"],
+  ] as const)("%s: cites %s by default", (name, key) => {
+    expect(analysisEvidence(RESULT_FIXTURES[name]).result!.cited).toBe(key);
+  });
+
+  it("a verified main fault cites its deciding measurement, even when it is not the first", () => {
+    const v = structuredClone(RESULT_FIXTURES.twoVerifiedFaults);
+    v.result!.main_finding = "loss_of_posture";
+    expect(analysisEvidence(v).result!.cited).toBe("E4");
+  });
+
+  it("a possible fault marks its measurement for the potential tick; nothing else", () => {
+    const r = analysisEvidence(RESULT_FIXTURES.possibleFault).result!;
+    expect(r.measurements.map((m) => m.possible)).toEqual([true, false, false, false]);
+  });
+
+  it("60 fps: the warn check counts as passed and the warning line is carried; bands as given", () => {
+    const r = analysisEvidence(RESULT_FIXTURES.sixtyFps).result!;
+    expect(r.clipChecks.passed).toBe(5);
+    expect(r.clipChecks.items.find((c) => c.key === "fps")?.outcome).toBe("warn");
+    expect(r.clipChecks.warning).toContain("Filmed at 60 fps");
+    expect(r.measurements.some((m) => m.band === "high")).toBe(false);
+  });
+
+  it("an old result: measurements without ruler", () => {
+    const r = analysisEvidence(RESULT_FIXTURES.oldResult).result!;
+    expect(r.measurements).toHaveLength(4);
+    expect(r.measurements.every((m) => m.ruler === undefined)).toBe(true);
+  });
+
+  it("over the top: the lead frames' dashed downswing path gets its legend line", () => {
+    const v = structuredClone(RESULT_FIXTURES.earlyExtension);
+    v.result!.main_finding = "over_the_top";
+    v.result!.faults = [
+      { ...v.result!.faults[0], key: "over_the_top", deciding_measurement: "hand_path_over_top", chain: [{ role: "fault", label: "x", likely: false, evidence_ids: ["E7", "E2", "E5"] }] },
+    ];
+    const r = analysisEvidence(v).result!;
+    expect(r.frames.map((e) => e.key)).toEqual(["E7", "E2"]);
+    expect(r.legend).toEqual(["your hips at address", "your address pose", "downswing hand path"]);
+    expect(r.cited).toBe("E5");
+  });
+
+  it("no dashed overlay in the lead frames: no legend", () => {
+    const v = structuredClone(RESULT_FIXTURES.earlyExtension);
+    v.result!.key_frames = v.result!.key_frames.map((k) => ({ ...k, overlay: k.overlay.filter((o) => o.style === "solid") }));
+    expect(analysisEvidence(v).result!.legend).toEqual([]);
+  });
+
+  it("the count is the evidence items with a valid E<n> ID", () => {
+    const v = structuredClone(RESULT_FIXTURES.earlyExtension);
+    v.result!.evidence = [...v.result!.evidence, { id: "frame-x", kind: "key_frame", event: "top", label: "Odd" }];
+    expect(analysisEvidence(v).count).toBe(7);
+  });
+
+  it("cold load and load failure models", () => {
+    const loading = loadingEvidence();
+    expect(shape(loading)).toEqual(["placeholder Address frame", "placeholder Impact frame", "placeholder Measurement"]);
+    expect(loading.subtitle).toBe("0 pins · Nothing measured yet.");
+    expect(loading.failed).toBeUndefined();
+    const retry = vi.fn();
+    const failed = failedEvidence(retry);
+    expect(failed.entries).toEqual([]);
+    failed.failed!.onRetry();
+    expect(retry).toHaveBeenCalledOnce();
   });
 });

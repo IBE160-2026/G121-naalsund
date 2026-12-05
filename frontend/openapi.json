@@ -1010,6 +1010,16 @@
             "title": "Label",
             "type": "string"
           },
+          "ruler": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeasurementRuler"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "thresholds": {
             "$ref": "#/components/schemas/MeasurementThresholds"
           },
@@ -1038,6 +1048,51 @@
           "thresholds"
         ],
         "title": "MeasurementItem",
+        "type": "object"
+      },
+      "MeasurementRuler": {
+        "additionalProperties": false,
+        "description": "Short display strings for the threshold ruler (Story 4.5); the frontend only positions them.\n\n`start` is the non-fault end, `end` the fault-side end of the ruler's range.",
+        "properties": {
+          "end": {
+            "$ref": "#/components/schemas/RulerMark"
+          },
+          "fault": {
+            "$ref": "#/components/schemas/RulerMark"
+          },
+          "potential": {
+            "$ref": "#/components/schemas/RulerMark"
+          },
+          "start": {
+            "$ref": "#/components/schemas/RulerMark"
+          },
+          "unit_line": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Line"
+          },
+          "value_display": {
+            "minLength": 1,
+            "title": "Value Display",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value_display",
+          "unit_line",
+          "start",
+          "end",
+          "potential",
+          "fault"
+        ],
+        "title": "MeasurementRuler",
         "type": "object"
       },
       "MeasurementThresholds": {
@@ -1373,6 +1428,26 @@
           "detail"
         ],
         "title": "ReasonItem",
+        "type": "object"
+      },
+      "RulerMark": {
+        "additionalProperties": false,
+        "properties": {
+          "display": {
+            "minLength": 1,
+            "title": "Display",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "display"
+        ],
+        "title": "RulerMark",
         "type": "object"
       },
       "SigninIn": {

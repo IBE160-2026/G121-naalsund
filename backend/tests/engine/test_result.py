@@ -370,3 +370,40 @@ def test_overlay_items_need_a_role() -> None:
     del data["key_frames"][0]["overlay"][1]["role"]
     with pytest.raises(ValidationError):
         AnalysisResult.model_validate(data)
+
+
+# --------------------------------------------------------------------------- Story 4.5: the optional ruler
+
+
+def test_measurement_ruler_is_optional_in_the_schema() -> None:
+    defs = AnalysisResult.model_json_schema()["$defs"]
+    item = defs["MeasurementItem"]
+    assert "ruler" in item["properties"]
+    assert "ruler" not in item["required"]
+    ruler = defs["MeasurementRuler"]
+    assert set(ruler["properties"]) == {"value_display", "unit_line", "start", "end", "potential", "fault"}
+    assert set(defs["RulerMark"]["properties"]) == {"value", "display"}
+    assert SCHEMA_VERSION == 1  # no bump: the ruler is optional
+
+
+def test_a_result_without_ruler_still_validates() -> None:
+    data = sample_result().model_dump()
+    for m in data["measurements"]:
+        m.pop("ruler", None)
+    again = AnalysisResult.model_validate(data)
+    assert all(m.ruler is None for m in again.measurements)
+
+
+def test_a_ruler_round_trips() -> None:
+    from aicoach_engine.measures import ruler_for
+
+    data = sample_result().model_dump()
+    m = data["measurements"][0]
+    t = m["thresholds"]
+    ruler = ruler_for(m["value"], t["potential"]["value"], t["fault"]["value"], m["unit"], "above")
+    m["ruler"] = ruler.model_dump()
+    again = AnalysisResult.model_validate_json(AnalysisResult.model_validate(data).model_dump_json())
+    assert again.measurements[0].ruler == ruler
+    m["ruler"]["extra"] = 1
+    with pytest.raises(ValidationError):
+        AnalysisResult.model_validate(data)

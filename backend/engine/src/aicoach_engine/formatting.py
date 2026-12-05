@@ -9,6 +9,10 @@ the app, the explanation and the chat show these strings as they are.
 - `frames` 3 -> "3 frames", 1 -> "1 frame"
 - `fps` 119.6 -> "120 fps" (whole number)
 
+`format_short` is the same number without the unit line (Story 4.5's threshold
+ruler: "7%" next to "of body height"); `unit_line` is that line, or None, so
+`format_display == format_short + " " + unit_line` whenever there is a unit line.
+
 Clip checks (Story 2.7) get fixed English copy from `format_check(key, variant)`;
 the fps check keeps `format_display(fps, "fps")`.
 
@@ -21,9 +25,17 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 from math import isfinite
 from numbers import Integral, Real
-from typing import Literal
+from typing import Literal, get_args
 
-__all__ = ["CHECK_DISPLAYS", "DisplayUnit", "format_check", "format_display", "fps_number"]
+__all__ = [
+    "CHECK_DISPLAYS",
+    "DisplayUnit",
+    "format_check",
+    "format_display",
+    "format_short",
+    "fps_number",
+    "unit_line",
+]
 
 DisplayUnit = Literal["body_height_ratio", "deg", "ms", "frames", "fps"]
 
@@ -47,11 +59,28 @@ def _decimal(value: float) -> Decimal:
     return Decimal(str(value))
 
 
+_UNIT_LINES: dict[str, str] = {"body_height_ratio": "of body height"}
+
+
+def unit_line(unit: DisplayUnit) -> str | None:
+    """The words after a short display ("of body height"), or None when the short display is the whole display."""
+    if unit not in get_args(DisplayUnit):
+        raise ValueError(f"unknown display unit: {unit!r}")
+    return _UNIT_LINES.get(unit)
+
+
+def format_short(value: float, unit: DisplayUnit) -> str:
+    """Format `value` in `unit` without its unit line: 0.07 ratio -> "7%", 12 deg -> "12°"."""
+    if unit == "body_height_ratio":
+        return f"{_round(_decimal(value) * 100, 0)}%"
+    return format_display(value, unit)
+
+
 def format_display(value: float, unit: DisplayUnit) -> str:
     """Format `value` in `unit` for display."""
     d = _decimal(value)
     if unit == "body_height_ratio":
-        return f"{_round(d * 100, 0)}% of body height"
+        return f"{format_short(value, unit)} {_UNIT_LINES[unit]}"
     if unit == "deg":
         return f"{_round(d, 0)}°"
     if unit == "ms":

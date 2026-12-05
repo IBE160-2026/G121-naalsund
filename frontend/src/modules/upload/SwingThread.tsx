@@ -15,7 +15,7 @@ import { PageHeader, notFoundOnApi404 } from "@/shared/layout";
 import { Button, InlineMessage, LoadFailed, Placeholder } from "@/shared/ui";
 
 import { OUTCOME_COPY, UPLOAD_COPY as COPY } from "./copy";
-import { analysisEvidence } from "./evidence";
+import { analysisEvidence, failedEvidence, loadingEvidence } from "./evidence";
 import { FailedOutcome } from "./FailedOutcome";
 import { clockTime, threadDate } from "./format";
 import { HeaderEvidenceChip } from "./HeaderEvidenceChip";
@@ -104,9 +104,6 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
   const query = useAnalysis(analysisId);
   const view = query.data;
   const announcement = useAnnouncement(view, query.isFetchedAfterMount);
-  // The Evidence panel fills in as polls bring new `partial_evidence`; nothing before the first load.
-  const evidence = useMemo(() => (view ? analysisEvidence(view) : null), [view]);
-  useRegisterEvidence(evidence);
   // After a successful retry the failed outcome unmounts: keep keyboard focus in the thread.
   const stepLogRef = useRef<HTMLDivElement>(null);
   const focusStepLog = useCallback(() => stepLogRef.current?.focus(), []);
@@ -114,7 +111,18 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
   if (query.error) notFoundOnApi404(query.error);
   const outdated = query.isError && isOutdated(query.error);
   const failed = query.isError && !isSignedOutError(query.error) && !outdated;
-  const retry = () => void query.refetch();
+  const { refetch } = query;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  // The Evidence panel fills in as polls bring new `partial_evidence`. Before the first load it shows
+  // the dashed placeholders (Story 4.5), or the load-failure line if that load failed; an outdated
+  // or signed-out read registers nothing.
+  const coldState = view !== undefined ? "view" : failed ? "failed" : query.isError ? "none" : "loading";
+  const evidence = useMemo(() => {
+    if (view !== undefined) return analysisEvidence(view);
+    if (coldState === "failed") return failedEvidence(retry);
+    return coldState === "loading" ? loadingEvidence() : null;
+  }, [view, coldState, retry]);
+  useRegisterEvidence(evidence);
   const outdatedLine = (
     <p data-slot="result-outdated" className="type-body text-ink-2">
       {OUTCOME_COPY.outdated}

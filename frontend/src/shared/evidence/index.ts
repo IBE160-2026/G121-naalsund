@@ -1,9 +1,11 @@
 // The Evidence area (Story 3.7; UX-DR10–UX-DR14): panel, drawer, tray, peek, chip, pin, entries,
-// the confidence band and the key frame with its overlay and sheet (Story 4.4). A page registers
+// the confidence band, the key frame with its overlay and sheet (Story 4.4), and the result section:
+// measurement card, threshold ruler, measurement value and disclosures (Story 4.5). A page registers
 // its model; `src/app/(app)/layout.tsx` places the panel and the chips. Imports no slice and no
 // src/app (ESLint boundaries).
 export { ConfidenceBand } from "./ConfidenceBand";
-export { type ConfidenceLevel, EVIDENCE_PANEL_COPY, KEY_FRAME_COPY } from "./copy";
+export { type ConfidenceLevel, EVIDENCE_PANEL_COPY, KEY_FRAME_COPY, MEASUREMENT_COPY } from "./copy";
+export { Disclosure } from "./Disclosure";
 export { EvidenceChip } from "./EvidenceChip";
 export { EvidenceDrawer } from "./EvidenceDrawer";
 export { EvidenceEntryBox } from "./EvidenceEntryBox";
@@ -11,9 +13,27 @@ export { EvidencePanel } from "./EvidencePanel";
 export { EvidencePeek, EvidencePeekSpacer } from "./EvidencePeek";
 export { EvidencePin } from "./EvidencePin";
 export { EvidenceProvider, useEvidence, useRegisterEvidence } from "./EvidenceProvider";
+export { DashedLegend, EvidenceResultSection, trayMeasurements } from "./EvidenceResult";
 export { EvidenceTray } from "./EvidenceTray";
 export { KeyFrame, KeyFrameOverlay, type KeyFrameProps } from "./KeyFrame";
 export { arrowLabel, BOX_HEIGHT, BOX_WIDTH, fitRect, frameTime, keyFrameAlt } from "./frameGeometry";
 export { KeyFrameSheet } from "./KeyFrameSheet";
-export { type EvidenceEntry, type EvidenceFrame, type EvidenceLayout, type EvidenceModel, pinCount, pinName, pinNumber } from "./model";
+export { MeasurementCard } from "./MeasurementCard";
+export { MeasurementValue, type MeasurementValueSize } from "./MeasurementValue";
+export {
+  citedMeasurement,
+  type EvidenceClipCheck,
+  type EvidenceEntry,
+  type EvidenceFrame,
+  type EvidenceLayout,
+  type EvidenceMeasurement,
+  type EvidenceModel,
+  type EvidenceResult,
+  evidenceCount,
+  pinCount,
+  pinName,
+  pinNumber,
+} from "./model";
+export { rulerGeometry, rulerPos, type RulerGeometry } from "./ruler";
+export { ThresholdRuler } from "./ThresholdRuler";
 export { MD_QUERY, WIDE_QUERY, useEvidenceViewport, useMedia } from "./useMedia";

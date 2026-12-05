@@ -343,3 +343,35 @@ describe("EvidencePanel below 768px (tray and peek)", () => {
     expect(classesOf(document.querySelector("[data-slot='evidence-peek']")!)).toContain("invisible");
   });
 });
+
+describe("count and load failure (Story 4.5)", () => {
+  it("the chip and the header use the model's evidence count when it is set", () => {
+    const { container } = renderArea({ ...PINNED, count: 9 });
+    expect(container.querySelector("[data-slot='evidence-chip']")!.textContent).toBe("Evidence · 9");
+    expect(container.querySelector("[data-slot='evidence-count']")!.textContent).toBe("9");
+  });
+
+  it("a failed load: the shared failure line under the header, Try again calls the retry, no spinner", async () => {
+    const onRetry = vi.fn();
+    const { container } = renderArea({ subtitle: "0 pins · Nothing measured yet.", entries: [], failed: { onRetry } });
+    const aside = screen.getByRole("complementary", { name: "Evidence" });
+    expect(within(aside).getByText("Couldn't load this. Try again.")).toBeTruthy();
+    await userEvent.setup().click(within(aside).getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+    expect(container.querySelector(".animate-spin, [role='progressbar']")).toBeNull();
+  });
+});
+
+describe("tray load failure (Story 4.5)", () => {
+  it("on a phone the tray shows the shared failure line, and Try again calls the retry", async () => {
+    stubWidth(390);
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    renderArea({ subtitle: "0 pins · Nothing measured yet.", entries: [], failed: { onRetry } });
+    await user.click(screen.getByRole("button", { name: "Evidence · 0" }));
+    const tray = await screen.findByRole("dialog", { name: "Evidence · pinned live" });
+    expect(within(tray).getByText("Couldn't load this. Try again.")).toBeTruthy();
+    await user.click(within(tray).getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+});

@@ -1,8 +1,8 @@
 // The Evidence view model a page registers (Story 3.7). A view model, not an API type: the slice
 // that owns the data builds it (pins from `EvidenceItem`s, placeholders from its own copy).
-import type { OverlayItem } from "@/shared/api";
+import type { MeasurementRuler, OverlayItem } from "@/shared/api";
 
-import { EVIDENCE_PANEL_COPY } from "./copy";
+import { type ConfidenceLevel, EVIDENCE_PANEL_COPY } from "./copy";
 
 /** A key frame an entry draws (Story 4.4): the JPEG URL, its upright size, the overlay and the caption. */
 export type EvidenceFrame = {
@@ -42,6 +42,51 @@ export type EvidenceEntry =
       frame?: EvidenceFrame;
     };
 
+/** One measurement of a finished result (Story 4.5), as the Evidence cards and rows show it. */
+export type EvidenceMeasurement = {
+  /** The evidence ID (`E<n>`): the key a pin or citation selects. */
+  key: string;
+  n: number;
+  label: string;
+  /** The full display ("7% of body height"), for an old result without ruler and the rows. */
+  display: string;
+  /** The rule threshold's full display ("9% of body height"), stated in text for screen readers. */
+  ruleDisplay: string;
+  /** The measurement's band, shown as is (never computed or raised here). */
+  band: ConfidenceLevel;
+  /** The measured value: only used to position the ruler marker and fill. */
+  value: number;
+  /** The engine's ruler strings; none on a result stored before Story 4.5. */
+  ruler?: MeasurementRuler;
+  /** The measurement's fault is `possible`: the ruler also ticks the potential threshold. */
+  possible: boolean;
+};
+
+/** One clip check row: ✓ (pass), the medium `!` (warn) or × (fail), and its display. */
+export type EvidenceClipCheck = { key: string; outcome: "pass" | "warn" | "fail"; display: string };
+
+/** The Evidence panel's result section (Story 4.5), in panel order. */
+export type EvidenceResult = {
+  /** The lead key frames (Story 4.4 slots: pins or placeholders). */
+  frames: readonly EvidenceEntry[];
+  /** One dashed-line legend item per dashed role in the lead frames' overlays (none → no legend). */
+  legend: readonly string[];
+  /** Every measurement, in evidence order. */
+  measurements: readonly EvidenceMeasurement[];
+  /** The default cited measurement's key (when the selection is not a measurement); null if none. */
+  cited: string | null;
+  clipChecks: {
+    items: readonly EvidenceClipCheck[];
+    /** `warn` counts as passed. */
+    passed: number;
+    total: number;
+    /** The fps warning line (30–119 fps), or null. */
+    warning: string | null;
+  };
+  /** The remaining key frames, after the clip checks. */
+  otherFrames: readonly EvidenceEntry[];
+};
+
 export type EvidenceModel = {
   /** The one ink-2 line under the title. */
   subtitle: string;
@@ -50,6 +95,12 @@ export type EvidenceModel = {
   diagram?: boolean;
   /** On a phone, peek the tray at the bottom (while the analysis runs). */
   peek?: boolean;
+  /** The chip and header count: evidence items with a valid `E<n>` ID; none → `pinCount`. */
+  count?: number;
+  /** The page's data failed to load: the shared load-failure line with this retry. */
+  failed?: { onRetry: () => void };
+  /** A finished result: frames, legend, measurement card, disclosures (replaces `entries` in the views). */
+  result?: EvidenceResult;
 };
 
 /** `E<n>` → n; anything else → null (an entry is skipped rather than given a guessed number). */
@@ -67,4 +118,15 @@ export function pinName(n: number, label: string): string {
 /** The number of pinned entries (the chip and panel count). */
 export function pinCount(model: EvidenceModel): number {
   return model.entries.filter((e) => e.kind === "pin").length;
+}
+
+/** The chip and header count: the model's evidence count, else its pinned entries. */
+export function evidenceCount(model: EvidenceModel): number {
+  return model.count ?? pinCount(model);
+}
+
+/** The measurement the card shows: the selected entry if it is a measurement, else the default. */
+export function citedMeasurement(result: EvidenceResult, selected: string | null): EvidenceMeasurement | null {
+  const bySelection = selected === null ? undefined : result.measurements.find((m) => m.key === selected);
+  return bySelection ?? result.measurements.find((m) => m.key === result.cited) ?? result.measurements[0] ?? null;
 }

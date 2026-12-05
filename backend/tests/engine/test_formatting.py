@@ -6,7 +6,7 @@ import math
 
 import pytest
 from aicoach_engine import format_display
-from aicoach_engine.formatting import fps_number
+from aicoach_engine.formatting import format_short, fps_number, unit_line
 
 
 @pytest.mark.parametrize(
@@ -125,3 +125,39 @@ def test_unknown_clip_check_display_is_refused() -> None:
 
     with pytest.raises(ValueError, match="no display"):
         format_check("fps", "pass")  # fps keeps format_display(fps, "fps")
+
+
+# --------------------------------------------------------------------------- Story 4.5: short display and unit line
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "expected"),
+    [
+        (0.07, "body_height_ratio", "7%"),
+        (0.094, "body_height_ratio", "9%"),
+        (0.1, "body_height_ratio", "10%"),
+        (-0.004, "body_height_ratio", "0%"),
+        (12.4, "deg", "12°"),
+        (-10, "deg", "-10°"),
+        (2070, "ms", "2.07 s"),
+        (3, "frames", "3 frames"),
+    ],
+)
+def test_format_short(value: float, unit: str, expected: str) -> None:
+    assert format_short(value, unit) == expected  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("unit", ["body_height_ratio", "deg", "ms", "frames", "fps"])
+@pytest.mark.parametrize("value", [0.0, 0.07, -3.0, 12.5, 2070.0])
+def test_display_is_short_plus_unit_line(unit: str, value: float) -> None:
+    line = unit_line(unit)  # type: ignore[arg-type]
+    short = format_short(value, unit)  # type: ignore[arg-type]
+    full = format_display(value, unit)  # type: ignore[arg-type]
+    assert full == (f"{short} {line}" if line is not None else short)
+
+
+def test_unit_line() -> None:
+    assert unit_line("body_height_ratio") == "of body height"
+    assert unit_line("deg") is None
+    with pytest.raises(ValueError):
+        unit_line("inches")  # type: ignore[arg-type]
