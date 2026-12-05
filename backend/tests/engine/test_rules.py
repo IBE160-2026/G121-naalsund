@@ -117,6 +117,9 @@ def test_pinned_fixture_holds_the_patent_starting_values() -> None:
         for fault in data["faults"].values():
             fault.pop("thresholds")
         data["confidence"].pop("cutoffs")
+        # Story 4.1 (AD-19) changed the no-fault copy in config/rules.yaml only; the pinned fixture is
+        # not edited, so compare that template by presence, not text.
+        data["coach"]["templates"]["no_fault"] = bool(data["coach"]["templates"]["no_fault"])
     assert pinned == committed
 
 

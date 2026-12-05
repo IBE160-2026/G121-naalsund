@@ -197,10 +197,11 @@ async def test_no_fault_is_a_result_with_the_no_fault_text(
     assert row is not None and row.status == "result"
     result = AnalysisResult.model_validate(row.result)
     rules = get_rule_table()
-    labels = [f.label[0].lower() + f.label[1:] for f in rules.faults.values() if f.status != "reserve"]
-    checked = ", ".join(labels[:-1]) + " and " + labels[-1]
     assert result.explanation is not None
-    assert result.explanation.text == rules.coach.templates.no_fault.format(checked_faults=checked)
+    # The no-fault template names no fault (AD-19): the approved EXPERIENCE.md line.
+    assert result.explanation.text == rules.coach.templates.no_fault == (
+        "No verified fault found. None of my three rules fired. That's a real answer, so I won't invent a drill."
+    )
     assert result.explanation.source == "template"
 
 

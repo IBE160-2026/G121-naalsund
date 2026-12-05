@@ -181,8 +181,9 @@ coach:
       I found {fault_label}, {band_phrase}. The likely cause is {cause}, which shows up as this:
       {mechanism}. I measured {display} ({evidence_id}). Practise the {drill_name}, and do the
       {mobility_name} to free up the movement.
+    # Names no fault (AD-19, FR-14); the UI lists what was checked ("Also checked", Story 4.9).
     no_fault: >-
-      No verified fault found. I checked {checked_faults}, and none of them went past my limit in this clip.
+      No verified fault found. None of my three rules fired. That's a real answer, so I won't invent a drill.
   mock_answers:
     "How do I know the drill is working?": >-
       Film the same swing again after a few sessions of the {drill_name} and compare the
