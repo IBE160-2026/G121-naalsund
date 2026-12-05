@@ -13,11 +13,13 @@ import type { components } from "./schema";
 
 export type AnalysisResult = components["schemas"]["AnalysisResult"];
 export type AnalysisView = components["schemas"]["AnalysisView"];
+export type ChainLink = components["schemas"]["ChainLink"];
 export type ClipCheck = components["schemas"]["ClipCheck"];
 export type ClipUploadOut = components["schemas"]["UploadOut"];
 export type ConfigOut = components["schemas"]["ConfigOut"];
 export type ConsentOut = components["schemas"]["ConsentOut"];
 export type EvidenceItem = components["schemas"]["EvidenceItem"];
+export type Exercise = components["schemas"]["Exercise"];
 export type Explanation = components["schemas"]["Explanation"];
 export type FaultItem = components["schemas"]["FaultItem"];
 export type FilmBetter = components["schemas"]["FilmBetter"];

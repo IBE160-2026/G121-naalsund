@@ -1193,6 +1193,20 @@ describe("SwingThread result view and citations (Stories 4.6, 4.7)", () => {
     expect(pin.getAttribute("data-lit")).toBe("true");
   });
 
+  it("a chain pin (Story 4.8) cites its item: the panel item is lit", async () => {
+    const { container } = renderResult(RESULT_FIXTURES.earlyExtension);
+    const view = await findResult(container);
+    const pin = await findButton(view, "[data-slot='chain-link'][data-role='cause'] [data-slot='cite-pin'][data-entry='E3']");
+    expect(pin.getAttribute("aria-label")).toBe(E3);
+    await act(async () => pin.click());
+    expect(aside().querySelector("[data-slot='measurement-card']")!.getAttribute("aria-current")).toBe("true");
+    expect(pin.getAttribute("data-lit")).toBe("true");
+    const frame = await findButton(view, "[data-slot='chain-link'][data-role='fault'] [data-slot='cite-pin'][data-entry='E2']");
+    await act(async () => frame.click());
+    expect(aside().querySelector("[data-entry='E2'][aria-current='true']")).not.toBeNull();
+    expect(frame.getAttribute("data-lit")).toBe("true");
+  });
+
   it("the feel cue's [n] cites the impact key frame", async () => {
     const { container } = renderResult(RESULT_FIXTURES.earlyExtension);
     const view = await findResult(container);

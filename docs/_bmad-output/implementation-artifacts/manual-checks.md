@@ -82,4 +82,8 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 4.7 — Visual sign-off and copy review — compare the verdict card, feel cue and explanation row (screenshots in `screenshots/4-7-read-verdict-feel-cue-full-explanation/`) with `mockups/04-result.svg`; approve the new `lead` lines in `config/rules.yaml` for loss of posture, over the top and sway, and the other [review] Design Notes in the spec (result snapshots lead/feel cue/film-better copy).
 - 4.7 — Remove verification leftovers when no longer needed — test account `d12-47-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`.
 
+- 4.8 — Why and Practise with a screen reader — on `/swing/{id}` the chain links read in order ("Likely cause … Mechanism … Fault · verified"), each pin reads "Evidence n, …", and the drill, mobility exercise and medical notice read in order; tab order follows the reading order.
+- 4.8 — Visual sign-off and copy review — compare the chain card (dashed Likely cause, arrows, legend) and the exercise card with the medical notice (screenshots in `screenshots/4-8-see-why-fault-happens-what-to-practise/`) with `mockups/04-result.svg`; approve the two mockup intro lines ("Here's how it connects, from cause to what you see." / "One drill and one mobility exercise. Nothing else this bucket.") and the other [review] Design Notes in the spec.
+- 4.8 — Remove verification leftovers when no longer needed — test account `d12-48-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`.
+
 ## Blocked

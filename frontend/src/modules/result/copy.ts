@@ -23,4 +23,20 @@ export const RESULT_COPY = {
   guideHref: (slug: string) => `/guide/${slug}`,
   /** The no-fault answer (the same words as the upload slice's `OUTCOME_COPY.announce.noFault`, without the full stop); Story 4.9 extends it. */
   noFault: "No verified fault found",
+  // Story 4.8: the fault chain and the exercise card (mockup 04 coach lines; DESIGN.md Fault chain,
+  // Exercise card). The medical notice is never here: it comes from the result (`mobility.notice`).
+  whyLabel: (fault: string) => `Why · ${fault}`,
+  whyIntro: "Here's how it connects, from cause to what you see.",
+  chainRole: {
+    cause: "Likely cause",
+    mechanism: "Mechanism",
+    fault: "Fault · verified",
+  },
+  chainLegend: "Dashed = inferred from a pointer, not measured directly.",
+  practiseLabel: (fault: string) => `Practise · ${fault}`,
+  /** One verified fault: the whole line; several: without "Nothing else this bucket." */
+  practiseIntro: (several: boolean) =>
+    several ? "One drill and one mobility exercise." : "One drill and one mobility exercise. Nothing else this bucket.",
+  drillFor: (fault: string) => `Drill · for ${fault}`,
+  mobilityFor: "Mobility · for the likely cause",
 } as const;

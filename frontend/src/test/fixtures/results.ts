@@ -375,6 +375,19 @@ export const lowBand = resultView({
   ],
 });
 
+/** Early extension verified, its mobility exercise without `notice` (a malformed or very old result, Story 4.8). */
+export const mobilityNoNotice = resultView({
+  id: "fx-no-notice",
+  fps: 120,
+  bands: ALL_HIGH,
+  faults: [
+    { ...fault("early_extension", "verified", "high"), mobility: { name: "Hip hinge", dose: "2 × 8", instructions: ["Hinge."], notice: null } },
+    ABSENT("loss_of_posture"),
+    ABSENT("over_the_top"),
+  ],
+  mainFinding: "early_extension",
+});
+
 export const RESULT_FIXTURES = {
   earlyExtension,
   possibleFault,
@@ -386,4 +399,5 @@ export const RESULT_FIXTURES = {
   twoVerifiedOutOfOrder,
   twoVerifiedTie,
   lowBand,
+  mobilityNoNotice,
 } as const;

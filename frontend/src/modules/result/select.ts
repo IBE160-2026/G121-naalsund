@@ -1,7 +1,7 @@
 // Pure selection for the result view (Story 4.7): ordering, the verdict card's value parts, the feel
 // cue's impact frame and the low band's film-better line. Nothing is formatted, computed or
 // renumbered here: every string is the engine's, and pin numbers come from the `E<n>` IDs.
-import type { AnalysisResult, EvidenceItem, FaultItem, FilmBetter } from "@/shared/api";
+import type { AnalysisResult, ChainLink, EvidenceItem, Exercise, FaultItem, FilmBetter } from "@/shared/api";
 import { type ConfidenceLevel, pinNumber } from "@/shared/evidence";
 
 import { RESULT_COPY as COPY } from "./copy";
@@ -72,4 +72,42 @@ export function lowerFirst(text: string): string {
 export function filmBetterOf(result: AnalysisResult, fault: FaultItem): FilmBetter | null {
   if (fault.band !== "low") return null;
   return result.film_better[0] ?? null;
+}
+
+// --------------------------------------------------------------------------- Story 4.8: chain and exercises
+
+export type ChainRole = ChainLink["role"];
+
+const ROLE_ORDER: readonly ChainRole[] = ["cause", "mechanism", "fault"];
+
+/** The fault's chain links in cause → mechanism → fault order; links with an unknown/missing role are skipped. */
+export function chainLinksOf(fault: FaultItem): ChainLink[] {
+  const links = fault.chain ?? [];
+  return ROLE_ORDER.flatMap((role) => links.filter((link) => link?.role === role));
+}
+
+/** What every chain link shows of the deciding measurement (the engine gives no per-link measurement). */
+export type ChainValue = {
+  /** `ruler.value_display`, else the full `display`; null when the measurement is missing. */
+  value: string | null;
+  /** The measurement's band, else the fault's; null when neither. */
+  band: ConfidenceLevel | null;
+};
+
+export function chainValueOf(result: AnalysisResult, fault: FaultItem): ChainValue {
+  const measurement = (result.measurements ?? []).find((m) => m.key === fault.deciding_measurement);
+  const ruler = measurement?.ruler ?? null;
+  return {
+    value: measurement ? (ruler ? ruler.value_display : measurement.display) : null,
+    band: measurement?.band ?? fault.band ?? null,
+  };
+}
+
+/** The exercises the Practise section shows: a mobility exercise without its notice is never shown. */
+export function exercisesOf(fault: FaultItem): { drill: Exercise | null; mobility: Exercise | null } {
+  const mobility = fault.mobility ?? null;
+  return {
+    drill: fault.drill ?? null,
+    mobility: mobility && mobility.notice?.trim() ? mobility : null,
+  };
 }
