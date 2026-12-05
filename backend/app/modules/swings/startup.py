@@ -11,7 +11,9 @@ It walks only `DATA_DIR/users/` and `DATA_DIR/tmp/`, never `DATA_DIR/system/`:
 A failed delete is logged and skipped; the next start tries again.
 
 Then `fail_running_analyses` (Story 3.4) turns the `running` rows a stopped process left behind into
-`failed` / `restart`, before the worker starts.
+`failed` / `restart`, before the worker starts. Then `transcode_pending_playback` (Story 5.1) makes the
+playback copy of every clip still `pending` whose analysis is not `queued`/`running` (or that has
+none), before the worker claims its first job.
 """
 
 import logging
@@ -21,6 +23,7 @@ from uuid import UUID
 from app.core.db import get_sessionmaker, utcnow
 from app.core.files import FileStore, get_file_store
 from app.modules.swings import repo_system
+from app.modules.swings.library import playback
 from app.modules.swings.models import AnalysisError
 
 log = logging.getLogger("app.swings")
@@ -109,3 +112,30 @@ async def fail_running_analyses() -> int:
         except OSError as exc:
             log.warning("event=analysis_cleanup outcome=failed analysis_id=%s exc=%s", analysis_id, type(exc).__name__)
     return len(failed)
+
+
+async def transcode_pending_playback() -> int:
+    """Transcode every clip left `pending` with no active analysis, oldest first (Story 5.1).
+
+    The list is read in an own session; each clip goes through the one transcode path
+    (`library.playback.transcode_clip`). A failing clip is logged with its ID and the next continues.
+    Returns how many clips were handled.
+    """
+    sessionmaker = get_sessionmaker()
+    async with sessionmaker() as session:
+        pending = await repo_system.list_pending_playback(session)
+    store = get_file_store()
+    for item in pending:
+        try:
+            await playback.transcode_clip(
+                sessionmaker, store, user_id=item.user_id, clip_id=item.clip_id, analysis_id=item.analysis_id
+            )
+        except Exception as exc:  # noqa: BLE001 - one clip never stops the catch-up
+            log.warning(
+                "event=playback_catchup outcome=failed clip_id=%s analysis_id=%s exc=%s",
+                item.clip_id,
+                item.analysis_id or "none",
+                type(exc).__name__,
+            )
+    log.info("event=playback_catchup outcome=done clips=%d", len(pending))
+    return len(pending)

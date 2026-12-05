@@ -559,7 +559,10 @@
           "clip_too_long",
           "upload_too_large",
           "result_outdated",
-          "retry_not_allowed"
+          "retry_not_allowed",
+          "playback_not_ready",
+          "playback_unavailable",
+          "range_not_satisfiable"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -1796,7 +1799,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
           },
           "422": {
             "content": {
@@ -1974,7 +1977,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
           },
           "422": {
             "content": {
@@ -2160,7 +2163,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
           },
           "422": {
             "content": {
@@ -2260,7 +2263,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
           },
           "413": {
             "content": {
@@ -2306,6 +2309,209 @@
         "summary": "Upload Clip",
         "tags": [
           "swings"
+        ]
+      }
+    },
+    "/api/clips/{clip_id}/thumb": {
+      "get": {
+        "description": "The player's clip thumbnail.",
+        "operationId": "get_clip_thumb",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Clip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The clip's thumbnail JPEG (320 px wide, upright, never cropped)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found (`not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          }
+        },
+        "summary": "Get Clip Thumb",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/clips/{clip_id}/video": {
+      "get": {
+        "description": "The player's clip as H.264 video (or the H.264 original); a single `Range` gives `206`.",
+        "operationId": "get_clip_video",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Clip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "video/quicktime": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The whole playback video"
+          },
+          "206": {
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "video/quicktime": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "One byte range of the playback video (`Range: bytes=…`)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found (`not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
+          },
+          "416": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Range not satisfiable (`range_not_satisfiable`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          }
+        },
+        "summary": "Get Clip Video",
+        "tags": [
+          "library"
         ]
       }
     },

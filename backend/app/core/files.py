@@ -2,10 +2,12 @@
 
 Paths are built from UUIDs and a validated extension only, never from a client file name:
 
-- clip: `users/{user_id}/clips/{clip_id}/original.{mp4|mov}`
+- clip: `users/{user_id}/clips/{clip_id}/original.{mp4|mov}`, its playback copy `playback.mp4` and
+  thumbnail `thumb.jpg`
 - temp upload: `tmp/uploads/{uuid4}.part`
 - analysis: `users/{user_id}/analyses/{analysis_id}/`, key frames in its `keyframes/{event}.jpg`
 - engine scratch: `tmp/{analysis_id}/`
+- playback transcode scratch: `tmp/playback/{clip_id}/`
 
 FileStore only ever touches `DATA_DIR/users/` and `DATA_DIR/tmp/`; `DATA_DIR/system/` (the JWT
 secret) is out of its reach. It is the mechanism only: the `swings` slice decides what to write
@@ -53,6 +55,14 @@ class FileStore:
             raise ValueError("clip extension must be mp4 or mov (lowercase)")
         return self.clip_dir(user_id, clip_id) / f"original.{ext}"
 
+    def clip_playback(self, user_id: UUID, clip_id: UUID) -> Path:
+        """The clip's H.264 playback copy `playback.mp4`."""
+        return self.clip_dir(user_id, clip_id) / "playback.mp4"
+
+    def clip_thumb(self, user_id: UUID, clip_id: UUID) -> Path:
+        """The clip's thumbnail `thumb.jpg`."""
+        return self.clip_dir(user_id, clip_id) / "thumb.jpg"
+
     def analysis_dir(self, user_id: UUID, analysis_id: UUID) -> Path:
         return self.user_dir(user_id) / "analyses" / str(_uuid(analysis_id))
 
@@ -70,6 +80,10 @@ class FileStore:
     def scratch_dir(self, analysis_id: UUID) -> Path:
         """The engine's scratch folder `tmp/{analysis_id}/` (its `out_dir`)."""
         return self.tmp_root / str(_uuid(analysis_id))
+
+    def playback_scratch(self, clip_id: UUID) -> Path:
+        """The playback transcode's scratch folder `tmp/playback/{clip_id}/`."""
+        return self.tmp_root / "playback" / str(_uuid(clip_id))
 
     def new_upload_temp(self) -> Path:
         """A fresh, not yet existing temp path `tmp/uploads/{uuid4}.part` (its folder is created)."""

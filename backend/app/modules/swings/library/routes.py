@@ -1,0 +1,79 @@
+"""Clip media routes: `GET /api/clips/{clip_id}/video` (HTTP Range) and `GET /api/clips/{clip_id}/thumb`.
+
+Cookie auth, so a plain `<video>` / `<img>` works; owner only (another player's clip is `404`).
+"""
+
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import Response, StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import CurrentUser
+from app.core.db import get_session
+from app.core.errors import error_responses
+from app.modules.swings.library import service
+
+router = APIRouter(prefix="/api", tags=["library"])
+
+# The file can be rewritten (a transcode after the fallback), so the browser must revalidate;
+# private: never a shared cache.
+CACHE_CONTROL = "private, no-cache"
+_BINARY = {"schema": {"type": "string", "format": "binary"}}
+_VIDEO_CONTENT: dict[str, Any] = {"video/mp4": _BINARY, "video/quicktime": _BINARY}
+
+
+@router.get(
+    "/clips/{clip_id}/video",
+    response_class=Response,
+    responses={
+        200: {"description": "The whole playback video", "content": _VIDEO_CONTENT},
+        206: {"description": "One byte range of the playback video (`Range: bytes=…`)", "content": _VIDEO_CONTENT},
+        **error_responses(401, 404, 409, 416, 422, 500),
+    },
+    operation_id="get_clip_video",
+)
+async def get_clip_video(
+    clip_id: UUID,
+    request: Request,
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    """The player's clip as H.264 video (or the H.264 original); a single `Range` gives `206`."""
+    path, media_type = await service.video_file(session, user_id=user.id, clip_id=clip_id)
+    # The database is done with: give the connection back before a long stream starts.
+    await session.close()
+    body = service.open_video(path, request.headers.get("range"))
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": CACHE_CONTROL,
+        "Content-Length": str(body.length),
+    }
+    if body.partial:
+        headers["Content-Range"] = f"bytes {body.start}-{body.end}/{body.size}"
+    return StreamingResponse(
+        body.chunks(), status_code=206 if body.partial else 200, media_type=media_type, headers=headers
+    )
+
+
+@router.get(
+    "/clips/{clip_id}/thumb",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The clip's thumbnail JPEG (320 px wide, upright, never cropped)",
+            "content": {"image/jpeg": _BINARY},
+        },
+        **error_responses(401, 404, 409, 422, 500),
+    },
+    operation_id="get_clip_thumb",
+)
+async def get_clip_thumb(
+    clip_id: UUID,
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    """The player's clip thumbnail."""
+    jpeg = await service.thumb_bytes(session, user_id=user.id, clip_id=clip_id)
+    return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": CACHE_CONTROL})

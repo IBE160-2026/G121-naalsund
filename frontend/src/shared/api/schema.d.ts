@@ -129,6 +129,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips/{clip_id}/thumb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Clip Thumb
+         * @description The player's clip thumbnail.
+         */
+        get: operations["get_clip_thumb"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Clip Video
+         * @description The player's clip as H.264 video (or the H.264 original); a single `Range` gives `206`.
+         */
+        get: operations["get_clip_video"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/config": {
         parameters: {
             query?: never;
@@ -371,7 +411,7 @@ export interface components {
          * @description The one list of error codes the API may emit.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing" | "email_invalid" | "password_invalid" | "consent_required" | "consent_outdated" | "email_taken" | "invalid_credentials" | "not_authenticated" | "session_invalid" | "library_full" | "unsupported_format" | "no_video_stream" | "clip_too_long" | "upload_too_large" | "result_outdated" | "retry_not_allowed";
+        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing" | "email_invalid" | "password_invalid" | "consent_required" | "consent_outdated" | "email_taken" | "invalid_credentials" | "not_authenticated" | "session_invalid" | "library_full" | "unsupported_format" | "no_video_stream" | "clip_too_long" | "upload_too_large" | "result_outdated" | "retry_not_allowed" | "playback_not_ready" | "playback_unavailable" | "range_not_satisfiable";
         /**
          * ErrorResponse
          * @description The error envelope: `{"error": {"code", "message"}}`.
@@ -852,7 +892,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -987,7 +1027,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1152,7 +1192,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1233,7 +1273,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1253,6 +1293,160 @@ export interface operations {
             };
             /** @description Unsupported format (`unsupported_format`) */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_clip_thumb: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The clip's thumbnail JPEG (320 px wide, upright, never cropped) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (`not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_clip_video: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole playback video */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
+                    "video/quicktime": string;
+                };
+            };
+            /** @description One byte range of the playback video (`Range: bytes=…`) */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
+                    "video/quicktime": string;
+                };
+            };
+            /** @description Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (`not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Range not satisfiable (`range_not_satisfiable`) */
+            416: {
                 headers: {
                     [name: string]: unknown;
                 };

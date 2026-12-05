@@ -17,7 +17,7 @@ from uuid import UUID
 import pytest
 from aicoach_engine import AnalysisResult
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete
 
 from app.core import db, security
@@ -73,6 +73,8 @@ async def make_worker(
     # The lifespan registered the coach writer (Story 4.3); these tests start from the swings
     # template default and register their own writer where they need one.
     monkeypatch.setattr(swings_service, "_explanation_writer", None)
+    # It also registered the playback transcode (Story 5.1, own tests in test_playback.py).
+    monkeypatch.setattr(swings_service, "_after_terminal_hooks", [])
     workers: list[AnalysisWorker] = []
 
     def make(engine_fn: Callable[..., AnalysisResult], *, analysis_timeout: float | None = None) -> AnalysisWorker:
@@ -527,21 +529,93 @@ async def test_the_lifespan_fails_running_rows_after_the_sweep_then_starts_the_w
         order.append("fail_running")
         return 0
 
+    async def catch_up() -> int:
+        order.append("catch_up")
+        return 0
+
     monkeypatch.setattr(main.swings_startup, "run_startup_sweep", sweep)
     monkeypatch.setattr(main.swings_startup, "fail_running_analyses", fail_running)
+    monkeypatch.setattr(main.swings_startup, "transcode_pending_playback", catch_up)
     monkeypatch.setattr(worker_module.AnalysisWorker, "start", start)
     monkeypatch.setattr(worker_module.AnalysisWorker, "stop", stop)
 
     app = main.create_app(start_worker=True)
     async with app.router.lifespan_context(app):
-        assert order == ["sweep", "fail_running", "start"]
-    assert order == ["sweep", "fail_running", "start", "stop"]
+        # The catch-up and the start run in a background task, so requests are served meanwhile.
+        for _ in range(100):
+            if "start" in order:
+                break
+            await asyncio.sleep(0.01)
+        assert order == ["sweep", "fail_running", "catch_up", "start"]
+    assert order == ["sweep", "fail_running", "catch_up", "start", "stop"]
 
     order.clear()
     app = main.create_app(start_worker=False)
     async with app.router.lifespan_context(app):
-        pass
+        await asyncio.sleep(0.05)
     assert order == ["sweep", "fail_running"]
+
+
+async def test_the_lifespan_serves_requests_during_the_catch_up_and_cancels_it_on_shutdown(
+    app_env: None, database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import main
+    from app.modules.swings.analysis import worker as worker_module
+
+    started: list[str] = []
+    cancelled = asyncio.Event()
+
+    async def catch_up() -> int:
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return 0
+
+    def start(self: AnalysisWorker) -> None:
+        started.append("start")
+
+    monkeypatch.setattr(main.swings_startup, "transcode_pending_playback", catch_up)
+    monkeypatch.setattr(worker_module.AnalysisWorker, "start", start)
+
+    app = main.create_app(start_worker=True)
+    async with app.router.lifespan_context(app):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            assert (await client.get("/api/health")).status_code == 200
+    assert cancelled.is_set()
+    assert started == []
+
+
+async def test_the_worker_starts_even_when_the_catch_up_raises(
+    app_env: None, database_url: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from app import main
+    from app.modules.swings.analysis import worker as worker_module
+
+    started: list[str] = []
+
+    async def catch_up() -> int:
+        raise RuntimeError("boom")
+
+    def start(self: AnalysisWorker) -> None:
+        started.append("start")
+
+    async def stop(self: AnalysisWorker) -> None:
+        pass
+
+    monkeypatch.setattr(main.swings_startup, "transcode_pending_playback", catch_up)
+    monkeypatch.setattr(worker_module.AnalysisWorker, "start", start)
+    monkeypatch.setattr(worker_module.AnalysisWorker, "stop", stop)
+
+    app = main.create_app(start_worker=True)
+    async with app.router.lifespan_context(app):
+        for _ in range(100):
+            if started:
+                break
+            await asyncio.sleep(0.01)
+    assert started == ["start"]
+    assert "event=playback_catchup outcome=failed exc=RuntimeError" in caplog.text
 
 
 def test_initial_progress_has_no_fps_yet() -> None:

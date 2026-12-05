@@ -43,6 +43,9 @@ class ErrorCode(StrEnum):
     UPLOAD_TOO_LARGE = "upload_too_large"
     RESULT_OUTDATED = "result_outdated"
     RETRY_NOT_ALLOWED = "retry_not_allowed"
+    PLAYBACK_NOT_READY = "playback_not_ready"
+    PLAYBACK_UNAVAILABLE = "playback_unavailable"
+    RANGE_NOT_SATISFIABLE = "range_not_satisfiable"
 
 
 class ErrorBody(BaseModel):
@@ -93,6 +96,9 @@ MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.UPLOAD_TOO_LARGE: "That file is over 300 MB. Trim it and send it again.",
     ErrorCode.RESULT_OUTDATED: "This result was made by an older version of AIcoach and can't be shown.",
     ErrorCode.RETRY_NOT_ALLOWED: "This analysis can't be run again. Send the clip as a new swing.",
+    ErrorCode.PLAYBACK_NOT_READY: "This clip is still being prepared for playback.",
+    ErrorCode.PLAYBACK_UNAVAILABLE: "This clip can't be played back.",
+    ErrorCode.RANGE_NOT_SATISFIABLE: "The requested byte range is outside the file.",
 }
 
 
@@ -189,9 +195,13 @@ ERROR_RESPONSES: dict[int, dict[str, Any]] = {
     403: _response("CSRF header missing (`csrf_header_missing`)"),
     404: _response("Not found (`not_found`)"),
     405: _response("Method not allowed (`method_not_allowed`)"),
-    409: _response("Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`)"),
+    409: _response(
+        "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, "
+        "`playback_unavailable`)"
+    ),
     413: _response("Upload too large (`upload_too_large`)"),
     415: _response("Unsupported format (`unsupported_format`)"),
+    416: _response("Range not satisfiable (`range_not_satisfiable`)"),
     422: _response(
         "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, "
         "`consent_outdated`, `no_video_stream`, `clip_too_long`)"

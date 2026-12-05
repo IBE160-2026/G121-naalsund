@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import Uuid, column, null, select, table, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.swings.models import Analysis, AnalysisError, AnalysisStatus, Clip
+from app.modules.swings.models import Analysis, AnalysisError, AnalysisStatus, Clip, ClipPlayback
 
 # The `users` table by name only: a slice never imports another slice's models.
 _users = table("users", column("id", Uuid()))
@@ -146,3 +146,30 @@ async def fail_running_on_startup(session: AsyncSession, now: datetime) -> list[
         if ((await session.execute(stmt)).rowcount or 0) > 0:  # type: ignore[attr-defined]
             changed.append((analysis_id, stopped))
     return changed
+
+
+class PendingPlayback(NamedTuple):
+    """A clip still waiting for its playback copy: its player and its analysis (None once deleted)."""
+
+    clip_id: UUID
+    user_id: UUID
+    analysis_id: UUID | None
+
+
+async def list_pending_playback(session: AsyncSession) -> list[PendingPlayback]:
+    """Every `pending` clip whose analysis is not `queued`/`running` (or that has none), oldest first.
+
+    For the startup catch-up only: the clips the worker's after-terminal hook missed (a stop between
+    the terminal write and the transcode, or clips from before Story 5.1).
+    """
+    active = (AnalysisStatus.QUEUED.value, AnalysisStatus.RUNNING.value)
+    stmt = (
+        select(Clip.id, Clip.user_id, Analysis.id)
+        .outerjoin(Analysis, Analysis.clip_id == Clip.id)
+        .where(
+            Clip.playback_state == ClipPlayback.PENDING.value,
+            (Analysis.id.is_(None)) | (Analysis.status.not_in(active)),
+        )
+        .order_by(Clip.created_at, Clip.id)
+    )
+    return [PendingPlayback(clip_id=row[0], user_id=row[1], analysis_id=row[2]) for row in (await session.execute(stmt)).all()]

@@ -111,3 +111,21 @@ async def reset_for_retry(session: AsyncSession, *, user_id: UUID, analysis_id: 
         .execution_options(synchronize_session=False)
     )
     return ((await session.execute(stmt)).rowcount or 0) > 0  # type: ignore[attr-defined]
+
+
+async def get_clip(session: AsyncSession, *, user_id: UUID, clip_id: UUID) -> Clip | None:
+    """The player's clip, else None (unknown or another player's)."""
+    stmt = select(Clip).where(Clip.id == clip_id, Clip.user_id == user_id)
+    return (await session.execute(stmt)).scalar_one_or_none()
+
+
+async def set_playback_state(session: AsyncSession, *, user_id: UUID, clip_id: UUID, state: ClipPlayback) -> bool:
+    """Set the player's clip `playback_state` in one conditional UPDATE; False when no row matched
+    (the clip is gone or not theirs). The caller commits."""
+    stmt = (
+        update(Clip)
+        .where(Clip.id == clip_id, Clip.user_id == user_id)
+        .values(playback_state=state.value)
+        .execution_options(synchronize_session=False)
+    )
+    return ((await session.execute(stmt)).rowcount or 0) > 0  # type: ignore[attr-defined]

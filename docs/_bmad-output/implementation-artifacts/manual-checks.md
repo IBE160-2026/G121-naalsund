@@ -101,4 +101,9 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 4.11 — Visual sign-off — compare the phone verdict card (thumbnails beside the fault and value at 390px, wrapping under the value at 320px), the Next row and the phone section order (screenshots in `screenshots/4-11-read-result-phone-narrow-laptop/`) with `mockups/03-upload-mobile.svg`; approve the [review] choices: explanation row right after the Next row, chips following the phone order, thumbnails wrapping at 320px.
 - 4.11 — Remove verification leftovers when no longer needed — test account `d12-411-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR` in the session scratchpad.
 
+- 5.1 — Clip playback on a real phone — once Story 5.4's clip page exists, play a sent iPhone (HEVC) clip on iOS Safari and Android Chrome on the same Wi-Fi: it starts, seeks and plays upright (the endpoint `/api/clips/{id}/video` serves an H.264 copy, ≤1920 px, ≤60 fps, with Range support).
+- 5.1 — Transcode time of a full 15 s 4K 120 fps HEVC clip — send one and check the backend log shows `event=playback_transcode outcome=ready` (not `failed … exit=timeout`); only a 1.7 s clip was measured (≈12 s).
+- 5.1 — Dev database clips after the first real start — the 28 older dev clips were set back to `pending` after the D12 run (their originals were not in the scratch `DATA_DIR`); on the next start with the real `DATA_DIR` the catch-up transcodes them before the worker claims new jobs.
+- 5.1 — Remove verification leftovers when no longer needed — test account `d12-51-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR` in the session scratchpad.
+
 ## Blocked

@@ -24,6 +24,8 @@ from app.modules.identity.routes import router as identity_router
 from app.modules.swings import startup as swings_startup
 from app.modules.swings.analysis import worker as analysis_worker
 from app.modules.swings.analysis.routes import router as analysis_router
+from app.modules.swings.library import playback as swings_playback
+from app.modules.swings.library.routes import router as library_router
 from app.modules.swings.upload.routes import router as upload_router
 from app.modules.system.routes import router as system_router
 
@@ -39,6 +41,17 @@ def run_migrations() -> None:
     command.upgrade(cfg, "head")
 
 
+async def _catch_up_then_start(worker: analysis_worker.AnalysisWorker) -> None:
+    """The startup playback catch-up, then the worker's first claim (it never fails the start)."""
+    try:
+        await swings_startup.transcode_pending_playback()
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - the worker starts anyway
+        log.error("event=playback_catchup outcome=failed exc=%s", type(exc).__name__)
+    worker.start()
+
+
 def make_lifespan(*, start_worker: bool) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -50,6 +63,8 @@ def make_lifespan(*, start_worker: bool) -> Callable[[FastAPI], AbstractAsyncCon
         # The coach's grounded explanation writer replaces the template-only writer (Story 4.3); it
         # never raises because a key or model is missing (then it falls back to the template).
         coach_explanation.register_coach_explanation_writer(get_settings(), rules)
+        # The playback transcode runs after every terminal write (Story 5.1); registered once.
+        swings_playback.register_playback_hook()
         log.info("event=migrations_start")
         await asyncio.to_thread(run_migrations)
         log.info("event=migrations_done")
@@ -58,14 +73,20 @@ def make_lifespan(*, start_worker: bool) -> Callable[[FastAPI], AbstractAsyncCon
         # Then the jobs a stopped process left `running` become `failed`/`restart`, before the worker
         # starts, so none of this process's jobs is touched (AR-16). Runs without the worker too.
         await swings_startup.fail_running_analyses()
-        # Then the one analysis worker (AR-16); API tests run without it.
+        # Then the one analysis worker (AR-16); API tests run without it. In a background task, the
+        # clips left `pending` get their playback copy first, then the worker starts (Story 5.1), so
+        # requests are served during a long catch-up.
         worker = None
+        starter: asyncio.Task[None] | None = None
         if start_worker:
             worker = analysis_worker.AnalysisWorker(get_sessionmaker(), get_file_store(), rules)
-            worker.start()
+            starter = asyncio.create_task(_catch_up_then_start(worker), name="playback-catchup")
         try:
             yield
         finally:
+            if starter is not None:
+                starter.cancel()
+                await asyncio.gather(starter, return_exceptions=True)
             if worker is not None:
                 await worker.stop()
             await dispose_engine()
@@ -94,6 +115,7 @@ def create_app(*, start_worker: bool = True) -> FastAPI:
     app.include_router(identity_router)
     app.include_router(upload_router)
     app.include_router(analysis_router)
+    app.include_router(library_router)
     # `app.core.auth.current_user` loads the caller through the identity slice (core never imports it).
     auth.set_user_loader(identity_service.load_user)
     return app

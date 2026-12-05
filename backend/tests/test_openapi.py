@@ -30,7 +30,11 @@ def test_render_is_deterministic() -> None:
 
 
 # Operations whose 2xx body is a file, not JSON (explicit allow-list).
-BINARY_OPERATIONS = {"get_key_frame": "image/jpeg"}
+BINARY_OPERATIONS: dict[str, set[str]] = {
+    "get_key_frame": {"image/jpeg"},
+    "get_clip_video": {"video/mp4", "video/quicktime"},
+    "get_clip_thumb": {"image/jpeg"},
+}
 
 
 def test_every_2xx_response_is_a_named_model() -> None:
@@ -42,8 +46,9 @@ def test_every_2xx_response_is_a_named_model() -> None:
                     continue
                 if operation["operationId"] in BINARY_OPERATIONS:
                     media = BINARY_OPERATIONS[operation["operationId"]]
-                    assert set(response["content"]) == {media}, f"{path}: only {media}"
-                    assert response["content"][media]["schema"] == {"type": "string", "format": "binary"}
+                    assert set(response["content"]) == media, f"{path}: only {media}"
+                    for media_type in media:
+                        assert response["content"][media_type]["schema"] == {"type": "string", "format": "binary"}
                     continue
                 body = response["content"]["application/json"]["schema"]
                 assert "$ref" in body, f"{method.upper()} {path} {status}: use a named response model"
@@ -217,3 +222,25 @@ def test_get_key_frame_is_in_the_contract() -> None:
     for status in ("401", "404", "422", "500"):
         assert responses[status]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
     assert "not_found" in responses["404"]["description"]
+
+
+def test_clip_media_is_in_the_contract() -> None:
+    schema = _schema()
+    binary = {"schema": {"type": "string", "format": "binary"}}
+    video = schema["paths"]["/api/clips/{clip_id}/video"]
+    assert set(video) == {"get"}
+    operation = video["get"]
+    assert operation["operationId"] == "get_clip_video"
+    responses = operation["responses"]
+    assert set(responses) == {"200", "206", "401", "404", "409", "416", "422", "500"}
+    for status in ("200", "206"):
+        assert responses[status]["content"] == {"video/mp4": binary, "video/quicktime": binary}
+    assert "range_not_satisfiable" in responses["416"]["description"]
+    for code in ("playback_not_ready", "playback_unavailable"):
+        assert code in responses["409"]["description"]
+    thumb = schema["paths"]["/api/clips/{clip_id}/thumb"]["get"]
+    assert thumb["operationId"] == "get_clip_thumb"
+    assert set(thumb["responses"]) == {"200", "401", "404", "409", "422", "500"}
+    assert thumb["responses"]["200"]["content"] == {"image/jpeg": binary}
+    codes = set(schema["components"]["schemas"]["ErrorCode"]["enum"])
+    assert codes >= {"playback_not_ready", "playback_unavailable", "range_not_satisfiable"}
