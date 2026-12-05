@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 01:40
-last_updated: 12-05-2026 21:21
+last_updated: 12-05-2026 22:52
 project: AIcoach
 project_key: NOKEY
 tracking_system: file-system
@@ -73,7 +73,7 @@ development_status:
   3-9-try-again-after-an-analysis-fails-on-our-side: done
   epic-3-retrospective: optional
 
-  epic-4: in-progress
+  epic-4: done
   4-1-check-every-coach-text-against-the-analysis: done
   4-2-reach-the-language-model-through-one-gateway-with-mock-mode: done
   4-3-write-the-grounded-explanation-and-observation-when-the-anal: done
@@ -84,7 +84,7 @@ development_status:
   4-8-see-why-the-fault-happens-and-what-to-practise: done
   4-9-see-what-else-was-checked-the-unverified-observation-and-the: done
   4-10-jump-through-a-long-result-and-see-where-the-coach-chat-will: done
-  4-11-read-my-result-on-the-phone-at-the-range-and-on-a-narrow-lap: in-progress
+  4-11-read-my-result-on-the-phone-at-the-range-and-on-a-narrow-lap: done
   epic-4-retrospective: optional
 
   epic-5: backlog
