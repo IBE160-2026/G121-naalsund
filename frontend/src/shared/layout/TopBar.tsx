@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { LibraryStatus } from "./LibraryStatus";
 import { NEW_SWING_HREF } from "./RailContent";
 import { useShellHeader } from "./shellContext";
 import { Wordmark } from "./Wordmark";
@@ -28,8 +29,9 @@ const ICON_BUTTON = "-ml-2 inline-flex size-11 shrink-0 items-center justify-cen
 /**
  * The top bar below 1024px (UX-DR4, UX-DR5): ≡ (or a back chevron when the page declares a back
  * target), then on a phone the page's title (`page-title-mobile`) with its meta under it as plain
- * text, and the right slot. From 768px it shows the wordmark instead of the title, since the page
- * header below is then wide enough.
+ * text and, when the page declares one, its library status (Story 4.11), and the right slot. Title
+ * and meta wrap rather than truncate, so 200% text loses nothing. From 768px it shows the wordmark
+ * instead of the title, since the page header below is then wide enough.
  */
 export function TopBar({ menuOpen, onMenu, right, className }: TopBarProps) {
   const header = useShellHeader();
@@ -59,8 +61,9 @@ export function TopBar({ menuOpen, onMenu, right, className }: TopBarProps) {
       </Link>
       {header ? (
         <div data-slot="top-bar-title" className="flex min-w-0 flex-1 flex-col py-2 md:hidden">
-          <p className="truncate type-page-title-mobile text-ink">{header.title}</p>
-          {header.meta ? <p className="truncate type-meta text-ink-2">{header.meta}</p> : null}
+          <p className="type-page-title-mobile break-words text-ink">{header.title}</p>
+          {header.meta ? <p className="type-meta break-words text-ink-2">{header.meta}</p> : null}
+          {header.library ? <LibraryStatus clipId={header.library.clipId} className="self-start whitespace-normal" /> : null}
         </div>
       ) : (
         <div className="flex-1 md:hidden" />

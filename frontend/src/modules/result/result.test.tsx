@@ -110,8 +110,9 @@ describe("ResultView: one verified fault (high)", () => {
     const rule = value.querySelector<HTMLElement>("[data-slot='verdict-rule']")!;
     expect(rule.textContent).toBe("rule: 9%");
     expect(rule.className).toContain("font-mono");
-    // Only inline elements inside the value button.
+    // Only inline elements inside the value button (no thumbnails on desktop).
     expect(container.querySelectorAll("button div, button p")).toHaveLength(0);
+    expect(card.querySelector("[data-slot='verdict-thumbnails']")).toBeNull();
     expect(Array.from(value.children).every((c) => c.tagName === "SPAN")).toBe(true);
 
     // 3. the feel cue

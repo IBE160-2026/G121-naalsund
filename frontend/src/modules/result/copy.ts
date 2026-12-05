@@ -68,4 +68,11 @@ export const RESULT_COPY = {
   },
   /** "Verdict · {fault}": a chip label (several faults) and every per-fault focus heading. */
   jumpWithFault: (label: string, fault: string) => `${label} · ${fault}`,
+  // Story 4.11: the phone result's row from the feel cue to the exercises (mockup 03, story AC).
+  practiseNext: "Next: what to practise",
+  /** "1 drill · 1 mobility", "2 drills · 2 mobility"; zero parts are dropped ("mobility" is uncountable). */
+  practiseCount: (drills: number, mobility: number) =>
+    [drills > 0 ? `${drills} ${drills === 1 ? "drill" : "drills"}` : null, mobility > 0 ? `${mobility} mobility` : null]
+      .filter((part): part is string => part !== null)
+      .join(" · "),
 } as const;

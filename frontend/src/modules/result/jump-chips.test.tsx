@@ -4,7 +4,7 @@ import { act, cleanup, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AnalysisResult } from "@/shared/api";
-import { EvidenceProvider } from "@/shared/evidence";
+import { EvidenceProvider, MD_QUERY } from "@/shared/evidence";
 import { RESULT_FIXTURES } from "@/test/fixtures/results";
 
 import { JumpChips, ResultView } from ".";
@@ -29,7 +29,8 @@ beforeEach(() => {
   vi.stubGlobal(
     "matchMedia",
     vi.fn((query: string) => ({
-      matches: query.includes("prefers-reduced-motion") ? reduced : false,
+      // A 1024px window: the desktop reading order (the phone order is pinned in phone.test.tsx).
+      matches: query.includes("prefers-reduced-motion") ? reduced : query === MD_QUERY,
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},

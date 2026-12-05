@@ -15,8 +15,11 @@ import {
   leadLine,
   lowerFirst,
   otherFaults,
+  practiseCountOf,
+  verdictFrameKeysOf,
   verifiedFaults,
 } from "./select";
+import { RESULT_COPY } from "./copy";
 
 const result = (name: keyof typeof RESULT_FIXTURES): AnalysisResult => structuredClone(RESULT_FIXTURES[name].result!);
 const fault = (r: AnalysisResult, key: string) => r.faults.find((f) => f.key === key)!;
@@ -229,5 +232,100 @@ describe("jumpId and jumpTargetsOf (Story 4.10)", () => {
     for (const name of Object.keys(RESULT_FIXTURES) as (keyof typeof RESULT_FIXTURES)[]) {
       expect(jumpTargetsOf(result(name)).map((t) => t.label).join(" ")).not.toMatch(/ask/i);
     }
+  });
+});
+
+describe("Story 4.11: phone order, practise count and verdict frames", () => {
+  const names = Object.keys(RESULT_FIXTURES) as (keyof typeof RESULT_FIXTURES)[];
+
+  it("desktop is the default and unchanged", () => {
+    for (const name of names) {
+      expect(jumpTargetsOf(result(name), "desktop")).toEqual(jumpTargetsOf(result(name)));
+    }
+  });
+
+  it("phone over every fixture: the same chips as desktop, ordered Verdicts · Practise · Also checked · Why", () => {
+    const kindRank = (id: string) =>
+      ["jump-verdict", "jump-no-fault", "jump-practise", "jump-also-checked", "jump-why"].findIndex((p) => id.startsWith(p));
+    for (const name of names) {
+      const r = result(name);
+      const phone = jumpTargetsOf(r, "phone");
+      const desktop = jumpTargetsOf(r);
+      expect([...phone].sort((a, b) => a.id.localeCompare(b.id))).toEqual([...desktop].sort((a, b) => a.id.localeCompare(b.id)));
+      const ranks = phone.map((t) => kindRank(t.id));
+      expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+      // Within a kind the faults keep band order.
+      const faultOrder = verifiedFaults(r).map((f) => f.key);
+      for (const kind of ["verdict", "practise", "why"]) {
+        const keys = phone.filter((t) => t.id.startsWith(`jump-${kind}-`)).map((t) => t.id.slice(`jump-${kind}-`.length));
+        expect(keys).toEqual(faultOrder.filter((k) => keys.includes(k)));
+      }
+    }
+  });
+
+  it("phone, one fault: Verdict · Practise · Also checked · Why", () => {
+    expect(jumpTargetsOf(result("earlyExtension"), "phone").map((t) => t.label)).toEqual([
+      "Verdict",
+      "Practise",
+      "Also checked",
+      "Why",
+    ]);
+  });
+
+  it("phone, two faults: both verdicts, both practise, also checked, both why", () => {
+    expect(jumpTargetsOf(result("twoVerifiedFaults"), "phone").map((t) => t.label)).toEqual([
+      "Verdict · Early extension",
+      "Verdict · Loss of posture",
+      "Practise · Early extension",
+      "Practise · Loss of posture",
+      "Also checked",
+      "Why · Early extension",
+      "Why · Loss of posture",
+    ]);
+  });
+
+  it("phone, no fault: one Verdict chip", () => {
+    expect(jumpTargetsOf(result("noFaultNoObservation"), "phone")).toEqual([{ id: "jump-no-fault", label: "Verdict" }]);
+  });
+
+  it("practiseCountOf sums shown drills and mobility exercises over the verified faults", () => {
+    expect(practiseCountOf(result("earlyExtension"))).toEqual({ drills: 1, mobility: 1 });
+    expect(practiseCountOf(result("twoVerifiedFaults"))).toEqual({ drills: 2, mobility: 2 });
+    // A mobility exercise without its notice is not shown, so not counted.
+    expect(practiseCountOf(result("mobilityNoNotice"))).toEqual({ drills: 1, mobility: 0 });
+    expect(practiseCountOf(result("noFaultWithObservation"))).toEqual({ drills: 0, mobility: 0 });
+    // A possible fault's exercises never count.
+    expect(practiseCountOf(result("possibleFault"))).toEqual({ drills: 0, mobility: 0 });
+  });
+
+  it("practiseCount copy: singular/plural drills, uncountable mobility, zero parts dropped", () => {
+    expect(RESULT_COPY.practiseNext).toBe("Next: what to practise");
+    expect(RESULT_COPY.practiseCount(1, 1)).toBe("1 drill · 1 mobility");
+    expect(RESULT_COPY.practiseCount(2, 2)).toBe("2 drills · 2 mobility");
+    expect(RESULT_COPY.practiseCount(1, 0)).toBe("1 drill");
+    expect(RESULT_COPY.practiseCount(0, 2)).toBe("2 mobility");
+  });
+
+  it("verdictFrameKeysOf: the fault's cited key frames in event order, at most two", () => {
+    const r = result("earlyExtension");
+    expect(verdictFrameKeysOf(r, fault(r, "early_extension"))).toEqual(["E1", "E2"]);
+    const two = result("twoVerifiedOutOfOrder");
+    // Over the top cites the top (E7) and impact (E2) frames: event order top, impact.
+    expect(verdictFrameKeysOf(two, fault(two, "over_the_top"))).toEqual(["E7", "E2"]);
+    // Three cited frames: address, top, impact → the first two in event order.
+    const f = fault(r, "early_extension");
+    f.chain = f.chain.map((link) => ({ ...link, evidence_ids: ["E2", "E7", "E1"] }));
+    expect(verdictFrameKeysOf(r, f)).toEqual(["E1", "E7"]);
+  });
+
+  it("verdictFrameKeysOf: none cited → address and impact; missing frames and bad IDs are skipped", () => {
+    const r = result("earlyExtension");
+    const f = fault(r, "early_extension");
+    f.chain = f.chain.map((link) => ({ ...link, evidence_ids: ["E3"] }));
+    expect(verdictFrameKeysOf(r, f)).toEqual(["E1", "E2"]);
+    r.evidence = (r.evidence ?? []).filter((e) => e.id !== "E1");
+    expect(verdictFrameKeysOf(r, f)).toEqual(["E2"]);
+    r.evidence = (r.evidence ?? []).map((e) => (e.id === "E2" ? { ...e, id: "X2" } : e));
+    expect(verdictFrameKeysOf(r, f)).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -10,8 +11,8 @@ import {
   queryKeys,
   setUnauthorizedHandler,
 } from "@/shared/api";
-import { EvidencePanel, EvidenceProvider } from "@/shared/evidence";
-import { ShellHeaderProvider, useShellHeader } from "@/shared/layout";
+import { EvidenceChip, EvidencePanel, EvidenceProvider } from "@/shared/evidence";
+import { AppShell, ShellHeaderProvider, useShellHeader } from "@/shared/layout";
 import { RESULT_FIXTURES } from "@/test/fixtures/results";
 
 import { SwingThread } from ".";
@@ -1297,5 +1298,143 @@ describe("SwingThread jump chips (Story 4.10)", () => {
     fetchMock.mockImplementation(() => new Promise(() => {}));
     const { container } = renderThread();
     expect(container.querySelector("[data-slot='jump-chips']")).toBeNull();
+  });
+});
+
+describe("SwingThread in the app shell by width (Story 4.11)", () => {
+  let width = 390;
+  beforeEach(() => {
+    width = 390;
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => {
+        const min = Number(/min-width:\s*(\d+)px/.exec(query)?.[1] ?? 0);
+        const motion = query.includes("prefers-reduced-motion");
+        return {
+          get matches() {
+            return motion ? false : width >= min;
+          },
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        };
+      }),
+    );
+    if (typeof Element.prototype.scrollIntoView !== "function") Element.prototype.scrollIntoView = () => {};
+  });
+
+  const IN_LIBRARY = { clip_id: "c1", original_filename: "7-iron_dtl.mov", duration_ms: 3800 };
+
+  /** The `(app)` layout's composition: the shell with the phone chip and the Evidence panel. */
+  function renderInShell(fixture: AnalysisView, w: number) {
+    width = w;
+    fallback = () => json({ ...fixture, id: ID });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <EvidenceProvider>
+          <AppShell recentSwings={null} topBarRight={<EvidenceChip className="md:hidden" />} evidence={<EvidencePanel />}>
+            <SwingThread analysisId={ID} />
+          </AppShell>
+        </EvidenceProvider>
+      </QueryClientProvider>,
+    );
+  }
+  const findResult = (container: HTMLElement) =>
+    vi.waitFor(() => {
+      const el = container.querySelector<HTMLElement>("[data-slot='result-view']");
+      if (!el) throw new Error("no result yet");
+      return el;
+    });
+
+  it("390px: the top bar holds title, meta, library status and the chip; the page header is an sr-only h1", async () => {
+    const { container } = renderInShell({ ...RESULT_FIXTURES.earlyExtension, clip: IN_LIBRARY }, 390);
+    const result = await findResult(container);
+    expect(result.getAttribute("data-layout")).toBe("phone");
+    const bar = container.querySelector<HTMLElement>("[data-slot='top-bar']")!;
+    const title = bar.querySelector<HTMLElement>("[data-slot='top-bar-title']")!;
+    const date = container.querySelector("h1")!.textContent!;
+    expect(date).toMatch(/^\w{3} \d{1,2} \w{3} \d{4}$/);
+    expect(title.children[0].textContent).toBe(date);
+    expect(title.children[1].textContent).toMatch(/^Analysed in /);
+    const library = title.children[2];
+    expect(library.getAttribute("data-slot")).toBe("library-status");
+    expect(library.textContent).toBe("In your swing library ›");
+    expect(library.getAttribute("href")).toBe("/library/c1");
+    expect(bar.querySelector("[data-slot='top-bar-right'] [data-slot='evidence-chip']")!.textContent).toMatch(/^Evidence · \d+$/);
+    expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
+
+    const header = container.querySelector<HTMLElement>("[data-slot='page-header']")!;
+    expect(header.getAttribute("data-compact")).toBe("phone");
+    const h1 = within(header).getByRole("heading", { level: 1 });
+    expect(h1.textContent).toBe(date);
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+    expect(h1.className).toContain("max-md:sr-only");
+    // The header's own library link and chip are not rendered below md (display: none there).
+    const action = header.querySelector<HTMLElement>("[data-slot='page-header-action']")!;
+    expect(action.className).toContain("max-md:hidden");
+    expect(action.querySelector("[data-slot='library-status']")).not.toBeNull();
+    expect(action.querySelector("[data-slot='evidence-chip']")!.className).toContain("hidden");
+  });
+
+  it("390px: a deleted clip reads 'Clip deleted' in the top bar", async () => {
+    const { container } = renderInShell(RESULT_FIXTURES.earlyExtension, 390);
+    await findResult(container);
+    expect(container.querySelector("[data-slot='top-bar-title'] [data-slot='library-status']")!.textContent).toBe("Clip deleted");
+  });
+
+  it("390px: while the analysis runs the top bar has no library status", async () => {
+    const { container } = renderInShell(POSE_DONE, 390);
+    await vi.waitFor(() => {
+      if (!container.querySelector("[data-slot='swing-thread']")) throw new Error("no thread yet");
+    });
+    expect(container.querySelector("[data-slot='top-bar-title']")).not.toBeNull();
+    expect(container.querySelector("[data-slot='library-status']")).toBeNull();
+  });
+
+  it("390px: the verdict thumbnails open the frame sheet; the chip opens the tray", async () => {
+    const user = userEvent.setup();
+    const { container } = renderInShell({ ...RESULT_FIXTURES.earlyExtension, clip: IN_LIBRARY }, 390);
+    const result = await findResult(container);
+    const thumbs = await vi.waitFor(() => {
+      const found = Array.from(result.querySelectorAll<HTMLElement>("[data-slot='verdict-thumbnails'] [data-slot='evidence-entry']"));
+      if (found.length < 2) throw new Error("no thumbnails yet");
+      return found;
+    });
+    expect(thumbs.map((t) => t.getAttribute("data-entry"))).toEqual(["E1", "E2"]);
+    await user.click(thumbs[1]);
+    const sheet = await screen.findByRole("dialog", { name: "Impact frame" });
+    expect(sheet).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => {
+      if (screen.queryByRole("dialog")) throw new Error("sheet still open");
+    });
+    await user.click(container.querySelector<HTMLElement>("[data-slot='top-bar-right'] [data-slot='evidence-chip']")!);
+    const tray = await screen.findByRole("dialog", { name: "Evidence · pinned live" });
+    expect(tray.querySelector("[data-slot='sheet-handle']")).not.toBeNull();
+    expect(tray.querySelector("[data-slot='evidence-tray-row']")).not.toBeNull();
+  });
+
+  it.each([1200, 900])("%ipx: the header chip sits before the library status and opens the drawer", async (w) => {
+    const user = userEvent.setup();
+    const { container } = renderInShell({ ...RESULT_FIXTURES.earlyExtension, clip: IN_LIBRARY }, w);
+    const result = await findResult(container);
+    expect(result.getAttribute("data-layout")).toBeNull();
+    const action = container.querySelector<HTMLElement>("[data-slot='page-header-action']")!;
+    const chip = action.querySelector<HTMLElement>("[data-slot='evidence-chip']")!;
+    const library = action.querySelector<HTMLElement>("[data-slot='library-status']")!;
+    expect(chip.compareDocumentPosition(library) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chip.className).toContain("md:max-[1344px]:inline-flex");
+    // No panel column below 1344px.
+    expect(container.querySelector("aside[data-slot='evidence']")).toBeNull();
+    await user.click(chip);
+    const drawer = await screen.findByRole("dialog", { name: /Evidence/ });
+    expect(drawer.getAttribute("data-slot")).toBe("evidence-drawer");
+    expect(drawer.className).toContain("w-evidence-width");
+    expect(document.querySelector("[data-slot='evidence-scrim']")).not.toBeNull();
+    // ≡ top bar and the rail swap at 1024px; the thread is at most 640px wide.
+    expect(container.querySelector("[data-slot='top-bar']")!.className).toContain("lg:hidden");
+    expect(container.querySelector("[data-slot='rail']")!.className).toContain("lg:block");
+    expect(container.querySelector("[data-slot='thread']")!.className).toContain("max-w-thread-width");
   });
 });

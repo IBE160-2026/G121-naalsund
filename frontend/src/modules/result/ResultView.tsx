@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import type { ReactElement } from "react";
 
 import type { AnalysisResult } from "@/shared/api";
 
@@ -10,8 +10,10 @@ import { PractiseSection } from "./ExerciseCard";
 import { ExplanationRow } from "./ExplanationRow";
 import { NoFaultMessage } from "./NoFaultMessage";
 import { ObservationCard } from "./ObservationCard";
+import { PractiseNextRow } from "./PractiseNextRow";
 import { ResultComposer } from "./ResultComposer";
 import { verifiedFaults } from "./select";
+import { usePhoneLayout } from "./usePhoneLayout";
 import { VerdictSection } from "./VerdictSection";
 
 /**
@@ -22,9 +24,15 @@ import { VerdictSection } from "./VerdictSection";
  * explanation. Both end with the disabled composer when chat is enabled (Story 4.10). Possible and
  * absent faults appear only in "Also checked" / "Checked:". Everything
  * shown comes from the result.
+ *
+ * Below 768px a result with a verified fault reads in the phone order (Story 4.11): the verdicts,
+ * the "Next: what to practise" row, the explanation, every Practise section, "Also checked", every
+ * Why section, the observation. The DOM order is the visual order (never CSS `order`), so tab order
+ * follows reading order.
  */
 export function ResultView({ result, time }: { result: AnalysisResult; time: string }) {
   const faults = verifiedFaults(result);
+  const phone = usePhoneLayout();
   if (faults.length === 0) {
     return (
       <div data-slot="result-view" className="flex min-w-0 flex-col gap-6">
@@ -35,21 +43,30 @@ export function ResultView({ result, time }: { result: AnalysisResult; time: str
       </div>
     );
   }
+  const several = faults.length > 1;
+  const verdicts = faults.map((f) => <VerdictSection key={`verdict-${f.key}`} result={result} fault={f} time={time} />);
+  const why = (f: (typeof faults)[number]) => <WhySection key={`why-${f.key}`} result={result} fault={f} time={time} />;
+  const practise = (f: (typeof faults)[number]) => (
+    <PractiseSection key={`practise-${f.key}`} fault={f} several={several} time={time} />
+  );
+  const explanation = <ExplanationRow key="explanation" explanation={result.explanation} />;
+  const also = <AlsoChecked key="also-checked" result={result} />;
+  // One flat list of keyed children in both orders: crossing 768px only reorders them, so each
+  // section keeps its state (an opened explanation stays open).
+  const children: ReactElement[] = phone
+    ? [
+        ...verdicts,
+        <PractiseNextRow key="next" result={result} />,
+        explanation,
+        ...faults.map(practise),
+        also,
+        ...faults.map(why),
+      ]
+    : [...verdicts, explanation, ...faults.flatMap((f) => [why(f), practise(f)]), also];
+  children.push(<ObservationCard key="observation" observation={result.observation} />, <ResultComposer key="composer" />);
   return (
-    <div data-slot="result-view" className="flex min-w-0 flex-col gap-6">
-      {faults.map((fault) => (
-        <VerdictSection key={fault.key} result={result} fault={fault} time={time} />
-      ))}
-      <ExplanationRow explanation={result.explanation} />
-      {faults.map((fault) => (
-        <Fragment key={fault.key}>
-          <WhySection result={result} fault={fault} time={time} />
-          <PractiseSection fault={fault} several={faults.length > 1} time={time} />
-        </Fragment>
-      ))}
-      <AlsoChecked result={result} />
-      <ObservationCard observation={result.observation} />
-      <ResultComposer />
+    <div data-slot="result-view" data-layout={phone ? "phone" : undefined} className="flex min-w-0 flex-col gap-6">
+      {children}
     </div>
   );
 }

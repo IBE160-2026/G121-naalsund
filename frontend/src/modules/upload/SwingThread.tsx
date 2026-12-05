@@ -215,13 +215,17 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
     body = <ThreadPlaceholders />;
   }
 
+  const terminal = view !== undefined && outcomeOf(view) !== null;
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-6">
+      {/* Below 768px the top bar is the header (Story 4.11): title, meta and the library status there. */}
       <PageHeader
         title={view ? threadDate(view.created_at) : COPY.loadingTitle}
         meta={headerMeta(view)}
+        phoneCompact
+        library={terminal ? { clipId: view.clip?.clip_id ?? null } : undefined}
         action={
-          view !== undefined && outcomeOf(view) !== null ? (
+          terminal ? (
             <div data-slot="header-status" className="flex items-center gap-4">
               <HeaderEvidenceChip />
               <LibraryStatus clipId={view.clip?.clip_id ?? null} />

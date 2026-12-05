@@ -169,25 +169,70 @@ export function jumpId(kind: JumpKind, faultKey?: string): string {
 
 export type JumpTarget = { id: string; label: string };
 
+/** Which reading order the chips follow: the desktop thread or the phone result (Story 4.11). */
+export type JumpLayout = "desktop" | "phone";
+
 /**
- * The chips of the "Jump to" bar in reading order, with the same conditions as the sections render:
- * every verified fault's Verdict (band order), then per fault Why (with chain links) and Practise
- * (with a drill or mobility exercise), then "Also checked" (with another fault). No verified fault →
- * one "Verdict" chip on the no-fault answer.
+ * The chips of the "Jump to" bar in reading order, with the same conditions as the sections render.
+ * Desktop: every verified fault's Verdict (band order), then per fault Why (with chain links) and
+ * Practise (with a drill or mobility exercise), then "Also checked" (with another fault). Phone
+ * (Story 4.11): the Verdicts, every Practise, "Also checked", then every Why. No verified fault →
+ * one "Verdict" chip on the no-fault answer, on every layout.
  */
-export function jumpTargetsOf(result: AnalysisResult): JumpTarget[] {
+export function jumpTargetsOf(result: AnalysisResult, layout: JumpLayout = "desktop"): JumpTarget[] {
   const faults = verifiedFaults(result);
   if (faults.length === 0) return [{ id: jumpId("no-fault"), label: COPY.jump.verdict }];
   const several = faults.length > 1;
   const label = (base: string, fault: FaultItem) => (several ? COPY.jumpWithFault(base, fault.label) : base);
-  const targets: JumpTarget[] = faults.map((f) => ({ id: jumpId("verdict", f.key), label: label(COPY.jump.verdict, f) }));
-  for (const f of faults) {
-    if (chainLinksOf(f).length > 0) targets.push({ id: jumpId("why", f.key), label: label(COPY.jump.why, f) });
+  const verdict = (f: FaultItem): JumpTarget[] => [{ id: jumpId("verdict", f.key), label: label(COPY.jump.verdict, f) }];
+  const why = (f: FaultItem): JumpTarget[] =>
+    chainLinksOf(f).length > 0 ? [{ id: jumpId("why", f.key), label: label(COPY.jump.why, f) }] : [];
+  const practise = (f: FaultItem): JumpTarget[] => {
     const { drill, mobility } = exercisesOf(f);
-    if (drill !== null || mobility !== null) {
-      targets.push({ id: jumpId("practise", f.key), label: label(COPY.jump.practise, f) });
-    }
+    return drill !== null || mobility !== null
+      ? [{ id: jumpId("practise", f.key), label: label(COPY.jump.practise, f) }]
+      : [];
+  };
+  const also: JumpTarget[] =
+    otherFaults(result).length > 0 ? [{ id: jumpId("also-checked"), label: COPY.jump.alsoChecked }] : [];
+  if (layout === "phone") {
+    return [...faults.flatMap(verdict), ...faults.flatMap(practise), ...also, ...faults.flatMap(why)];
   }
-  if (otherFaults(result).length > 0) targets.push({ id: jumpId("also-checked"), label: COPY.jump.alsoChecked });
-  return targets;
+  return [...faults.flatMap(verdict), ...faults.flatMap((f) => [...why(f), ...practise(f)]), ...also];
+}
+
+// --------------------------------------------------------------------------- Story 4.11: phone result
+
+/** Drills and mobility exercises the Practise sections show, summed over every verified fault. */
+export function practiseCountOf(result: AnalysisResult): { drills: number; mobility: number } {
+  let drills = 0;
+  let mobility = 0;
+  for (const fault of verifiedFaults(result)) {
+    const shown = exercisesOf(fault);
+    if (shown.drill !== null) drills += 1;
+    if (shown.mobility !== null) mobility += 1;
+  }
+  return { drills, mobility };
+}
+
+const FRAME_EVENT_ORDER: readonly string[] = ["address", "top", "impact"];
+const eventRank = (e: EvidenceItem) => {
+  const i = FRAME_EVENT_ORDER.indexOf(e.event ?? "");
+  return i === -1 ? FRAME_EVENT_ORDER.length : i;
+};
+
+/**
+ * The evidence IDs of the phone verdict card's key-frame thumbnails: the key frames the fault's
+ * chain cites, in event order (address, top, impact), at most two; none cited → the address and
+ * impact frames. Only key-frame items with a valid `E<n>` ID count.
+ */
+export function verdictFrameKeysOf(result: AnalysisResult, fault: FaultItem): string[] {
+  // Array.prototype.sort is stable: frames of the same event keep their evidence order.
+  const frames = (result.evidence ?? [])
+    .filter((e) => e.kind === "key_frame" && pinNumber(e.id) !== null)
+    .sort((a, b) => eventRank(a) - eventRank(b));
+  const cited = new Set((fault.chain ?? []).flatMap((link) => link?.evidence_ids ?? []));
+  const own = frames.filter((e) => cited.has(e.id));
+  const chosen = own.length > 0 ? own : frames.filter((e) => e.event === "address" || e.event === "impact");
+  return chosen.slice(0, 2).map((e) => e.id);
 }

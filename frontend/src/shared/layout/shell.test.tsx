@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EvidencePanel, EvidenceProvider, useRegisterEvidence, type EvidenceModel } from "@/shared/evidence";
 
-import { AppShell, PageHeader, RailContent } from ".";
+import { AppShell, PageHeader, RailContent, type ShellHeader, useShellHeader } from ".";
 
 let pathname = "/swing/new";
 vi.mock("next/navigation", () => ({
@@ -324,5 +324,91 @@ describe("PageHeader", () => {
     const { container } = render(<PageHeader title="New swing" />);
     expect(container.querySelectorAll("p")).toHaveLength(0);
     expect(container.querySelector("[data-slot='page-header-action']")).toBeNull();
+  });
+});
+
+describe("Story 4.11: the phone top bar carries the library status; the compact page header", () => {
+  it("shows the library link under the title and meta in the top bar; title and meta wrap", () => {
+    const { container } = renderShell(
+      <PageHeader title="Fri 4 Dec 2026" meta="Analysed in 41 s · 120 fps · down the line" library={{ clipId: "c1" }} phoneCompact />,
+    );
+    const title = container.querySelector<HTMLElement>("[data-slot='top-bar-title']")!;
+    expect(classesOf(title)).toContain("md:hidden");
+    const [name, meta, library] = Array.from(title.children);
+    expect(name.textContent).toBe("Fri 4 Dec 2026");
+    expect(meta.textContent).toBe("Analysed in 41 s · 120 fps · down the line");
+    for (const line of [name, meta]) {
+      expect(classesOf(line)).toContain("break-words");
+      expect(classesOf(line)).not.toContain("truncate");
+    }
+    expect(library.getAttribute("data-slot")).toBe("library-status");
+    expect(library.tagName).toBe("A");
+    expect(library.getAttribute("href")).toBe("/library/c1");
+    expect(library.textContent).toBe("In your swing library ›");
+    expect(classesOf(library)).toContain("min-h-11");
+  });
+
+  it("shows 'Clip deleted' for a deleted clip, and no status without a library", () => {
+    const { container, rerender } = renderShell(<PageHeader title="Result" library={{ clipId: null }} />);
+    const status = container.querySelector("[data-slot='top-bar-title'] [data-slot='library-status']")!;
+    expect(status.textContent).toBe("Clip deleted");
+    expect(status.tagName).toBe("P");
+    rerender(withQuery(<AppShell recentSwings={null} topBarRight={null} evidence={null}><PageHeader title="Result" /></AppShell>));
+    expect(container.querySelector("[data-slot='top-bar-title']")!.textContent).toBe("Result");
+    expect(container.querySelector("[data-slot='library-status']")).toBeNull();
+  });
+
+  it("follows a library change and does not re-register for a new object with the same clip", () => {
+    const seen = new Set<ShellHeader>();
+    function Probe() {
+      const header = useShellHeader();
+      if (header) seen.add(header);
+      return null;
+    }
+    // A new `{ clipId }` object on every render, as a page passes it.
+    const tree = (clipId: string | null) =>
+      withQuery(
+        <AppShell recentSwings={null} topBarRight={null} evidence={null}>
+          <PageHeader title="Result" library={{ clipId }} />
+          <Probe />
+        </AppShell>,
+      );
+    const { container, rerender } = render(tree("c1"));
+    expect(seen.size).toBe(1);
+    rerender(tree("c1"));
+    rerender(tree("c1"));
+    // The same clip keeps the registered header (deps compare the clip ID, not the object).
+    expect(seen.size).toBe(1);
+    expect(container.querySelector("[data-slot='library-status']")!.getAttribute("href")).toBe("/library/c1");
+    rerender(tree(null));
+    expect(container.querySelector("[data-slot='library-status']")!.textContent).toBe("Clip deleted");
+  });
+
+  it("phoneCompact: below md only an sr-only h1; no meta, action or hairline there", () => {
+    const { container } = render(
+      <PageHeader
+        title="Fri 4 Dec 2026"
+        meta="Analysed in 41 s"
+        action={<a href="/library/c1">In your swing library ›</a>}
+        library={{ clipId: "c1" }}
+        phoneCompact
+      />,
+    );
+    const header = container.querySelector<HTMLElement>("[data-slot='page-header']")!;
+    expect(header.getAttribute("data-compact")).toBe("phone");
+    // `contents` below md: no box, so no hairline and no column gap above the next block.
+    expect(classesOf(header)).toContain("max-md:contents");
+    expect(classesOf(container.querySelector("[data-slot='page-header-text']")!)).toContain("max-md:contents");
+    const h1 = screen.getByRole("heading", { level: 1, name: "Fri 4 Dec 2026" });
+    expect(classesOf(h1)).toEqual(expect.arrayContaining(["max-md:sr-only", "type-page-title"]));
+    expect(classesOf(screen.getByText("Analysed in 41 s"))).toContain("max-md:hidden");
+    expect(classesOf(container.querySelector("[data-slot='page-header-action']")!)).toContain("max-md:hidden");
+  });
+
+  it("without phoneCompact the header is as before (opt-in)", () => {
+    const { container } = render(<PageHeader title="Account" meta="Since today" action={<span>Act</span>} />);
+    const header = container.querySelector<HTMLElement>("[data-slot='page-header']")!;
+    expect(header.getAttribute("data-compact")).toBeNull();
+    expect(container.innerHTML).not.toMatch(/max-md:/);
   });
 });

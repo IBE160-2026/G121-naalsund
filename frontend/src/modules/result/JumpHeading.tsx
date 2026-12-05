@@ -18,3 +18,19 @@ export function JumpHeading({ id, children }: { id: string; children: ReactNode 
     </h2>
   );
 }
+
+/** What a section scrolls into view by: its `<section>`, else the heading itself (the no-fault title). */
+const sectionOf = (heading: HTMLElement) => heading.closest<HTMLElement>("section") ?? heading;
+
+/**
+ * Scroll the jump target `id` into view (its section's top, smooth unless the player asked for less
+ * motion) and focus its heading without a second scroll. Shared by the jump chips (Story 4.10) and
+ * the phone "Next: what to practise" row (Story 4.11). False when the heading is not in the page.
+ */
+export function jumpTo(id: string, reduced: boolean): boolean {
+  const heading = document.getElementById(id);
+  if (!heading) return false;
+  sectionOf(heading).scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+  heading.focus({ preventScroll: true });
+  return true;
+}
