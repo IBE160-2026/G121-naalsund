@@ -85,3 +85,7 @@
 - [ ] 2026-12-05 [story-4-5-maalinger-mot-regelen](982-2026-12-05-10-48-18-story-4-5-maalinger-mot-regelen.md) — sjekk resultatseksjonen (kort, linjal, disclosure-rader) med skjermleser
 - [ ] 2026-12-05 [story-4-5-maalinger-mot-regelen](982-2026-12-05-10-48-18-story-4-5-maalinger-mot-regelen.md) — sjekk 200 % tekst i Evidence-panel, skuff og brett
 - [ ] 2026-12-05 [story-4-5-maalinger-mot-regelen](982-2026-12-05-10-48-18-story-4-5-maalinger-mot-regelen.md) — slett testkontoen d12-45-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-6-pins-og-sitater](981-2026-12-05-11-26-13-story-4-6-pins-og-sitater.md) — sjekk pins og sitater med skjermleser og ta stilling til [review]-punktene i specen
+- [ ] 2026-12-05 [story-4-6-pins-og-sitater](981-2026-12-05-11-26-13-story-4-6-pins-og-sitater.md) — test sitering på ekte telefon (44px treffflate, fokusring)
+- [ ] 2026-12-05 [story-4-6-pins-og-sitater](981-2026-12-05-11-26-13-story-4-6-pins-og-sitater.md) — sjekk redusert bevegelse på en enhet
+- [ ] 2026-12-05 [story-4-6-pins-og-sitater](981-2026-12-05-11-26-13-story-4-6-pins-og-sitater.md) — slett testkontoen d12-46-a@example.com fra dev-databasen
