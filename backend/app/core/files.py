@@ -17,6 +17,8 @@ import shutil
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from aicoach_engine.evidence import KEY_FRAME_EVENTS
+
 from app.core.settings import get_settings
 
 CLIP_EXTENSIONS = frozenset({"mp4", "mov"})
@@ -56,6 +58,14 @@ class FileStore:
 
     def keyframes_dir(self, user_id: UUID, analysis_id: UUID) -> Path:
         return self.analysis_dir(user_id, analysis_id) / "keyframes"
+
+    def key_frame(self, user_id: UUID, analysis_id: UUID, event: str) -> Path:
+        """The stored key frame `keyframes/{event}.jpg`; `event` must be one of `KEY_FRAME_EVENTS`."""
+        if event not in KEY_FRAME_EVENTS:
+            raise ValueError("key frame event must be address, top or impact")
+        path = self.keyframes_dir(user_id, analysis_id) / f"{event}.jpg"
+        self._check(path, users_only=True)
+        return path
 
     def scratch_dir(self, analysis_id: UUID) -> Path:
         """The engine's scratch folder `tmp/{analysis_id}/` (its `out_dir`)."""

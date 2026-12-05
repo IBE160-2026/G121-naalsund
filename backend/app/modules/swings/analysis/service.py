@@ -1,4 +1,4 @@
-"""Analysis read model `GET /api/analyses/{analysis_id}` and retry `POST /api/analyses/{analysis_id}/retry` (AR-16).
+"""Analysis read model `GET /api/analyses/{analysis_id}`, its key frames and retry (AR-16).
 
 Only the player's own analysis is found; another player's or an unknown ID is `404 not_found`.
 A stored result written under another `SCHEMA_VERSION` is `409 result_outdated`. A retry is allowed
@@ -11,9 +11,11 @@ from typing import Any
 from uuid import UUID
 
 from aicoach_engine import SCHEMA_VERSION, AnalysisResult
+from aicoach_engine.evidence import KEY_FRAME_EVENTS
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import MESSAGES, ApiError, ErrorCode, not_found
+from app.core.files import get_file_store
 from app.core.settings import get_settings
 from app.modules.swings import repo
 from app.modules.swings import service as swings_service
@@ -73,6 +75,28 @@ async def get_analysis_view(session: AsyncSession, *, user_id: UUID, analysis_id
         slow=_is_slow(analysis.status, analysis.started_at),
         result=result,
     )
+
+
+async def key_frame_bytes(session: AsyncSession, *, user_id: UUID, analysis_id: UUID, event: str) -> bytes:
+    """The stored JPEG of one key frame of the player's own `result` analysis, else `404 not_found`.
+
+    `event` is checked against `KEY_FRAME_EVENTS` before any path is built or the database is asked.
+    The bytes are read here, so a frame removed meanwhile (a retry rewrites them) is a 404, not a
+    failure while the response streams.
+    """
+    if event not in KEY_FRAME_EVENTS:
+        raise not_found()
+    found = await repo.get_analysis_with_clip(session, user_id=user_id, analysis_id=analysis_id)
+    if found is None:
+        raise not_found()
+    analysis, _ = found
+    if analysis.status != AnalysisStatus.RESULT.value:
+        raise not_found()
+    path = get_file_store().key_frame(user_id, analysis_id, event)
+    try:
+        return path.read_bytes()
+    except (FileNotFoundError, IsADirectoryError) as exc:
+        raise not_found() from exc
 
 
 async def retry_analysis(session: AsyncSession, *, user_id: UUID, analysis_id: UUID) -> AnalysisView:

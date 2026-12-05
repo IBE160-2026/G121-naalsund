@@ -28,6 +28,7 @@ function closeOthers(keep: string) {
 }
 
 type PopupInitialFocus = ComponentProps<typeof Dialog.Popup>["initialFocus"];
+type PopupFinalFocus = ComponentProps<typeof Dialog.Popup>["finalFocus"];
 
 type SheetProps = {
   open: boolean;
@@ -50,6 +51,8 @@ type SheetProps = {
    * is never focused on open and Tab then walks the actions in order. Anything else is passed to
    * Base UI's `Dialog.Popup initialFocus`. */
   initialFocus?: PopupInitialFocus | "title";
+  /** Where focus goes on close; passed to Base UI's `Dialog.Popup finalFocus` (default: the opener). */
+  finalFocus?: PopupFinalFocus;
   /** Classes for the title (its colour, for example); without it the title is ink. */
   titleClassName?: string;
   className?: string;
@@ -72,6 +75,7 @@ export function Sheet({
   actions,
   busy = false,
   initialFocus,
+  finalFocus,
   titleClassName,
   className,
 }: SheetProps) {
@@ -141,6 +145,7 @@ export function Sheet({
           aria-modal="true"
           aria-busy={busy || undefined}
           initialFocus={focusTitle ? titleRef : initialFocus}
+          finalFocus={finalFocus}
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
           onPointerDown={onPointerDown}

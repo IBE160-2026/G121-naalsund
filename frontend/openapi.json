@@ -1697,6 +1697,90 @@
         ]
       }
     },
+    "/api/analyses/{analysis_id}/keyframes/{event}": {
+      "get": {
+        "description": "One key frame (`address`, `top` or `impact`) of the player's own result; cookie auth, so a plain `<img>` works.",
+        "operationId": "get_key_frame",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analysis_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Analysis Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event",
+            "required": true,
+            "schema": {
+              "title": "Event",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The key-frame JPEG (the full upright frame, never cropped)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found (`not_found`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          }
+        },
+        "summary": "Get Key Frame",
+        "tags": [
+          "swings"
+        ]
+      }
+    },
     "/api/analyses/{analysis_id}/retry": {
       "post": {
         "description": "Run a `failed` analysis again on its stored clip: it goes back to `queued`.",

@@ -66,5 +66,9 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 4.2 — Sign off the new mock-mode copy — read `coach.mock_explanations` in `config/rules.yaml` (verified_fault and no_fault texts, marked [review] in the spec) and approve or reword them.
 - 4.3 — Real-model explanation and observation (pending: needs OPENROUTER_MODEL, Story 6.1) — with a key and a model set, run one tuning clip: `GET /api/analyses/{id}` shows `explanation.source = "llm"` (or `template` with an `event=explanation_fallback … reason=…` line in the backend log), and an observation, if any, is reworded or kept as `template_text`. Until a model is set, a key with a blank `OPENROUTER_MODEL` gives `source = "template"` with `reason=llm_unavailable`.
 - 4.3 — Remove verification leftovers when no longer needed — test account `d12-43-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`.
+- 4.4 — Visual sign-off of the key frames — compare the panel frames and the larger sheet (screenshots in `screenshots/4-4-see-my-key-frames-with-my-body-lines-drawn-on-them/`) with `mockups/04-result.svg` (`r3-01-4-kf-*`); club line, ball and floor band are deliberately omitted (the result has no club or floor geometry, [review] in the spec); check the arrow label's placement and halo on real photos.
+- 4.4 — Key frames with a screen reader — with NVDA/VoiceOver: a frame entry reads "Evidence 2, impact frame" with the alt text as its description; the sheet takes focus, Esc/scrim close it and focus returns to the frame (or to the Evidence chip when opened from the drawer/tray). Scrim-close focus return is covered only by the browser, not jsdom.
+- 4.4 — Swipe down on a real phone closes the key frame sheet.
+- 4.4 — Remove verification leftovers when no longer needed — test account `d12-44-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`.
 
 ## Blocked

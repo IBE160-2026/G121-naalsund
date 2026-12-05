@@ -10,18 +10,21 @@ import { useEvidence } from "./EvidenceProvider";
 /**
  * The Evidence drawer at 768–1343px (UX-DR13): 408px on card at the right, over the scrim, with
  * "Close evidence" at the top right. A modal dialog (Base UI): focus moves in and is trapped; Esc,
- * the close button or a scrim click close it, and focus returns to the chip that opened it.
+ * the close button or a scrim click close it, and focus returns to the chip that opened it. A key
+ * frame opens its sheet in place of the drawer (sheets never stack).
  */
 export function EvidenceDrawer() {
-  const { model, overlay, selected, select, openOverlay, closeOverlay } = useEvidence();
+  const { model, overlay, selected, select, openOverlay, closeOverlay, openFrame } = useEvidence();
   if (!model) return null;
   return (
-    <Dialog.Root open={overlay === "drawer"} onOpenChange={(open) => (open ? openOverlay() : closeOverlay())}>
+    <Dialog.Root open={overlay === "drawer"} onOpenChange={(open) => (open ? openOverlay() : closeOverlay("drawer"))}>
       <Dialog.Portal>
         <Dialog.Backdrop data-slot="evidence-scrim" className="fixed inset-0 bg-scrim" />
         <Dialog.Popup
           data-slot="evidence-drawer"
           aria-modal="true"
+          // Replaced by the key frame sheet: that sheet takes focus, so returning it here would steal it.
+          finalFocus={overlay !== "frame"}
           className="fixed top-0 right-0 flex h-dvh w-evidence-width max-w-full flex-col overflow-y-auto overscroll-contain border-l border-hairline bg-card p-panel-padding text-ink outline-none"
         >
           <Dialog.Close
@@ -35,6 +38,7 @@ export function EvidenceDrawer() {
             title={<Dialog.Title className={EVIDENCE_TITLE}>{COPY.title}</Dialog.Title>}
             selected={selected}
             onSelect={select}
+            onOpenFrame={openFrame}
             scrollSelected
             headerClassName="pr-12"
           />

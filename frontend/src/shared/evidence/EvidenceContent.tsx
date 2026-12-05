@@ -39,6 +39,8 @@ type EvidenceContentProps = {
   title: ReactNode;
   selected: string | null;
   onSelect: (key: string) => void;
+  /** Open a key frame's sheet. */
+  onOpenFrame?: (key: string, opener: HTMLElement) => void;
   /** Scroll the selected entry into view (drawer); the wide panel only selects. */
   scrollSelected?: boolean;
   headerClassName?: string;
@@ -54,6 +56,7 @@ export function EvidenceContent({
   title,
   selected,
   onSelect,
+  onOpenFrame,
   scrollSelected = false,
   headerClassName,
 }: EvidenceContentProps) {
@@ -74,13 +77,14 @@ export function EvidenceContent({
         </p>
       </div>
       {model.diagram ? <DiagramBlock /> : null}
-      <div data-slot="evidence-entries" className="grid grid-cols-2 gap-4">
+      <div data-slot="evidence-entries" className="grid grid-cols-2 items-start gap-4">
         {model.entries.map((entry) => (
           <EvidenceEntryBox
             key={entry.key}
             entry={entry}
             selected={entry.key === selected}
             onSelect={onSelect}
+            onOpenFrame={onOpenFrame}
             className={entry.layout === "measurement" ? "col-span-2" : undefined}
           />
         ))}

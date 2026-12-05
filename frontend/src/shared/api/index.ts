@@ -18,7 +18,10 @@ export type ConsentOut = components["schemas"]["ConsentOut"];
 export type EvidenceItem = components["schemas"]["EvidenceItem"];
 export type FaultItem = components["schemas"]["FaultItem"];
 export type GuideStep = components["schemas"]["GuideStep"];
+export type KeyFrame = components["schemas"]["KeyFrame"];
 export type MeOut = components["schemas"]["MeOut"];
+/** One drawn item of a key frame overlay (point, segment, arrow or polyline), coordinates normalised to [0, 1]. */
+export type OverlayItem = KeyFrame["overlay"][number];
 export type ReasonItem = components["schemas"]["ReasonItem"];
 export type SigninIn = components["schemas"]["SigninIn"];
 export type SignupIn = components["schemas"]["SignupIn"];

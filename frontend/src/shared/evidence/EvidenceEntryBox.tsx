@@ -1,27 +1,39 @@
 "use client";
 
+import { useId, useState } from "react";
+
 import { cn } from "@/lib/utils";
 
 import { EvidencePin } from "./EvidencePin";
+import { KeyFrame } from "./KeyFrame";
 import { type EvidenceEntry, pinName } from "./model";
 
 const BOX =
   "flex w-full rounded-frame border-[1.4px] border-dashed border-hairline bg-paper p-3 text-left";
 const HEIGHT = { frame: "min-h-[136px]", measurement: "min-h-[72px]" } as const;
+/** A cited key frame: the teal outline 3px outside the frame (DESIGN.md Key frame). */
+export const CITED_FRAME = "outline-[3px] outline-offset-[3px] outline-evidence-teal";
 
 type EvidenceEntryBoxProps = {
   entry: EvidenceEntry;
   selected: boolean;
   onSelect: (key: string) => void;
+  /** Activating an entry that draws a key frame opens the larger frame sheet (Story 4.4). */
+  onOpenFrame?: (key: string, opener: HTMLElement) => void;
   className?: string;
 };
 
 /**
  * One Evidence entry (UX-DR11, UX-DR12): a dashed paper box. A placeholder shows its name and, while
  * a step fills it, the status line; never a spinner or an animation. A pinned entry is a button with
- * the teal pin and its label; selecting it tints it and draws a 2px teal outline.
+ * the teal pin and its label; selecting it tints it and draws a 2px teal outline. A pinned entry
+ * with a key frame draws the frame (pin in the corner, caption under it); selected, the frame gets
+ * the 3px teal outline outside it. If the frame's image fails, it falls back to the dashed box.
  */
-export function EvidenceEntryBox({ entry, selected, onSelect, className }: EvidenceEntryBoxProps) {
+export function EvidenceEntryBox({ entry, selected, onSelect, onOpenFrame, className }: EvidenceEntryBoxProps) {
+  const imgId = useId();
+  // The source whose image failed: the dashed fallback lasts until the entry remounts (never a retry loop).
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (entry.kind === "placeholder") {
     return (
       <div
@@ -36,6 +48,32 @@ export function EvidenceEntryBox({ entry, selected, onSelect, className }: Evide
           </p>
         ) : null}
       </div>
+    );
+  }
+  const frame = entry.frame && entry.frame.src !== failedSrc ? entry.frame : undefined;
+  if (frame) {
+    return (
+      <button
+        type="button"
+        data-slot="evidence-entry"
+        data-entry={entry.key}
+        data-frame=""
+        aria-label={pinName(entry.n, entry.label)}
+        aria-describedby={imgId}
+        aria-current={selected ? "true" : undefined}
+        aria-haspopup={onOpenFrame ? "dialog" : undefined}
+        onClick={(event) => (onOpenFrame ? onOpenFrame(entry.key, event.currentTarget) : onSelect(entry.key))}
+        className={cn("flex w-full cursor-pointer rounded-frame text-left", className)}
+      >
+        <KeyFrame
+          {...frame}
+          imgId={imgId}
+          onError={() => setFailedSrc(frame.src)}
+          boxClassName={selected ? CITED_FRAME : undefined}
+        >
+          <EvidencePin n={entry.n} className="absolute top-2 left-2" />
+        </KeyFrame>
+      </button>
     );
   }
   return (

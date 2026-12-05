@@ -29,12 +29,21 @@ def test_render_is_deterministic() -> None:
     assert first.startswith('{\n  "components"')
 
 
+# Operations whose 2xx body is a file, not JSON (explicit allow-list).
+BINARY_OPERATIONS = {"get_key_frame": "image/jpeg"}
+
+
 def test_every_2xx_response_is_a_named_model() -> None:
     schema = _schema()
     for path, item in schema["paths"].items():
         for method, operation in item.items():
             for status, response in operation["responses"].items():
                 if not status.startswith("2") or status == "204":
+                    continue
+                if operation["operationId"] in BINARY_OPERATIONS:
+                    media = BINARY_OPERATIONS[operation["operationId"]]
+                    assert set(response["content"]) == {media}, f"{path}: only {media}"
+                    assert response["content"][media]["schema"] == {"type": "string", "format": "binary"}
                     continue
                 body = response["content"]["application/json"]["schema"]
                 assert "$ref" in body, f"{method.upper()} {path} {status}: use a named response model"
@@ -189,3 +198,21 @@ def test_upload_clip_is_in_the_contract() -> None:
     assert set(components["ErrorCode"]["enum"]) >= {
         "library_full", "unsupported_format", "no_video_stream", "clip_too_long", "upload_too_large",
     }  # fmt: skip
+
+
+def test_get_key_frame_is_in_the_contract() -> None:
+    schema = _schema()
+    item = schema["paths"]["/api/analyses/{analysis_id}/keyframes/{event}"]
+    assert set(item) == {"get"}
+    operation = item["get"]
+    assert operation["operationId"] == "get_key_frame"
+    assert "requestBody" not in operation
+    params = {p["name"]: p["schema"] for p in operation["parameters"]}
+    assert params["analysis_id"]["format"] == "uuid"
+    assert params["event"]["type"] == "string" and "enum" not in params["event"]
+    responses = operation["responses"]
+    assert set(responses) == {"200", "401", "404", "422", "500"}
+    assert responses["200"]["content"] == {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}
+    for status in ("401", "404", "422", "500"):
+        assert responses[status]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
+    assert "not_found" in responses["404"]["description"]

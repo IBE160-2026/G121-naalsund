@@ -11,3 +11,23 @@ export const EVIDENCE_PANEL_COPY = {
   pin: (n: number, label: string) => `Evidence ${n}, ${label}`,
   confidence: (level: ConfidenceLevel) => `confidence: ${level}`,
 } as const;
+
+// Key frame caption and alt text (Story 4.4; DESIGN.md Key frame). Only the event time is formatted
+// here (two decimals, D1); every measured number comes verbatim from the result's `display`.
+export const KEY_FRAME_COPY = {
+  /** The event time under a frame: 2070 ms → "2.07 s". */
+  time: (tMs: number) => `${(tMs / 1000).toFixed(2)} s`,
+  /** What each overlay role shows, in drawing-description order. */
+  parts: {
+    pose: "body lines",
+    hip: "hip ringed",
+    addressLine: "dashed line through the address hip",
+    ghost: "address pose dashed",
+    handPath: "hand path",
+    backswing: "backswing solid",
+    downswing: "downswing dashed",
+  },
+  /** The dimension arrow: "{measurement}: {display}, measured from the dashed address line." */
+  measured: (label: string | undefined, display: string) =>
+    label ? `${label}: ${display}, measured from the dashed address line.` : `${display}, measured from the dashed address line.`,
+} as const;

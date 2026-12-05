@@ -140,3 +140,155 @@ describe("analysisEvidence", () => {
     expect(model.subtitle).toBe("1 pin so far");
   });
 });
+
+// --------------------------------------------------------------------------- Story 4.4: result frames
+
+type Result = NonNullable<AnalysisView["result"]>;
+type Fault = Result["faults"][number];
+type Frame = Result["key_frames"][number];
+
+const RESULT_FRAMES: EvidenceItem[] = [
+  { id: "E1", kind: "key_frame", event: "address", label: "Address frame", t_ms: 530 },
+  { id: "E2", kind: "key_frame", event: "impact", label: "Impact frame", t_ms: 2070 },
+  { id: "E7", kind: "key_frame", event: "top", label: "Top frame", t_ms: 1400 },
+];
+const RESULT_ITEMS = [RESULT_FRAMES[0], RESULT_FRAMES[1], ...MEASUREMENTS, RESULT_FRAMES[2]];
+const KEY_FRAMES: Frame[] = (["address", "top", "impact"] as const).map((event) => ({
+  event,
+  image: `keyframes/${event}.jpg`,
+  width: 1080,
+  height: 1920,
+  overlay:
+    event === "impact"
+      ? [
+          { kind: "segment", role: "pose", start: { x: 0.5, y: 0.2 }, end: { x: 0.4, y: 0.5 }, style: "solid" },
+          {
+            kind: "arrow",
+            role: "dimension",
+            start: { x: 0.4, y: 0.5 },
+            end: { x: 0.45, y: 0.5 },
+            style: "solid",
+            label: "+7% of body height",
+          },
+        ]
+      : [{ kind: "segment", role: "pose", start: { x: 0.5, y: 0.2 }, end: { x: 0.4, y: 0.5 }, style: "solid" }],
+}));
+
+function fault(key: string, measurement: Fault["deciding_measurement"], cited: string[]): Fault {
+  const link = (role: "cause" | "mechanism" | "fault") => ({ role, label: role, likely: role === "cause", evidence_ids: cited });
+  return {
+    key,
+    label: key,
+    outcome: "verified",
+    band: "high",
+    deciding_measurement: measurement,
+    chain: [link("cause"), link("mechanism"), link("fault")],
+    drill: null,
+    mobility: null,
+  };
+}
+
+function resultView(mainFinding: string, faults: Fault[], id = "a1"): AnalysisView {
+  const base = view("result", ["done", "done", "done", "done", "done"], RESULT_ITEMS);
+  return {
+    ...base,
+    id,
+    result: {
+      evidence: RESULT_ITEMS,
+      key_frames: KEY_FRAMES,
+      faults,
+      main_finding: mainFinding,
+      measurements: [
+        { key: "hip_toward_ball", label: "Hip movement toward the ball", display: "+7% of body height" },
+        { key: "hand_path_over_top", label: "Hand path", display: "4 cm" },
+      ],
+    } as unknown as Result,
+  };
+}
+
+const frameKeys = (model: EvidenceModel) =>
+  model.entries.flatMap((e) => (e.kind === "pin" && e.layout === "frame" ? [`${e.key}${e.frame ? "+frame" : ""}`] : []));
+
+describe("analysisEvidence for a finished result (Story 4.4)", () => {
+  it("early extension: the frame slots are address + impact, each drawing its key frame", () => {
+    const model = analysisEvidence(resultView("early_extension", [fault("early_extension", "hip_toward_ball", ["E1", "E2", "E3"])]));
+    expect(shape(model)).toEqual([
+      "pin 1 frame",
+      "pin 2 frame",
+      "pin 3 measurement",
+      "pin 4 measurement",
+      "pin 5 measurement",
+      "pin 6 measurement",
+      "pin 7 frame",
+    ]);
+    expect(frameKeys(model)).toEqual(["E1+frame", "E2+frame", "E7+frame"]);
+    expect(model.subtitle).toBe("7 pins");
+    expect(model.peek).toBe(false);
+  });
+
+  it("over the top: the frame slots are top + impact; address follows the measurements", () => {
+    const model = analysisEvidence(resultView("over_the_top", [fault("over_the_top", "hand_path_over_top", ["E2", "E5", "E7"])]));
+    expect(shape(model).slice(0, 2)).toEqual(["pin 7 frame", "pin 2 frame"]);
+    expect(frameKeys(model)).toEqual(["E7+frame", "E2+frame", "E1+frame"]);
+    expect(shape(model).at(-1)).toBe("pin 1 frame");
+  });
+
+  it("no fault (or an observation only): the slots stay address + impact", () => {
+    for (const main of ["no_fault", "early_extension"]) {
+      // A main finding that is not a verified fault in the list has no chain to follow.
+      const model = analysisEvidence(resultView(main, []));
+      expect(frameKeys(model)).toEqual(["E1+frame", "E2+frame", "E7+frame"]);
+      expect(shape(model).slice(0, 3)).toEqual(["pin 1 frame", "pin 2 frame", "pin 3 measurement"]);
+    }
+  });
+
+  it("a main finding whose fault is only possible (no chain): the slots stay address + impact", () => {
+    const possible: Fault = { ...fault("early_extension", "hip_toward_ball", []), outcome: "possible", chain: [] };
+    const model = analysisEvidence(resultView("early_extension", [possible]));
+    expect(frameKeys(model)).toEqual(["E1+frame", "E2+frame", "E7+frame"]);
+    expect(shape(model).slice(0, 3)).toEqual(["pin 1 frame", "pin 2 frame", "pin 3 measurement"]);
+  });
+
+  it("a result with no evidence: the three placeholders and the 0-pins line", () => {
+    const v = resultView("no_fault", []);
+    v.progress.partial_evidence = [];
+    (v.result as Result).evidence = [];
+    const model = analysisEvidence(v);
+    expect(shape(model)).toEqual(["placeholder Address frame", "placeholder Impact frame", "placeholder Measurement"]);
+    expect(model.subtitle).toBe("0 pins · Nothing measured yet.");
+  });
+
+  it("a result with only the impact frame: address placeholder, the impact pin, measurement placeholder", () => {
+    const v = resultView("no_fault", []);
+    v.progress.partial_evidence = [RESULT_FRAMES[1]];
+    (v.result as Result).evidence = [RESULT_FRAMES[1]];
+    const model = analysisEvidence(v);
+    expect(shape(model)).toEqual(["placeholder Address frame", "pin 2 frame", "placeholder Measurement"]);
+    expect(model.subtitle).toBe("1 pin");
+  });
+
+  it("frame data: the encoded API URL, size, overlay, name, mono time and alt text", () => {
+    const model = analysisEvidence(resultView("early_extension", [fault("early_extension", "hip_toward_ball", ["E1", "E2", "E3"])], "a b/1"));
+    const impact = model.entries.find((e) => e.key === "E2");
+    if (impact?.kind !== "pin" || !impact.frame) throw new Error("no impact frame");
+    expect(impact.frame.src).toBe("/api/analyses/a%20b%2F1/keyframes/impact");
+    expect(impact.frame).toMatchObject({ width: 1080, height: 1920, name: "Impact frame", time: "2.07 s" });
+    expect(impact.frame.overlay).toBe(KEY_FRAMES[2].overlay);
+    expect(impact.frame.alt).toBe(
+      "Impact frame, 2.07 s. Body lines. Hip movement toward the ball: +7% of body height, measured from the dashed address line.",
+    );
+  });
+
+  it("a frame entry without a stored key frame keeps the 3.7 box; measurements never get a frame", () => {
+    const v = resultView("no_fault", []);
+    (v.result as Result).key_frames = KEY_FRAMES.filter((k) => k.event !== "top");
+    const model = analysisEvidence(v);
+    expect(frameKeys(model)).toEqual(["E1+frame", "E2+frame", "E7"]);
+    expect(model.entries.some((e) => e.kind === "pin" && e.layout === "measurement" && e.frame)).toBe(false);
+  });
+
+  it("while queued or running nothing changes: no frames", () => {
+    const model = analysisEvidence(view("running", ["done", "done", "running"], RESULT_FRAMES));
+    expect(model.entries.some((e) => e.kind === "pin" && e.frame)).toBe(false);
+  });
+});

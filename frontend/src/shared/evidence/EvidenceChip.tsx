@@ -21,7 +21,7 @@ export function EvidenceChip({ className }: { className?: string }) {
       data-slot="evidence-chip"
       data-active={n > 0}
       aria-haspopup="dialog"
-      aria-expanded={overlay !== null}
+      aria-expanded={overlay === "drawer" || overlay === "tray"}
       onClick={openOverlay}
       className={cn("inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full", className)}
     >
