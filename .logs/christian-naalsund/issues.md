@@ -77,3 +77,7 @@
 - [ ] 2026-12-05 [story-3-9-proev-igjen-ved-feil](985-2026-12-05-00-39-35-story-3-9-proev-igjen-ved-feil.md) — slett testkontoen d12-39-a@example.com fra dev-databasen
 - [ ] 2026-12-05 [story-4-2-llm-gateway-mock-mode](984-2026-12-05-01-32-17-story-4-2-llm-gateway-mock-mode.md) — kjør `pytest -m llm` mot ekte modell når Story 6.1 har valgt OPENROUTER_MODEL
 - [ ] 2026-12-05 [story-4-2-llm-gateway-mock-mode](984-2026-12-05-01-32-17-story-4-2-llm-gateway-mock-mode.md) — godkjenn ordlyden i de nye mock-tekstene (coach.mock_explanations i rules.yaml)
+- [ ] 2026-12-05 [story-4-4-key-frames](983-2026-12-05-06-34-23-story-4-4-key-frames.md) — godkjenn nøkkelbildene visuelt mot mockups/04-result.svg (køllelinje/ball/gulvbånd utelatt, pil-etikett)
+- [ ] 2026-12-05 [story-4-4-key-frames](983-2026-12-05-06-34-23-story-4-4-key-frames.md) — sjekk nøkkelbilder og arket med skjermleser
+- [ ] 2026-12-05 [story-4-4-key-frames](983-2026-12-05-06-34-23-story-4-4-key-frames.md) — sjekk sveip ned på arket på en ekte telefon
+- [ ] 2026-12-05 [story-4-4-key-frames](983-2026-12-05-06-34-23-story-4-4-key-frames.md) — slett testkontoen d12-44-a@example.com fra dev-databasen
