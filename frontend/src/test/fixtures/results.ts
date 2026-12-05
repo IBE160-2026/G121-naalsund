@@ -188,6 +188,8 @@ type Options = {
   observation?: AnalysisResult["observation"];
   fpsWarning?: string | null;
   ruler?: boolean;
+  /** The coach's explanation text (Story 4.6: with `[E<n>]` citations); none → `explanation: null`. */
+  explanation?: string;
 };
 
 function resultView(o: Options): AnalysisView {
@@ -210,7 +212,7 @@ function resultView(o: Options): AnalysisView {
     observation: o.observation ?? null,
     evidence: FIXTURE_EVIDENCE,
     key_frames: KEY_FRAMES,
-    explanation: null,
+    explanation: o.explanation === undefined ? null : { source: "mock", text: o.explanation },
     step_timings: [],
     rules_hash: "0".repeat(63) + "a",
     pose_backend: "mediapipe",
@@ -244,6 +246,9 @@ export const earlyExtension = resultView({
   bands: ALL_HIGH,
   faults: [fault("early_extension", "verified", "high"), ABSENT("loss_of_posture"), ABSENT("over_the_top")],
   mainFinding: "early_extension",
+  // The mock explanation's shape (`rules.yaml` mock_explanations.verified_fault), plus an unknown ID.
+  explanation:
+    "I found Early extension, and I'm sure of it. I measured 7% of body height [E3]. The likely cause is Early extension cause. Practise the Chair drill [E9], and do the Hip hinge to free up the movement.",
 });
 
 /** A possible fault (medium): no verified fault, early extension only possible. */
@@ -286,6 +291,7 @@ export const noFaultNoObservation = resultView({
   bands: ALL_HIGH,
   faults: [ABSENT("early_extension"), ABSENT("loss_of_posture"), ABSENT("over_the_top")],
   mainFinding: "no_fault",
+  explanation: "No verified fault found in this swing. None of my three rules fired, so I have no drill to give you.",
 });
 
 /** Filmed at 60 fps: no band above medium, the fps warning set (its clip check is a `warn`). */

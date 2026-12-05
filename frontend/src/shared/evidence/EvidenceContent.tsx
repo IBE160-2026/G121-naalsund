@@ -9,17 +9,41 @@ import { LoadFailed, PlacementDiagram } from "@/shared/ui";
 import { EVIDENCE_PANEL_COPY as COPY } from "./copy";
 import { EvidenceEntryBox } from "./EvidenceEntryBox";
 import { EvidenceResultSection } from "./EvidenceResult";
+import { useEvidence } from "./EvidenceProvider";
 import { type EvidenceModel, evidenceCount } from "./model";
+import { REDUCED_MOTION_QUERY, useMedia } from "./useMedia";
 
 export const EVIDENCE_TITLE = "type-panel-title text-ink";
 
-/** Scroll the selected entry inside `ref` into view (on mount, and whenever the selection changes). */
+/**
+ * Scroll the selected entry inside `ref` into view: on mount, whenever the selection changes, and
+ * on every cite (Story 4.6), also when the same key is cited again. The first scroll after the view
+ * mounts is instant (a drawer or tray opens *at* the item, it does not glide there); later scrolls
+ * are smooth, or instant under
+ * `prefers-reduced-motion: reduce`. A reduced-motion change alone never scrolls.
+ */
 export function useScrollSelectedIntoView(ref: RefObject<HTMLElement | null>, selected: string | null) {
+  const { citeCount } = useEvidence();
+  const reduced = useMedia(REDUCED_MOTION_QUERY);
+  const reducedRef = useRef(reduced);
+  const mounted = useRef(false);
   useEffect(() => {
-    if (selected === null) return;
-    const el = ref.current?.querySelector<HTMLElement>("[aria-current='true']");
-    el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [ref, selected]);
+    reducedRef.current = reduced;
+  }, [reduced]);
+  useEffect(() => {
+    const opening = !mounted.current;
+    const behavior: ScrollBehavior = opening || reducedRef.current ? "auto" : "smooth";
+    // After the next frame: a drawer or tray that just opened is still being placed by its portal,
+    // and a scroll made before that is lost. (Marked mounted there, so a cancelled first run still
+    // counts as opening.)
+    const frame = requestAnimationFrame(() => {
+      mounted.current = true;
+      if (selected === null) return;
+      const el = ref.current?.querySelector<HTMLElement>("[aria-current='true']");
+      el?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ref, selected, citeCount]);
 }
 
 /** "Where to put the phone" with the placement diagram (before upload). */
@@ -42,7 +66,7 @@ type EvidenceContentProps = {
   onSelect: (key: string) => void;
   /** Open a key frame's sheet. */
   onOpenFrame?: (key: string, opener: HTMLElement) => void;
-  /** Scroll the selected entry into view (drawer); the wide panel only selects. */
+  /** Scroll the selected entry into view (the panel and the drawer, Story 4.6). */
   scrollSelected?: boolean;
   headerClassName?: string;
 };

@@ -20,7 +20,14 @@ import { FailedOutcome } from "./FailedOutcome";
 import { clockTime, threadDate } from "./format";
 import { HeaderEvidenceChip } from "./HeaderEvidenceChip";
 import { StepLog } from "./StepLogCard";
-import { completionAnnouncement, failureAnnouncement, outcomeOf, systemLineText, verdictOf } from "./outcome";
+import {
+  citedValueOf,
+  completionAnnouncement,
+  failureAnnouncement,
+  outcomeOf,
+  systemLineText,
+  verdictOf,
+} from "./outcome";
 import { RejectionOutcome } from "./RejectionOutcome";
 import { fpsLine, stepAnnouncements } from "./stepLog";
 import { isNetworkError, useAnalysis } from "./useAnalysis";
@@ -169,7 +176,14 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
         {outcome === "rejection" ? (
           <RejectionOutcome reasons={view.result?.reasons ?? []} time={clockTime(finishedAt)} />
         ) : null}
-        {verdict !== null ? <VerdictSummary verdict={verdict} time={clockTime(finishedAt)} /> : null}
+        {verdict !== null ? (
+          <VerdictSummary
+            verdict={verdict}
+            time={clockTime(finishedAt)}
+            cited={citedValueOf(view.result)}
+            explanation={view.result?.explanation?.text ?? null}
+          />
+        ) : null}
         {view.status === "failed" ? (
           <FailedOutcome
             analysisId={analysisId}

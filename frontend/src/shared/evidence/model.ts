@@ -101,7 +101,12 @@ export type EvidenceModel = {
   failed?: { onRetry: () => void };
   /** A finished result: frames, legend, measurement card, disclosures (replaces `entries` in the views). */
   result?: EvidenceResult;
+  /** What a pin or citation can lead to (Story 4.6), by evidence ID: every item with a valid `E<n>`. */
+  targets?: Readonly<Record<string, EvidenceTarget>>;
 };
+
+/** A pin or citation target (Story 4.6): its number and full accessible name. */
+export type EvidenceTarget = { n: number; name: string };
 
 /** `E<n>` → n; anything else → null (an entry is skipped rather than given a guessed number). */
 export function pinNumber(id: string): number | null {
@@ -109,10 +114,26 @@ export function pinNumber(id: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
+const lowerFirst = (label: string) => (label ? label.charAt(0).toLowerCase() + label.slice(1) : label);
+
 /** A pin's accessible name: "Evidence 3, hip movement toward the ball". */
 export function pinName(n: number, label: string): string {
-  const lowered = label ? label.charAt(0).toLowerCase() + label.slice(1) : label;
-  return EVIDENCE_PANEL_COPY.pin(n, lowered);
+  return EVIDENCE_PANEL_COPY.pin(n, lowerFirst(label));
+}
+
+/** A measurement target's name: "Evidence 3, hip movement toward the ball, 7% of body height, confidence high". */
+export function measurementPinName(n: number, label: string, display: string, band: ConfidenceLevel): string {
+  return EVIDENCE_PANEL_COPY.measurementPin(n, lowerFirst(label), display, band);
+}
+
+/** A key frame target's name: "Evidence 1, address frame, 0.84 s". */
+export function framePinName(n: number, label: string, time: string): string {
+  return EVIDENCE_PANEL_COPY.framePin(n, lowerFirst(label), time);
+}
+
+/** The accessible name of a pin for `key`: its target's name, else `pinName`. */
+export function targetName(model: EvidenceModel | null, key: string, n: number, label: string): string {
+  return model?.targets?.[key]?.name ?? pinName(n, label);
 }
 
 /** The number of pinned entries (the chip and panel count). */

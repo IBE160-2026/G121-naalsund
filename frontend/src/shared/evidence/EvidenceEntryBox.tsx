@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 
 import { EvidencePin } from "./EvidencePin";
 import { KeyFrame } from "./KeyFrame";
-import { type EvidenceEntry, pinName } from "./model";
+import { useEvidence } from "./EvidenceProvider";
+import { type EvidenceEntry, targetName } from "./model";
 
 const BOX =
   "flex w-full rounded-frame border-[1.4px] border-dashed border-hairline bg-paper p-3 text-left";
@@ -32,6 +33,7 @@ type EvidenceEntryBoxProps = {
  */
 export function EvidenceEntryBox({ entry, selected, onSelect, onOpenFrame, className }: EvidenceEntryBoxProps) {
   const imgId = useId();
+  const { model } = useEvidence();
   // The source whose image failed: the dashed fallback lasts until the entry remounts (never a retry loop).
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (entry.kind === "placeholder") {
@@ -51,6 +53,8 @@ export function EvidenceEntryBox({ entry, selected, onSelect, onOpenFrame, class
     );
   }
   const frame = entry.frame && entry.frame.src !== failedSrc ? entry.frame : undefined;
+  // The full name from the model's targets (Story 4.6): value and band, or the frame time.
+  const name = targetName(model, entry.key, entry.n, entry.label);
   if (frame) {
     return (
       <button
@@ -58,7 +62,7 @@ export function EvidenceEntryBox({ entry, selected, onSelect, onOpenFrame, class
         data-slot="evidence-entry"
         data-entry={entry.key}
         data-frame=""
-        aria-label={pinName(entry.n, entry.label)}
+        aria-label={name}
         aria-describedby={imgId}
         aria-current={selected ? "true" : undefined}
         aria-haspopup={onOpenFrame ? "dialog" : undefined}
@@ -81,7 +85,7 @@ export function EvidenceEntryBox({ entry, selected, onSelect, onOpenFrame, class
       type="button"
       data-slot="evidence-entry"
       data-entry={entry.key}
-      aria-label={pinName(entry.n, entry.label)}
+      aria-label={name}
       aria-current={selected ? "true" : undefined}
       onClick={() => onSelect(entry.key)}
       className={cn(

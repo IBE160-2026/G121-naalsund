@@ -12,9 +12,13 @@ import {
   type EvidenceMeasurement,
   type EvidenceModel,
   type EvidenceResult,
+  type EvidenceTarget,
+  framePinName,
   frameTime,
   keyFrameAlt,
   MEASUREMENT_COPY,
+  measurementPinName,
+  pinName,
   pinNumber,
 } from "@/shared/evidence";
 
@@ -157,6 +161,29 @@ function citedOf(result: AnalysisResult, fault: FaultItem | null, items: Evidenc
   return keyOf(wanted) ?? measurements[0]?.key ?? null;
 }
 
+/**
+ * What each pin or citation leads to (Story 4.6), for every item with a valid `E<n>`: a measurement
+ * named with its label, display and band (from the joined `measurements[]` item), a key frame with
+ * its label and event time; an item that cannot be joined keeps the plain pin name.
+ */
+function targetsOf(result: AnalysisResult, items: EvidenceItem[]): Record<string, EvidenceTarget> {
+  const byKey = new Map((result.measurements ?? []).map((m) => [m.key, m]));
+  const targets: Record<string, EvidenceTarget> = {};
+  for (const item of items) {
+    const n = pinNumber(item.id);
+    if (n === null) continue;
+    const m = item.kind === "measurement" && item.measurement_key ? byKey.get(item.measurement_key) : undefined;
+    const time = item.kind === "key_frame" ? frameTime(item.t_ms) : undefined;
+    const name = m
+      ? measurementPinName(n, m.label, m.display, m.band)
+      : time
+        ? framePinName(n, item.label, time)
+        : pinName(n, item.label);
+    targets[item.id] = { n, name };
+  }
+  return targets;
+}
+
 /** The clip checks: all of them, `warn` counted as passed, with the fps warning line. */
 function clipChecksOf(result: AnalysisResult): EvidenceResult["clipChecks"] {
   const items = (result.clip_checks ?? []).map((c) => ({ key: c.key, outcome: c.outcome, display: c.display }));
@@ -223,6 +250,7 @@ function resultEvidence(view: AnalysisView, items: EvidenceItem[]): EvidenceMode
     diagram: false,
     peek: false,
     count: items.filter((i) => pinNumber(i.id) !== null).length,
+    targets: targetsOf(result, items),
     // With no evidence at all the three placeholders stay (nothing to cite).
     ...(n > 0 ? { result: section } : {}),
   };

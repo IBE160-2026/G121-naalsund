@@ -74,5 +74,9 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 4.5 — Evidence result section with a screen reader — the card reads label, value, unit line, "Rule: …" and the band; the disclosure rows announce expanded/collapsed; selecting a row under "n more measurements" keeps focus and marks it current.
 - 4.5 — 200 % text in the Evidence panel, drawer and tray — the 52px value, ruler labels and disclosure rows stay readable with no horizontal scroll.
 - 4.5 — Remove verification leftovers when no longer needed — test account `d12-45-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`.
+- 4.6 — Pins and citations with a screen reader — on `/swing/{id}` the `[n]` citation, the cited value and the panel pins read "Evidence n, label, value, confidence …" (frames: name and time); activating one moves to the item; tab order follows the reading order. Decide on the spec's [review] Design Notes (interim summary shows the explanation uncollapsed until Story 4.7; unknown citations stay raw "[E9]").
+- 4.6 — Citation on a real phone — tap `[n]` with a finger (44px hit area), the tray opens at the item; keyboard focus ring visible on the citation and the pin.
+- 4.6 — Reduced motion on a device — with "reduce motion" on, activating a citation jumps to the item (no glide) and lit pins never pulse.
+- 4.6 — Remove verification leftovers when no longer needed — test account `d12-46-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`.
 
 ## Blocked

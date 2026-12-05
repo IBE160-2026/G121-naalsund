@@ -400,3 +400,43 @@ describe("the result section (Story 4.5)", () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 });
+
+describe("pin and citation targets (Story 4.6)", () => {
+  it("every item with a valid E<n> has a target: measurements with value and band, frames with their time", () => {
+    const model = analysisEvidence(RESULT_FIXTURES.earlyExtension);
+    expect(model.targets).toEqual({
+      E1: { n: 1, name: "Evidence 1, address frame, 0.86 s" },
+      E2: { n: 2, name: "Evidence 2, impact frame, 2.07 s" },
+      E3: { n: 3, name: "Evidence 3, hip movement toward the ball, 7% of body height, confidence high" },
+      E4: { n: 4, name: "Evidence 4, posture angle change, 6°, confidence high" },
+      E5: { n: 5, name: "Evidence 5, hand path over the top, 1% of body height, confidence medium" },
+      E6: { n: 6, name: "Evidence 6, trail hip sway, 4°, confidence low" },
+      E7: { n: 7, name: "Evidence 7, top frame, 1.40 s" },
+    });
+  });
+
+  it("the band is the measurement's own (60 fps: medium)", () => {
+    expect(analysisEvidence(RESULT_FIXTURES.sixtyFps).targets!.E3.name).toBe(
+      "Evidence 3, hip movement toward the ball, 7% of body height, confidence medium",
+    );
+  });
+
+  it("an invalid ID has no target; an item that cannot be joined keeps the plain pin name", () => {
+    const v = structuredClone(RESULT_FIXTURES.earlyExtension);
+    v.result!.evidence = [
+      ...v.result!.evidence.filter((e) => e.id !== "E6"),
+      { id: "frame-x", kind: "key_frame", event: "top", label: "Odd", t_ms: 100 },
+      { id: "E8", kind: "key_frame", event: "top", label: "Top of backswing" },
+    ];
+    v.result!.measurements = v.result!.measurements.filter((m) => m.key !== "hand_path_over_top");
+    const targets = analysisEvidence(v).targets!;
+    expect(Object.keys(targets)).not.toContain("frame-x");
+    expect(targets.E5).toEqual({ n: 5, name: "Evidence 5, hand path over the top" });
+    expect(targets.E8).toEqual({ n: 8, name: "Evidence 8, top of backswing" });
+  });
+
+  it("only a finished result has targets", () => {
+    expect(loadingEvidence().targets).toBeUndefined();
+    expect(analysisEvidence(view("running", ["done", "done", "running"], ALL)).targets).toBeUndefined();
+  });
+});

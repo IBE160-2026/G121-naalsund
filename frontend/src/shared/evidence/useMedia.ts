@@ -6,6 +6,8 @@ import { useSyncExternalStore } from "react";
 export const MD_QUERY = "(min-width: 768px)";
 /** From here the Evidence panel is a column beside the thread. */
 export const WIDE_QUERY = "(min-width: 1344px)";
+/** The player asked for less motion: scrolls jump instead of gliding. */
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 function media(query: string): MediaQueryList | null {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null;

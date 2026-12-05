@@ -9,6 +9,12 @@ export const EVIDENCE_PANEL_COPY = {
   close: "Close evidence",
   open: "Open evidence",
   pin: (n: number, label: string) => `Evidence ${n}, ${label}`,
+  /** A measurement pin or citation (Story 4.6): "Evidence 3, hip movement toward the ball, 7% of
+   * body height, confidence high". `label` comes lower-cased (first letter). */
+  measurementPin: (n: number, label: string, display: string, band: ConfidenceLevel) =>
+    `Evidence ${n}, ${label}, ${display}, confidence ${band}`,
+  /** A key frame pin or citation (Story 4.6): "Evidence 1, address frame, 0.84 s". */
+  framePin: (n: number, label: string, time: string) => `Evidence ${n}, ${label}, ${time}`,
   confidence: (level: ConfidenceLevel) => `confidence: ${level}`,
   /** The header count on a result: "3 pins", "1 pin". */
   pins: (n: number) => (n === 1 ? "1 pin" : `${n} pins`),

@@ -17,7 +17,7 @@ const PEEK_HEIGHT = "h-[84px]";
  * its entry. Hidden while the tray is open.
  */
 export function EvidencePeek() {
-  const { model, overlay, select, openOverlay } = useEvidence();
+  const { model, overlay, cite, openOverlay } = useEvidence();
   if (!model) return null;
   const pins = model.entries.flatMap((e) => (e.kind === "pin" ? [e] : []));
   return (
@@ -58,7 +58,8 @@ export function EvidencePeek() {
                 type="button"
                 aria-label={pinName(pin.n, pin.label)}
                 aria-haspopup="dialog"
-                onClick={() => select(pin.key)}
+                // Cite: the tray opens at the pin, and focus returns here when it closes.
+                onClick={(event) => cite(pin.key, event.currentTarget)}
                 className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full"
               >
                 <EvidencePin n={pin.n} />

@@ -12,6 +12,7 @@ import {
 } from "@/shared/api";
 import { EvidencePanel, EvidenceProvider } from "@/shared/evidence";
 import { ShellHeaderProvider, useShellHeader } from "@/shared/layout";
+import { RESULT_FIXTURES } from "@/test/fixtures/results";
 
 import { SwingThread } from ".";
 
@@ -1069,5 +1070,80 @@ describe("SwingThread failed outcome (Story 3.9)", () => {
     await tick(0);
     await press(tryAgain());
     expect(notFound).toHaveBeenCalled();
+  });
+});
+
+describe("SwingThread citations (Story 4.6)", () => {
+  const E3 = "Evidence 3, hip movement toward the ball, 7% of body height, confidence high";
+  const findVerdict = (container: HTMLElement) =>
+    vi.waitFor(() => {
+      const el = container.querySelector<HTMLElement>("[data-slot='verdict-summary']");
+      if (!el) throw new Error("no verdict yet");
+      return el;
+    });
+  function renderResult(fixture: AnalysisView) {
+    fallback = () => json({ ...fixture, id: ID });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <EvidenceProvider>
+          <SwingThread analysisId={ID} />
+          <EvidencePanel />
+        </EvidenceProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it("a verified fault: the cited value under the band and the explanation with its citations as buttons", async () => {
+    const { container } = renderResult(RESULT_FIXTURES.earlyExtension);
+    const verdict = await findVerdict(container);
+    const value = await vi.waitFor(() => {
+      const el = verdict.querySelector<HTMLElement>("[data-slot='cited-value']");
+      if (!el) throw new Error("no cited value yet");
+      return el;
+    });
+    expect(value.tagName).toBe("BUTTON");
+    expect(value.getAttribute("aria-label")).toBe(E3);
+    expect(within(value).getByText("Hip movement toward the ball")).toBeTruthy();
+    expect(value.querySelector("[data-slot='pin']")!.textContent).toBe("3");
+    expect(value.querySelector("[data-slot='measurement-display']")!.textContent).toBe("7% of body height");
+    expect(value.querySelector("[data-slot='confidence-band']")!.getAttribute("data-level")).toBe("high");
+    // The value row comes after the verdict band.
+    const bands = verdict.querySelectorAll("[data-slot='confidence-band']");
+    expect(bands[0].compareDocumentPosition(value) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const text = verdict.querySelector<HTMLElement>("[data-slot='verdict-explanation']")!;
+    expect(text.tagName).toBe("P");
+    const citation = within(text).getByRole("button", { name: E3 });
+    expect(citation.textContent).toBe("[3]");
+    // The unknown ID stays raw text.
+    expect(text.textContent).toContain("[E9]");
+    expect(within(text).getAllByRole("button")).toHaveLength(1);
+
+    // Activating the citation lights the measurement card in the panel.
+    await act(async () => citation.click());
+    const aside = screen.getByRole("complementary", { name: "Evidence" });
+    const card = aside.querySelector("[data-slot='measurement-card']")!;
+    expect(card.getAttribute("data-entry")).toBe("E3");
+    expect(card.getAttribute("aria-current")).toBe("true");
+    expect(citation.getAttribute("data-lit")).toBe("true");
+    expect(value.getAttribute("data-lit")).toBe("true");
+  });
+
+  it("no verified fault: no cited value row, the explanation still shown", async () => {
+    const { container } = renderResult(RESULT_FIXTURES.noFaultNoObservation);
+    const verdict = await findVerdict(container);
+    expect(verdict.querySelector("[data-slot='cited-value']")).toBeNull();
+    expect(within(verdict).queryAllByRole("button")).toHaveLength(0);
+    expect(verdict.querySelector("[data-slot='verdict-explanation']")!.textContent).toBe(
+      "No verified fault found in this swing. None of my three rules fired, so I have no drill to give you.",
+    );
+  });
+
+  it("a possible fault only: no cited value row; no explanation → no paragraph", async () => {
+    const { container } = renderResult(RESULT_FIXTURES.possibleFault);
+    const verdict = await findVerdict(container);
+    expect(verdict.querySelector("[data-slot='cited-value']")).toBeNull();
+    expect(verdict.querySelector("[data-slot='verdict-explanation']")).toBeNull();
   });
 });

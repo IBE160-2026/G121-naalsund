@@ -74,14 +74,18 @@ function TrayRow({ model, selected, onSelect, onOpenFrame }: TrayRowProps) {
  * sheet.
  */
 export function EvidenceTray() {
-  const { model, overlay, selected, select, openOverlay, closeOverlay, openFrame } = useEvidence();
+  const { model, overlay, selected, select, openOverlay, closeOverlay, openFrame, overlayReturnFocus } = useEvidence();
   if (!model) return null;
   return (
     <Sheet
       open={overlay === "tray"}
       onOpenChange={(open) => (open ? openOverlay() : closeOverlay("tray"))}
       // Replaced by the key frame sheet: that sheet takes focus, so returning it here would steal it.
-      finalFocus={overlay !== "frame"}
+      // Opened by a pin or citation: focus returns to it (Story 4.6).
+      finalFocus={overlay === "frame" ? false : overlayReturnFocus}
+      // Opened at an item: focus the title, not the row's first entry, whose focus would scroll the
+      // row back to the start and away from the item (Story 4.6).
+      initialFocus={selected !== null ? "title" : undefined}
       title={COPY.trayTitle}
       titleClassName="text-evidence-teal"
       description={model.subtitle}

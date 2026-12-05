@@ -10,11 +10,11 @@ import { useEvidence } from "./EvidenceProvider";
 /**
  * The Evidence drawer at 768–1343px (UX-DR13): 408px on card at the right, over the scrim, with
  * "Close evidence" at the top right. A modal dialog (Base UI): focus moves in and is trapped; Esc,
- * the close button or a scrim click close it, and focus returns to the chip that opened it. A key
- * frame opens its sheet in place of the drawer (sheets never stack).
+ * the close button or a scrim click close it, and focus returns to the chip, pin or citation that
+ * opened it. A key frame opens its sheet in place of the drawer (sheets never stack).
  */
 export function EvidenceDrawer() {
-  const { model, overlay, selected, select, openOverlay, closeOverlay, openFrame } = useEvidence();
+  const { model, overlay, selected, select, openOverlay, closeOverlay, openFrame, overlayReturnFocus } = useEvidence();
   if (!model) return null;
   return (
     <Dialog.Root open={overlay === "drawer"} onOpenChange={(open) => (open ? openOverlay() : closeOverlay("drawer"))}>
@@ -24,7 +24,8 @@ export function EvidenceDrawer() {
           data-slot="evidence-drawer"
           aria-modal="true"
           // Replaced by the key frame sheet: that sheet takes focus, so returning it here would steal it.
-          finalFocus={overlay !== "frame"}
+          // Opened by a pin or citation: focus returns to it (Story 4.6).
+          finalFocus={overlay === "frame" ? false : overlayReturnFocus}
           className="fixed top-0 right-0 flex h-dvh w-evidence-width max-w-full flex-col overflow-y-auto overscroll-contain border-l border-hairline bg-card p-panel-padding text-ink outline-none"
         >
           <Dialog.Close
