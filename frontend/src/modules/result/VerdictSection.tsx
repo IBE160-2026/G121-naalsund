@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
 import { type AnalysisResult, type FaultItem, guideStepNumber, useConfig } from "@/shared/api";
 import { CoachMessage } from "@/shared/conversation";
 
 import { RESULT_COPY as COPY } from "./copy";
 import { FeelCue } from "./FeelCue";
-import { filmBetterOf, leadLine } from "./select";
+import { JUMP_SCROLL_MARGIN, JumpHeading } from "./JumpHeading";
+import { filmBetterOf, jumpId, leadLine } from "./select";
 import { VerdictCard } from "./VerdictCard";
 
 /** The low band's one film-better line: the first hint's detail, then its filming-guide link. */
@@ -35,7 +37,8 @@ function FilmBetterLine({ result, fault }: { result: AnalysisResult; fault: Faul
  */
 export function VerdictSection({ result, fault, time }: { result: AnalysisResult; fault: FaultItem; time: string }) {
   return (
-    <section data-slot="verdict" data-fault={fault.key} aria-label={fault.label} className="flex min-w-0 flex-col gap-5">
+    <section data-slot="verdict" data-fault={fault.key} aria-label={fault.label} className={cn("flex min-w-0 flex-col gap-5", JUMP_SCROLL_MARGIN)}>
+      <JumpHeading id={jumpId("verdict", fault.key)}>{COPY.jumpWithFault(COPY.jump.verdict, fault.label)}</JumpHeading>
       <CoachMessage time={time}>
         <p data-slot="verdict-lead" className="type-coach-lead-mobile md:type-coach-lead">
           {leadLine(fault)}

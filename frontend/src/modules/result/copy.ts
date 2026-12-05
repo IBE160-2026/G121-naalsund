@@ -58,4 +58,14 @@ export const RESULT_COPY = {
     "None of my three rules fired, and nothing else stood out that I can measure. That's a real answer.",
   checked: (list: readonly string[]) => `Checked: ${list.join(" · ")}`,
   possibleTag: " (possible)",
+  // Story 4.10: the jump chips under the result header (mockup 04; no "Ask the coach" chip until Epic 6).
+  jumpTo: "Jump to",
+  jump: {
+    verdict: "Verdict",
+    why: "Why",
+    practise: "Practise",
+    alsoChecked: "Also checked",
+  },
+  /** "Verdict · {fault}": a chip label (several faults) and every per-fault focus heading. */
+  jumpWithFault: (label: string, fault: string) => `${label} · ${fault}`,
 } as const;

@@ -341,6 +341,8 @@ export interface components {
          * @description Public runtime config. Only fields whose feature exists.
          */
         ConfigOut: {
+            /** Chat Enabled */
+            chat_enabled: boolean;
             consent: components["schemas"]["ConsentOut"];
             /** Guide Steps */
             guide_steps: components["schemas"]["GuideStep"][];

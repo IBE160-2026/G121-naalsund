@@ -6,7 +6,8 @@ import { CoachMessage } from "@/shared/conversation";
 import { CitePin, ConfidenceBand } from "@/shared/evidence";
 
 import { RESULT_COPY as COPY } from "./copy";
-import { type ChainRole, type ChainValue, chainLinksOf, chainValueOf } from "./select";
+import { JUMP_SCROLL_MARGIN, JumpHeading } from "./JumpHeading";
+import { type ChainRole, type ChainValue, chainLinksOf, chainValueOf, jumpId } from "./select";
 
 /** DESIGN.md chain-link tokens: inferred (dashed SVG outline), measured, verified. */
 const INFERRED_CLASS = "chain-link-inferred bg-paper";
@@ -117,8 +118,9 @@ export function WhySection({ result, fault, time }: { result: AnalysisResult; fa
       data-slot="why"
       data-fault={fault.key}
       aria-label={COPY.whyLabel(fault.label)}
-      className="flex min-w-0 flex-col gap-4"
+      className={cn("flex min-w-0 flex-col gap-4", JUMP_SCROLL_MARGIN)}
     >
+      <JumpHeading id={jumpId("why", fault.key)}>{COPY.whyLabel(fault.label)}</JumpHeading>
       <CoachMessage time={time}>
         <p data-slot="why-intro">{COPY.whyIntro}</p>
       </CoachMessage>

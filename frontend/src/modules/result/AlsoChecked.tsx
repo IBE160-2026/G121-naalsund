@@ -4,7 +4,8 @@ import { CitePin, ConfidenceBand } from "@/shared/evidence";
 import { StatusChip } from "@/shared/ui";
 
 import { RESULT_COPY as COPY } from "./copy";
-import { alsoCheckedRowOf, otherFaults } from "./select";
+import { JUMP_HEADING, JUMP_SCROLL_MARGIN } from "./JumpHeading";
+import { alsoCheckedRowOf, jumpId, otherFaults } from "./select";
 
 function AlsoCheckedRow({ result, fault, first }: { result: AnalysisResult; fault: FaultItem; first: boolean }) {
   const row = alsoCheckedRowOf(result, fault);
@@ -42,13 +43,15 @@ export function AlsoChecked({ result }: { result: AnalysisResult }) {
   const faults = otherFaults(result);
   if (faults.length === 0) return null;
   return (
-    <section data-slot="also-checked" aria-label={COPY.alsoChecked} className="flex min-w-0 flex-col">
+    <section data-slot="also-checked" aria-label={COPY.alsoChecked} className={cn("flex min-w-0 flex-col", JUMP_SCROLL_MARGIN)}>
       <div
         data-slot="also-checked-card"
         className="flex min-w-0 flex-col rounded-md border border-hairline bg-card px-4 pt-4 pb-1"
       >
         <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <p className="type-card-title-sm text-ink">{COPY.alsoChecked}</p>
+          <h2 id={jumpId("also-checked")} tabIndex={-1} className={cn("type-card-title-sm text-ink", JUMP_HEADING)}>
+            {COPY.alsoChecked}
+          </h2>
           <p data-slot="also-checked-count" className="ml-auto type-meta text-ink-2">
             {COPY.otherFaults(faults.length)}
           </p>

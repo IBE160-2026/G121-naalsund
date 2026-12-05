@@ -10,6 +10,7 @@ import { PractiseSection } from "./ExerciseCard";
 import { ExplanationRow } from "./ExplanationRow";
 import { NoFaultMessage } from "./NoFaultMessage";
 import { ObservationCard } from "./ObservationCard";
+import { ResultComposer } from "./ResultComposer";
 import { verifiedFaults } from "./select";
 import { VerdictSection } from "./VerdictSection";
 
@@ -18,7 +19,8 @@ import { VerdictSection } from "./VerdictSection";
  * ordered by band (high → low) (Story 4.7); the collapsed full explanation; per verified fault its
  * Why and Practise sections (Story 4.8); then "Also checked" and the unverified observation (Story
  * 4.9). With none: the no-fault coach message with its "Checked:" line, the observation, then the
- * explanation. Possible and absent faults appear only in "Also checked" / "Checked:". Everything
+ * explanation. Both end with the disabled composer when chat is enabled (Story 4.10). Possible and
+ * absent faults appear only in "Also checked" / "Checked:". Everything
  * shown comes from the result.
  */
 export function ResultView({ result, time }: { result: AnalysisResult; time: string }) {
@@ -29,6 +31,7 @@ export function ResultView({ result, time }: { result: AnalysisResult; time: str
         <NoFaultMessage result={result} time={time} />
         <ObservationCard observation={result.observation} />
         <ExplanationRow explanation={result.explanation} />
+        <ResultComposer />
       </div>
     );
   }
@@ -46,6 +49,7 @@ export function ResultView({ result, time }: { result: AnalysisResult; time: str
       ))}
       <AlsoChecked result={result} />
       <ObservationCard observation={result.observation} />
+      <ResultComposer />
     </div>
   );
 }

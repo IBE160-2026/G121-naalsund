@@ -1,8 +1,10 @@
+import { cn } from "@/lib/utils";
 import type { AnalysisResult } from "@/shared/api";
 import { CoachMessage } from "@/shared/conversation";
 
 import { RESULT_COPY as COPY } from "./copy";
-import { checkedLine } from "./select";
+import { JUMP_HEADING } from "./JumpHeading";
+import { checkedLine, jumpId } from "./select";
 
 /**
  * The no-fault answer (Story 4.9): one coach message with "No verified fault found", the one coach
@@ -15,9 +17,14 @@ export function NoFaultMessage({ result, time }: { result: AnalysisResult; time:
   return (
     <CoachMessage time={time}>
       <div data-slot="no-fault" className="flex min-w-0 flex-col gap-2">
-        <p data-slot="no-fault-title" className="type-fault-name break-words text-ink">
+        <h2
+          id={jumpId("no-fault")}
+          tabIndex={-1}
+          data-slot="no-fault-title"
+          className={cn("type-fault-name break-words text-ink", JUMP_HEADING)}
+        >
           {COPY.noFault}
-        </p>
+        </h2>
         <p data-slot="no-fault-line">
           {hasObservation ? COPY.noFaultLineWithObservation : COPY.noFaultLineNoObservation}
         </p>

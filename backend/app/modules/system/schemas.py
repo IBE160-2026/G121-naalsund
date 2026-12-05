@@ -32,6 +32,7 @@ class ConfigOut(ApiModel):
     """Public runtime config. Only fields whose feature exists."""
 
     mock_mode: bool
+    chat_enabled: bool
     consent: ConsentOut
     guide_steps: list[GuideStep]  # type: ignore[valid-type]
     upload: UploadLimitsOut

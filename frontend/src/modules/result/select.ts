@@ -157,3 +157,37 @@ export function checkedLine(result: AnalysisResult): string | null {
   if (faults.length === 0) return null;
   return COPY.checked(faults.map((f) => lowerFirst(f.label) + (f.outcome === "possible" ? COPY.possibleTag : "")));
 }
+
+// --------------------------------------------------------------------------- Story 4.10: jump chips
+
+export type JumpKind = "verdict" | "why" | "practise" | "also-checked" | "no-fault";
+
+/** The one id of a jump target's heading, shared by the chip and the section: `jump-why-{fault key}`. */
+export function jumpId(kind: JumpKind, faultKey?: string): string {
+  return faultKey === undefined ? `jump-${kind}` : `jump-${kind}-${faultKey}`;
+}
+
+export type JumpTarget = { id: string; label: string };
+
+/**
+ * The chips of the "Jump to" bar in reading order, with the same conditions as the sections render:
+ * every verified fault's Verdict (band order), then per fault Why (with chain links) and Practise
+ * (with a drill or mobility exercise), then "Also checked" (with another fault). No verified fault →
+ * one "Verdict" chip on the no-fault answer.
+ */
+export function jumpTargetsOf(result: AnalysisResult): JumpTarget[] {
+  const faults = verifiedFaults(result);
+  if (faults.length === 0) return [{ id: jumpId("no-fault"), label: COPY.jump.verdict }];
+  const several = faults.length > 1;
+  const label = (base: string, fault: FaultItem) => (several ? COPY.jumpWithFault(base, fault.label) : base);
+  const targets: JumpTarget[] = faults.map((f) => ({ id: jumpId("verdict", f.key), label: label(COPY.jump.verdict, f) }));
+  for (const f of faults) {
+    if (chainLinksOf(f).length > 0) targets.push({ id: jumpId("why", f.key), label: label(COPY.jump.why, f) });
+    const { drill, mobility } = exercisesOf(f);
+    if (drill !== null || mobility !== null) {
+      targets.push({ id: jumpId("practise", f.key), label: label(COPY.jump.practise, f) });
+    }
+  }
+  if (otherFaults(result).length > 0) targets.push({ id: jumpId("also-checked"), label: COPY.jump.alsoChecked });
+  return targets;
+}

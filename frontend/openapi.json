@@ -468,6 +468,10 @@
       "ConfigOut": {
         "description": "Public runtime config. Only fields whose feature exists.",
         "properties": {
+          "chat_enabled": {
+            "title": "Chat Enabled",
+            "type": "boolean"
+          },
           "consent": {
             "$ref": "#/components/schemas/ConsentOut"
           },
@@ -488,6 +492,7 @@
         },
         "required": [
           "mock_mode",
+          "chat_enabled",
           "consent",
           "guide_steps",
           "upload"

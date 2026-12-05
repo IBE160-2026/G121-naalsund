@@ -5,7 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "./client";
 import { queryKeys } from "./queryKeys";
 
-/** Public runtime config from `GET /api/config` (`mock_mode`, `consent`, `guide_steps`). */
+/**
+ * Public runtime config from `GET /api/config` (`mock_mode`, `chat_enabled`, `consent`, `guide_steps`,
+ * `upload`). `chat_enabled` is `FEATURE_CHAT`: a result shows the disabled composer only when it is
+ * `true` (Story 4.10).
+ */
 export function useConfig() {
   return useQuery({
     queryKey: queryKeys.config,

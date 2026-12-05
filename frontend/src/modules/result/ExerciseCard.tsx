@@ -3,7 +3,8 @@ import type { Exercise, FaultItem } from "@/shared/api";
 import { CoachMessage } from "@/shared/conversation";
 
 import { RESULT_COPY as COPY } from "./copy";
-import { exercisesOf, lowerFirst } from "./select";
+import { JUMP_SCROLL_MARGIN, JumpHeading } from "./JumpHeading";
+import { exercisesOf, jumpId, lowerFirst } from "./select";
 
 function ExerciseHalf({
   slot,
@@ -61,8 +62,9 @@ export function PractiseSection({ fault, several, time }: { fault: FaultItem; se
       data-slot="practise"
       data-fault={fault.key}
       aria-label={COPY.practiseLabel(fault.label)}
-      className="flex min-w-0 flex-col gap-4"
+      className={cn("flex min-w-0 flex-col gap-4", JUMP_SCROLL_MARGIN)}
     >
+      <JumpHeading id={jumpId("practise", fault.key)}>{COPY.practiseLabel(fault.label)}</JumpHeading>
       <CoachMessage time={time}>
         <p data-slot="practise-intro">{COPY.practiseIntro(several)}</p>
       </CoachMessage>

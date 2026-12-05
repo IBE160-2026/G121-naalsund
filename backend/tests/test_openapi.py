@@ -73,6 +73,7 @@ def test_system_routes_are_in_the_contract() -> None:
     components = schema["components"]["schemas"]
     assert components["ConfigOut"]["properties"] == {
         "mock_mode": {"title": "Mock Mode", "type": "boolean"},
+        "chat_enabled": {"title": "Chat Enabled", "type": "boolean"},
         "consent": {"$ref": "#/components/schemas/ConsentOut"},
         "guide_steps": {"items": {"$ref": "#/components/schemas/GuideStep"}, "title": "Guide Steps", "type": "array"},
         "upload": {"$ref": "#/components/schemas/UploadLimitsOut"},

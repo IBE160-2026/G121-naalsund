@@ -10,6 +10,8 @@ import {
   checkedLine,
   filmBetterOf,
   impactFrameOf,
+  jumpId,
+  jumpTargetsOf,
   leadLine,
   lowerFirst,
   otherFaults,
@@ -163,5 +165,69 @@ describe("Story 4.9: otherFaults, alsoCheckedRowOf, checkedLine", () => {
     const r = result("noFaultNoObservation");
     r.faults = [];
     expect(checkedLine(r)).toBeNull();
+  });
+});
+
+describe("jumpId and jumpTargetsOf (Story 4.10)", () => {
+  it("builds one id per kind and fault", () => {
+    expect(jumpId("verdict", "early_extension")).toBe("jump-verdict-early_extension");
+    expect(jumpId("also-checked")).toBe("jump-also-checked");
+    expect(jumpId("no-fault")).toBe("jump-no-fault");
+  });
+
+  it("one verified fault: Verdict · Why · Practise · Also checked", () => {
+    expect(jumpTargetsOf(result("earlyExtension"))).toEqual([
+      { id: "jump-verdict-early_extension", label: "Verdict" },
+      { id: "jump-why-early_extension", label: "Why" },
+      { id: "jump-practise-early_extension", label: "Practise" },
+      { id: "jump-also-checked", label: "Also checked" },
+    ]);
+  });
+
+  it("two verified faults: the verdicts first (band order), then each fault's Why and Practise, labelled with the fault", () => {
+    expect(jumpTargetsOf(result("twoVerifiedFaults")).map((t) => t.label)).toEqual([
+      "Verdict · Early extension",
+      "Verdict · Loss of posture",
+      "Why · Early extension",
+      "Practise · Early extension",
+      "Why · Loss of posture",
+      "Practise · Loss of posture",
+      "Also checked",
+    ]);
+    // Over the top (medium) comes first in the result, early extension (high) leads.
+    expect(jumpTargetsOf(result("twoVerifiedOutOfOrder")).map((t) => t.id).slice(0, 2)).toEqual([
+      "jump-verdict-early_extension",
+      "jump-verdict-over_the_top",
+    ]);
+  });
+
+  it.each(["noFaultNoObservation", "noFaultWithObservation", "possibleFault"] as const)(
+    "%s: only one Verdict chip on the no-fault answer",
+    (name) => {
+      expect(jumpTargetsOf(result(name))).toEqual([{ id: "jump-no-fault", label: "Verdict" }]);
+    },
+  );
+
+  it("leaves out a section that does not render: no chain, no exercises, no other fault", () => {
+    const r = result("earlyExtension");
+    const f = fault(r, "early_extension");
+    f.chain = [];
+    f.drill = null;
+    f.mobility = null;
+    r.faults = [f];
+    expect(jumpTargetsOf(r)).toEqual([{ id: "jump-verdict-early_extension", label: "Verdict" }]);
+  });
+
+  it("a mobility exercise without its notice does not count; the drill alone keeps Practise", () => {
+    const r = result("mobilityNoNotice");
+    expect(jumpTargetsOf(r).map((t) => t.label)).toContain("Practise");
+    fault(r, "early_extension").drill = null;
+    expect(jumpTargetsOf(r).map((t) => t.label)).not.toContain("Practise");
+  });
+
+  it("never offers an 'Ask the coach' chip", () => {
+    for (const name of Object.keys(RESULT_FIXTURES) as (keyof typeof RESULT_FIXTURES)[]) {
+      expect(jumpTargetsOf(result(name)).map((t) => t.label).join(" ")).not.toMatch(/ask/i);
+    }
   });
 });

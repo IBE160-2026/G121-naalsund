@@ -20,6 +20,7 @@ def get_config(settings: Settings) -> ConfigOut:
     consent = identity_service.current_consent()
     return ConfigOut(
         mock_mode=is_mock_mode(settings),
+        chat_enabled=settings.FEATURE_CHAT,
         consent=ConsentOut(version=consent.version, text=consent.text),
         guide_steps=[GuideStep(slug) for slug in get_rule_table().guide_steps],
         upload=UploadLimitsOut(

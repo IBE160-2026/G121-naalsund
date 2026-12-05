@@ -1257,3 +1257,45 @@ describe("SwingThread result view and citations (Stories 4.6, 4.7)", () => {
     expect(view.querySelector("[data-slot='explanation']")).toBeNull();
   });
 });
+
+describe("SwingThread jump chips (Story 4.10)", () => {
+  function renderFixture(fixture: AnalysisView) {
+    fallback = () => json({ ...fixture, id: ID });
+    return renderThread();
+  }
+  it("a result: the chip bar sits directly under the page header, before the thread", async () => {
+    const { container } = renderFixture(RESULT_FIXTURES.earlyExtension);
+    const bar = await vi.waitFor(() => {
+      const el = container.querySelector<HTMLElement>("[data-slot='jump-chips']");
+      if (!el) throw new Error("no bar yet");
+      return el;
+    });
+    expect(bar.tagName).toBe("NAV");
+    expect(bar.getAttribute("aria-label")).toBe("Jump to");
+    expect(bar.previousElementSibling!.getAttribute("data-slot")).toBe("page-header");
+    expect(bar.nextElementSibling!.getAttribute("data-slot")).toBe("swing-thread");
+    expect(Array.from(bar.querySelectorAll("button")).map((b) => b.textContent)).toEqual([
+      "Verdict",
+      "Why",
+      "Practise",
+      "Also checked",
+    ]);
+  });
+
+  it("no bar for a rejection, a failed analysis or an active one", async () => {
+    for (const fixture of [rejection(), view({ status: "failed", started_at: STARTED, finished_at: STARTED }), POSE_DONE]) {
+      const { container, unmount } = renderFixture(fixture);
+      await vi.waitFor(() => {
+        if (!container.querySelector("[data-slot='swing-thread']")) throw new Error("no thread yet");
+      });
+      expect(container.querySelector("[data-slot='jump-chips']")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("no bar on a cold load", () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    const { container } = renderThread();
+    expect(container.querySelector("[data-slot='jump-chips']")).toBeNull();
+  });
+});

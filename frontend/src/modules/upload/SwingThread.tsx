@@ -11,7 +11,7 @@ import {
   TypingIndicator,
 } from "@/shared/conversation";
 import { EvidencePeekSpacer, useRegisterEvidence } from "@/shared/evidence";
-import { ResultView } from "@/modules/result";
+import { JumpChips, ResultView } from "@/modules/result";
 import { LibraryStatus, PageHeader, notFoundOnApi404 } from "@/shared/layout";
 import { Button, InlineMessage, LoadFailed, Placeholder } from "@/shared/ui";
 
@@ -231,6 +231,9 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
           )
         }
       />
+      {view !== undefined && outcomeOf(view) === "result" && view.result !== null ? (
+        <JumpChips result={view.result} />
+      ) : null}
       {body}
       <PoliteAnnouncer message={announcement} />
       <EvidencePeekSpacer />
