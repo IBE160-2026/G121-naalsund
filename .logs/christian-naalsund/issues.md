@@ -81,3 +81,7 @@
 - [ ] 2026-12-05 [story-4-4-key-frames](983-2026-12-05-06-34-23-story-4-4-key-frames.md) — sjekk nøkkelbilder og arket med skjermleser
 - [ ] 2026-12-05 [story-4-4-key-frames](983-2026-12-05-06-34-23-story-4-4-key-frames.md) — sjekk sveip ned på arket på en ekte telefon
 - [ ] 2026-12-05 [story-4-4-key-frames](983-2026-12-05-06-34-23-story-4-4-key-frames.md) — slett testkontoen d12-44-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-5-maalinger-mot-regelen](982-2026-12-05-10-48-18-story-4-5-maalinger-mot-regelen.md) — godkjenn Evidence-resultatseksjonen visuelt mot mockups/04-result.svg og [review]-punktene i specen
+- [ ] 2026-12-05 [story-4-5-maalinger-mot-regelen](982-2026-12-05-10-48-18-story-4-5-maalinger-mot-regelen.md) — sjekk resultatseksjonen (kort, linjal, disclosure-rader) med skjermleser
+- [ ] 2026-12-05 [story-4-5-maalinger-mot-regelen](982-2026-12-05-10-48-18-story-4-5-maalinger-mot-regelen.md) — sjekk 200 % tekst i Evidence-panel, skuff og brett
+- [ ] 2026-12-05 [story-4-5-maalinger-mot-regelen](982-2026-12-05-10-48-18-story-4-5-maalinger-mot-regelen.md) — slett testkontoen d12-45-a@example.com fra dev-databasen
