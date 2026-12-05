@@ -6,9 +6,8 @@ import pytest
 from aicoach_engine import load_rules
 from httpx import ASGITransport, AsyncClient
 
-from app.core.settings import Settings
+from app.core.settings import Settings, is_mock_mode
 from app.modules.system.schemas import ConfigOut
-from app.modules.system.service import is_mock_mode
 
 CONSENT = {
     "version": "2026-11-25",
@@ -114,3 +113,13 @@ def test_config_consent_comes_from_the_identity_slice(monkeypatch: pytest.Monkey
 def test_is_mock_mode_never_raises_on_a_missing_key() -> None:
     assert is_mock_mode(Settings(_env_file=None, LLM_MODE="auto", OPENROUTER_API_KEY="")) is True
     assert is_mock_mode(Settings(_env_file=None, LLM_MODE="auto", OPENROUTER_API_KEY="k")) is False
+
+
+def test_is_mock_mode_has_one_definition_in_core_settings() -> None:
+    """Story 4.2: the system slice uses the core function; it does not define its own."""
+    from app.core import settings as core_settings
+    from app.modules.system import service
+
+    assert service.is_mock_mode is core_settings.is_mock_mode
+    assert is_mock_mode(Settings(_env_file=None, LLM_MODE="mock", OPENROUTER_API_KEY="k")) is True
+    assert is_mock_mode(Settings(_env_file=None, LLM_MODE="auto", OPENROUTER_API_KEY="   ")) is True

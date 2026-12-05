@@ -1,0 +1,435 @@
+"""The language-model gateway (Story 4.2): factory, Mock adapter, OpenRouter adapter, errors, cost log.
+
+Sockets are blocked for the whole folder (`conftest.py`). The OpenRouter adapter runs on a capturing
+`FunctionModel` with a fake key: nothing here reaches OpenRouter.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+from typing import Any
+
+import httpx
+import pytest
+from pydantic_ai.exceptions import ModelHTTPError
+from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, ToolCallPart, UserPromptPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.usage import RequestUsage
+
+from app.core.settings import Settings
+from app.modules.coach import llm
+from app.modules.coach.facts import CoachFacts, build_coach_facts
+from app.modules.coach.grounding import (
+    BasedOnEvidence,
+    BasedOnFact,
+    ExplainOut,
+    ObservationOut,
+    grounding_check,
+)
+from app.modules.coach.llm import (
+    CoachLLMError,
+    MockCoachLLM,
+    OpenRouterCoachLLM,
+    get_coach_llm,
+    instructions_for,
+)
+from tests.coach.fixtures import SM7, rules
+
+FAKE_KEY = "sk-test-not-real"
+MODEL = "test/model-not-real"
+ANALYSIS_ID = "a1b2c3d4-0000-4000-8000-feedbeefcafe"
+LOG_FIELDS = (
+    "event",
+    "analysis_id",
+    "adapter",
+    "model",
+    "kind",
+    "input_tokens",
+    "output_tokens",
+    "cost_usd",
+    "cost_nok",
+    "duration_ms",
+    "outcome",
+)
+
+
+def settings(**overrides: Any) -> Settings:
+    values: dict[str, Any] = {"LLM_MODE": "auto", "OPENROUTER_API_KEY": FAKE_KEY, "OPENROUTER_MODEL": MODEL}
+    values.update(overrides)
+    return Settings(_env_file=None, **values)
+
+
+def facts_for(name: str) -> CoachFacts:
+    return build_coach_facts(SM7[name](), rules())
+
+
+def llm_lines(caplog: pytest.LogCaptureFixture) -> list[dict[str, str]]:
+    lines = [r.getMessage() for r in caplog.records if r.name == "app.coach.llm"]
+    return [dict(pair.split("=", 1) for pair in line.split()) for line in lines]
+
+
+# --- Factory -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("mode", "key", "model", "expected"),
+    [
+        ("mock", "", MODEL, MockCoachLLM),
+        ("mock", FAKE_KEY, MODEL, MockCoachLLM),
+        ("auto", "", MODEL, MockCoachLLM),
+        ("auto", "   ", MODEL, MockCoachLLM),
+        ("auto", FAKE_KEY, MODEL, OpenRouterCoachLLM),
+        ("auto", FAKE_KEY, "", OpenRouterCoachLLM),
+    ],
+)
+def test_factory_picks_the_adapter(mode: str, key: str, model: str, expected: type) -> None:
+    adapter = get_coach_llm(settings(LLM_MODE=mode, OPENROUTER_API_KEY=key, OPENROUTER_MODEL=model), rules())
+    assert type(adapter) is expected
+
+
+@pytest.mark.parametrize(
+    ("mode", "key", "model"),
+    [("auto", "", MODEL), ("auto", "  ", MODEL), ("mock", FAKE_KEY, MODEL), ("auto", "", "")],
+)
+def test_without_a_key_nothing_of_openrouter_is_constructed(
+    monkeypatch: pytest.MonkeyPatch, mode: str, key: str, model: str
+) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise AssertionError("constructed without a key")
+
+    for name in ("OpenRouterProvider", "OpenRouterModel", "Agent"):
+        monkeypatch.setattr(llm, name, refuse)
+    s = settings(LLM_MODE=mode, OPENROUTER_API_KEY=key, OPENROUTER_MODEL=model)
+    assert isinstance(get_coach_llm(s, rules()), MockCoachLLM)
+    if not key.strip():
+        OpenRouterCoachLLM(s, rules())  # the adapter itself builds nothing without a key
+
+
+def test_a_key_with_a_blank_model_builds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise AssertionError("constructed without a model")
+
+    for name in ("OpenRouterProvider", "OpenRouterModel", "Agent"):
+        monkeypatch.setattr(llm, name, refuse)
+    assert isinstance(get_coach_llm(settings(OPENROUTER_MODEL="  "), rules()), OpenRouterCoachLLM)
+
+
+async def test_a_blank_model_refuses_as_unavailable(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    adapter = get_coach_llm(settings(OPENROUTER_MODEL=""), rules())
+    with pytest.raises(CoachLLMError) as info:
+        await adapter.explain(facts_for("ee_high"), analysis_id=ANALYSIS_ID)
+    assert info.value.kind == "unavailable"
+    [line] = llm_lines(caplog)
+    assert (line["adapter"], line["outcome"], line["cost_usd"]) == ("openrouter", "error", "null")
+
+
+# --- Mock adapter ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", list(SM7))
+async def test_mock_is_deterministic_grounded_and_built_from_the_facts(name: str) -> None:
+    table = rules()
+    facts = facts_for(name)
+    adapter = MockCoachLLM(table)
+    out = await adapter.explain(facts)
+    assert out == await adapter.explain(facts)
+
+    verified = [f for f in facts.faults if f.outcome == "verified"]
+    assert [c.fault_key for c in out.feel_cues] == [f.key for f in verified]
+    assert [c.text for c in out.feel_cues] == [table.faults[f.key].feel_cue for f in verified]
+    if facts.observation is not None:
+        assert out.observation_text == facts.observation.template_text
+        assert BasedOnFact(type="fact", key="observation") in out.based_on
+    else:
+        assert out.observation_text is None
+
+    if verified:
+        main = next(f for f in verified if f.key == facts.main_finding)
+        assert main.label in out.body and main.display in out.body
+        [cited] = re.findall(r"\[(E\d+)\]", out.body)
+        evidence = next(e for e in facts.evidence if e.id == cited)
+        assert evidence.kind == "measurement" and evidence.measurement_key == main.deciding_measurement
+        assert out.based_on[:3] == [
+            BasedOnEvidence(type="evidence", id=cited),
+            BasedOnFact(type="fact", key="drill"),
+            BasedOnFact(type="fact", key="mobility"),
+        ]
+    else:
+        assert out.body == table.coach.mock_explanations.no_fault
+        assert out.feel_cues == []
+        assert out.based_on[0] == BasedOnFact(type="fact", key="explanation")
+        for fault in facts.rule_table.faults:
+            assert fault.label.lower() not in out.body.lower()
+
+    checked = grounding_check(out, facts, "explanation")
+    assert checked.passed, checked.violations
+    if out.observation_text is not None:
+        obs = grounding_check(ObservationOut(text=out.observation_text), facts, "observation")
+        assert obs.passed, obs.violations
+
+
+def test_mock_falls_back_to_the_conservative_form_when_a_value_is_missing() -> None:
+    facts = facts_for("medium_fault")
+    main = next(f for f in facts.faults if f.key == facts.main_finding)
+    stripped = facts.model_copy(update={"faults": [main.model_copy(update={"drill": None}), *facts.faults[1:]]})
+    out = MockCoachLLM(rules()).render(stripped)
+    assert out.body == f"{main.label}, {rules().coach.band_phrases.medium}."
+
+
+# --- OpenRouter adapter on a FunctionModel -----------------------------------------------------
+
+
+class Capture:
+    """A `FunctionModel` function: records every request and answers with a fixed tool call."""
+
+    def __init__(self, args: dict[str, Any] | None = None, *, cost: float | None = 0.0012) -> None:
+        self.args = args
+        self.cost = cost
+        self.calls = 0
+        self.messages: list[ModelMessage] = []
+        self.instructions: str | None = None
+
+    def __call__(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        self.calls += 1
+        self.messages = messages
+        self.instructions = info.instructions
+        return ModelResponse(
+            parts=[ToolCallPart(info.output_tools[0].name, self.args)],
+            usage=RequestUsage(input_tokens=321, output_tokens=54),
+            provider_details={"cost": self.cost} if self.cost is not None else None,
+        )
+
+
+def adapter_on(function: Any, **overrides: Any) -> OpenRouterCoachLLM:
+    return OpenRouterCoachLLM(settings(**overrides), rules(), model=FunctionModel(function, model_name=MODEL))
+
+
+def valid_args(facts: CoachFacts) -> dict[str, Any]:
+    return MockCoachLLM(rules()).render(facts).model_dump()
+
+
+@pytest.mark.parametrize("name", list(SM7))
+async def test_the_request_holds_only_the_instructions_and_the_facts(name: str) -> None:
+    facts = facts_for(name)
+    capture = Capture(valid_args(facts))
+    out = await adapter_on(capture).explain(facts, analysis_id=ANALYSIS_ID)
+
+    assert isinstance(out, ExplainOut)
+    assert out == ExplainOut.model_validate(valid_args(facts))
+    assert capture.calls == 1
+    limit = rules().coach.word_limits.explanation
+    assert capture.instructions == instructions_for(rules())
+    for phrase in (
+        "plain words",
+        f"at most {limit} words",
+        "exactly one feel cue per verified fault",
+        "[E<n>]",
+        "Name only verified faults",
+    ):
+        assert phrase in capture.instructions
+
+    [request] = capture.messages
+    assert isinstance(request, ModelRequest)
+    assert all(isinstance(part, UserPromptPart) for part in request.parts)
+    [part] = request.parts
+    assert part.content == facts.model_dump_json()  # a plain string: no image or binary part
+    sent = capture.instructions + "\n" + part.content
+    for banned in ("@", "email", "user_id", "analysis_id", "clip_id", ".jpg", ".mp4", "/data", ANALYSIS_ID, FAKE_KEY):
+        assert banned not in sent, banned
+
+
+async def test_the_adapter_never_retries_and_times_out_from_settings() -> None:
+    adapter = adapter_on(Capture(valid_args(facts_for("ee_high"))), LLM_TIMEOUT_SECONDS=7)
+    assert adapter.timeout_seconds == 7
+    agent = adapter._agent
+    assert agent is not None
+    assert agent.model_settings == {"timeout": 7.0, "max_retries": 0}
+
+
+async def test_invalid_output_is_invalid_output_after_one_call() -> None:
+    capture = Capture({"bodyx": 1})
+    with pytest.raises(CoachLLMError) as info:
+        await adapter_on(capture).explain(facts_for("ee_high"))
+    assert info.value.kind == "invalid_output"
+    assert capture.calls == 1
+
+
+@pytest.mark.parametrize(
+    "error",
+    [ModelHTTPError(status_code=503, model_name=MODEL), httpx.ConnectError("refused"), OSError("unreachable")],
+)
+async def test_a_transport_error_is_unavailable_after_one_call(error: Exception) -> None:
+    calls = 0
+
+    def fail(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        nonlocal calls
+        calls += 1
+        raise error
+
+    with pytest.raises(CoachLLMError) as info:
+        await adapter_on(fail).explain(facts_for("ee_high"))
+    assert info.value.kind == "unavailable"
+    assert info.value.__cause__ is error
+    assert calls == 1
+
+
+async def test_a_slow_model_is_a_timeout_after_one_call(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    calls = 0
+    facts = facts_for("ee_high")
+
+    async def slow(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(5)
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, valid_args(facts))])
+
+    adapter = adapter_on(slow)
+    adapter.timeout_seconds = 0.05
+    with pytest.raises(CoachLLMError) as info:
+        await adapter.explain(facts, analysis_id=ANALYSIS_ID)
+    assert info.value.kind == "timeout"
+    assert calls == 1
+    [line] = llm_lines(caplog)
+    assert tuple(line) == LOG_FIELDS
+    assert (line["outcome"], line["cost_usd"], line["cost_nok"]) == ("timeout", "null", "null")
+
+
+async def test_a_cancelled_call_logs_one_line_and_stays_cancelled(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    started = asyncio.Event()
+
+    async def hang(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        started.set()
+        await asyncio.sleep(5)
+        raise AssertionError("not reached")
+
+    task = asyncio.create_task(adapter_on(hang).explain(facts_for("ee_high"), analysis_id=ANALYSIS_ID))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    [line] = llm_lines(caplog)
+    assert (line["outcome"], line["cost_usd"]) == ("error", "null")
+
+
+async def test_a_non_numeric_cost_logs_null_and_keeps_the_output(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    facts = facts_for("ee_high")
+    capture = Capture(valid_args(facts))
+    capture.cost = "n/a"  # type: ignore[assignment]
+    out = await adapter_on(capture).explain(facts)
+    assert out == ExplainOut.model_validate(valid_args(facts))
+    [line] = llm_lines(caplog)
+    assert (line["outcome"], line["cost_usd"], line["cost_nok"]) == ("ok", "null", "null")
+
+
+# --- The llm_call log line ---------------------------------------------------------------------
+
+
+def assert_clean(caplog: pytest.LogCaptureFixture, out: ExplainOut | None = None) -> None:
+    text = "\n".join(r.getMessage() for r in caplog.records)
+    for secret in (FAKE_KEY, "@", "Rules:", "plain words"):
+        assert secret not in text
+    if out is not None:
+        assert out.body not in text
+        for cue in out.feel_cues:
+            assert cue.text not in text
+
+
+async def test_the_mock_logs_one_free_line(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    out = await get_coach_llm(settings(LLM_MODE="mock"), rules()).explain(facts_for("ee_high"), analysis_id=ANALYSIS_ID)
+    [line] = llm_lines(caplog)
+    assert tuple(line) == LOG_FIELDS
+    assert line["event"] == "llm_call"
+    assert line["analysis_id"] == ANALYSIS_ID
+    assert (line["adapter"], line["model"], line["kind"]) == ("mock", "mock", "explanation")
+    assert (line["input_tokens"], line["output_tokens"], line["cost_usd"], line["cost_nok"]) == ("0", "0", "0", "0")
+    assert float(line["duration_ms"]) >= 0
+    assert line["outcome"] == "ok"
+    assert_clean(caplog, out)
+
+
+async def test_an_ok_call_logs_tokens_and_cost_in_usd_and_nok(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    facts = facts_for("two_verified")
+    out = await adapter_on(Capture(valid_args(facts)), AI_USD_NOK=10.5).explain(facts, analysis_id=ANALYSIS_ID)
+    [line] = llm_lines(caplog)
+    assert tuple(line) == LOG_FIELDS
+    assert (line["adapter"], line["model"], line["outcome"]) == ("openrouter", MODEL, "ok")
+    assert (line["input_tokens"], line["output_tokens"]) == ("321", "54")
+    assert float(line["cost_usd"]) == pytest.approx(0.0012)
+    assert float(line["cost_nok"]) == pytest.approx(0.0012 * 10.5)
+    assert line["analysis_id"] == ANALYSIS_ID
+    assert_clean(caplog, out)
+
+
+async def test_a_missing_cost_logs_null(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    facts = facts_for("medium_fault")
+    await adapter_on(Capture(valid_args(facts), cost=None)).explain(facts)
+    [line] = llm_lines(caplog)
+    assert (line["cost_usd"], line["cost_nok"], line["analysis_id"]) == ("null", "null", "null")
+
+
+@pytest.mark.parametrize(
+    ("function", "outcome"),
+    [
+        (Capture({"bodyx": 1}), "invalid_output"),
+        (lambda m, i: (_ for _ in ()).throw(ModelHTTPError(status_code=500, model_name=MODEL)), "error"),
+    ],
+)
+async def test_a_failed_call_logs_one_line(caplog: pytest.LogCaptureFixture, function: Any, outcome: str) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    with pytest.raises(CoachLLMError):
+        await adapter_on(function).explain(facts_for("ee_high"), analysis_id=ANALYSIS_ID)
+    [line] = llm_lines(caplog)
+    assert tuple(line) == LOG_FIELDS
+    assert (line["outcome"], line["cost_usd"], line["cost_nok"]) == (outcome, "null", "null")
+    assert_clean(caplog)
+
+
+# --- The socket block itself -------------------------------------------------------------------
+
+
+def test_outbound_connections_are_blocked() -> None:
+    import socket
+
+    with pytest.raises(AssertionError, match="network access attempted"):
+        socket.create_connection(("openrouter.ai", 443))
+    with socket.socket() as s, pytest.raises(AssertionError, match="network access attempted"):
+        s.connect(("203.0.113.1", 443))
+    with pytest.raises(AssertionError, match="network access attempted"):
+        socket.getaddrinfo("openrouter.ai", 443)
+    assert socket.getaddrinfo("127.0.0.1", 443)  # loopback passes
+
+
+class _Config:
+    def __init__(self, markexpr: str) -> None:
+        self.markexpr = markexpr
+
+    def getoption(self, name: str, default: object = None) -> object:
+        assert name == "markexpr"
+        return self.markexpr
+
+
+@pytest.mark.parametrize(
+    ("markexpr", "selected"),
+    [
+        ("", False),
+        ("not llm", False),
+        ("pg", False),
+        ("not pg", False),
+        ("not models", False),
+        ("llm", True),
+        ("pg or llm", True),
+    ],
+)
+def test_only_an_expression_that_names_llm_selects_the_real_model(markexpr: str, selected: bool) -> None:
+    from tests.conftest import _llm_selected
+
+    assert _llm_selected(_Config(markexpr)) is selected  # type: ignore[arg-type]

@@ -53,6 +53,19 @@ ALLOWED_PLACEHOLDERS: dict[str, frozenset[str]] = {
         }
     ),
     "coach.templates.no_fault": frozenset({"checked_faults"}),
+    # Mock-mode explanation texts (Story 4.2): same placeholders as the template; `no_fault` takes none.
+    "coach.mock_explanations.verified_fault": frozenset(
+        {
+            "fault_label",
+            "cause",
+            "mechanism",
+            "display",
+            "band_phrase",
+            "drill_name",
+            "mobility_name",
+            "evidence_id",
+        }
+    ),
     "coach.mock_answers.*": frozenset({"drill_name", "evidence_id"}),
 }
 
@@ -176,6 +189,13 @@ class Templates(_Model):
     no_fault: Text
 
 
+class MockExplanations(_Model):
+    """The mock adapter's explanation texts (Story 4.2)."""
+
+    verified_fault: Text
+    no_fault: Text
+
+
 class BandPhrases(_Model):
     high: Text
     medium: Text
@@ -196,6 +216,7 @@ class Coach(_Model):
     medical_notice: Text
     refusals: Refusals
     templates: Templates
+    mock_explanations: MockExplanations
     mock_answers: Annotated[dict[Text, Text], Field(min_length=1)]
     ui_copy: UiCopy
     band_phrases: BandPhrases

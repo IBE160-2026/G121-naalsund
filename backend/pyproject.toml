@@ -38,6 +38,7 @@ markers = [
     "pg: needs Postgres via TEST_DATABASE_URL",
     "models: runs the real pose models (needs MODELS_DIR with the files)",
     "eval: runs the tuning split (needs EVAL_DATA_DIR and MODELS_DIR)",
+    "llm: runs the real OpenRouter adapter (needs OPENROUTER_API_KEY and -m llm)",
 ]
 
 [dependency-groups]

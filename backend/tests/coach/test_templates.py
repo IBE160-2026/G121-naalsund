@@ -3,7 +3,8 @@
 The template writer's text is the production text: each active fault verified alone, two verified
 faults and no fault (with and without the observation), wrapped in `ExplainOut` with the rule-table
 feel cue per verified fault. Every `observations` template passes `kind="observation"` on a result
-carrying that observation. Mock explanation texts join here with Story 4.2.
+carrying that observation. The mock explanation texts (`coach.mock_explanations`, rendered by
+`MockCoachLLM`, Story 4.2) pass on every case too, explanation and observation.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from aicoach_engine import AnalysisResult
 
 from app.modules.coach.facts import build_coach_facts
 from app.modules.coach.grounding import ExplainOut, FeelCue, ObservationOut, grounding_check
+from app.modules.coach.llm import MockCoachLLM
 from app.modules.swings.analysis.explanation import TemplateExplanationWriter
 from tests.coach.fixtures import SM7, build_result, rules
 
@@ -76,4 +78,26 @@ def test_every_observation_template_passes(mkey: str) -> None:
 def test_a_no_fault_template_saying_three_rules_matches_the_rule_table() -> None:
     """FR-9: a status swap must not leave the no-fault copy counting the wrong number of rules."""
     if re.search(r"\bthree\b", rules().coach.templates.no_fault, re.IGNORECASE):
+        assert sum(f.status != "reserve" for f in rules().faults.values()) == 3
+
+
+@pytest.mark.parametrize("case", list(CASES))
+def test_every_mock_explanation_passes(case: str) -> None:
+    result = CASES[case]
+    facts = build_coach_facts(result, rules())
+    out = MockCoachLLM(rules()).render(facts)
+    mock_key = (
+        "coach.mock_explanations.no_fault"
+        if result.main_finding == "no_fault"
+        else "coach.mock_explanations.verified_fault"
+    )
+    checked = grounding_check(out, facts, "explanation")
+    assert checked.passed, f"{mock_key} ({case}) fails grounding: {checked.violations}"
+    if out.observation_text is not None:
+        observed = grounding_check(ObservationOut(text=out.observation_text), facts, "observation")
+        assert observed.passed, f"mock observation ({case}) fails grounding: {observed.violations}"
+
+
+def test_a_mock_no_fault_text_saying_three_rules_matches_the_rule_table() -> None:
+    if re.search(r"\bthree\b", rules().coach.mock_explanations.no_fault, re.IGNORECASE):
         assert sum(f.status != "reserve" for f in rules().faults.values()) == 3

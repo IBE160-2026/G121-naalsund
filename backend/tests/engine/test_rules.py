@@ -222,6 +222,7 @@ def test_coach_section(table: RuleTable) -> None:
     assert c.templates.verified_fault.strip() and c.templates.no_fault.strip()
     assert list(c.mock_answers) == SUGGESTED_PROMPTS
     assert all(answer.strip() for answer in c.mock_answers.values())
+    assert c.mock_explanations.verified_fault.strip() and c.mock_explanations.no_fault.strip()
 
 
 def test_every_coach_text_is_in_the_file_verbatim() -> None:
@@ -247,6 +248,12 @@ def test_templates_use_only_allowed_placeholders(table: RuleTable) -> None:
     assert fields(table.coach.templates.no_fault) <= allowed["coach.templates.no_fault"]
     for answer in table.coach.mock_answers.values():
         assert fields(answer) <= allowed["coach.mock_answers.*"]
+    # Story 4.2: the mock explanation takes the template's placeholders; the no-fault text none.
+    mock = table.coach.mock_explanations
+    assert allowed["coach.mock_explanations.verified_fault"] == allowed["coach.templates.verified_fault"]
+    assert fields(mock.verified_fault) <= allowed["coach.mock_explanations.verified_fault"]
+    assert fields(mock.no_fault) == set()
+    assert "coach.mock_explanations.no_fault" not in allowed
 
 
 def test_guide_steps_and_reasons(table: RuleTable) -> None:
@@ -405,6 +412,29 @@ def test_missing_reason_code(tmp_path: Path) -> None:
 )
 def test_unknown_placeholder(tmp_path: Path, mutate: Callable[[dict[str, Any]], None], key_path: str) -> None:
     _refused(_mutated(tmp_path, mutate), key_path)
+
+
+@pytest.mark.parametrize(
+    ("mutate", "fragments"),
+    [
+        (
+            lambda d: d["coach"]["mock_explanations"].update(verified_fault="I found {fault_label} for {email}."),
+            ("coach.mock_explanations.verified_fault", "{email}"),
+        ),
+        (
+            lambda d: d["coach"]["mock_explanations"].update(no_fault="I checked {checked_faults}."),
+            ("coach.mock_explanations.no_fault", "{checked_faults}"),
+        ),
+        (lambda d: d["coach"]["mock_explanations"].update(no_fault="Bad {"), ("coach.mock_explanations.no_fault",)),
+        (lambda d: d["coach"]["mock_explanations"].pop("no_fault"), ("coach.mock_explanations.no_fault",)),
+        (lambda d: d["coach"].pop("mock_explanations"), ("coach.mock_explanations",)),
+    ],
+)
+def test_mock_explanations_are_validated(
+    tmp_path: Path, mutate: Callable[[dict[str, Any]], None], fragments: tuple[str, ...]
+) -> None:
+    """Story 4.2: the mock texts are required and may use only whitelisted placeholders."""
+    _refused(_mutated(tmp_path, mutate), *fragments)
 
 
 @pytest.mark.parametrize("fault", ["early_extension", "loss_of_posture", "over_the_top"])

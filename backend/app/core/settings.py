@@ -61,6 +61,14 @@ class Settings(BaseSettings):
     DEV_LAN_ORIGIN: str = ""
 
 
+def is_mock_mode(settings: Settings) -> bool:
+    """Mock mode when `LLM_MODE=mock` or no OpenRouter key is set (blank after strip). Never raises.
+
+    The one definition: `GET /api/config` and `coach.llm.get_coach_llm` both use it.
+    """
+    return settings.LLM_MODE == "mock" or (settings.OPENROUTER_API_KEY or "").strip() == ""
+
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()

@@ -2,18 +2,13 @@
 
 from app.core.files import CLIP_EXTENSIONS
 from app.core.rules import get_rule_table
-from app.core.settings import Settings
+from app.core.settings import Settings, is_mock_mode
 from app.modules.identity import service as identity_service
 from app.modules.system.schemas import ConfigOut, ConsentOut, GuideStep, UploadLimitsOut
 
 # `CLIP_EXTENSIONS` is a set; the config lists the accepted formats in this fixed display order,
 # followed by any other accepted extension in sorted order.
 CLIP_FORMAT_ORDER = ("mp4", "mov")
-
-
-def is_mock_mode(settings: Settings) -> bool:
-    """Mock mode when `LLM_MODE=mock` or no OpenRouter key is set. Never raises on a missing key."""
-    return settings.LLM_MODE == "mock" or (settings.OPENROUTER_API_KEY or "").strip() == ""
 
 
 def clip_formats() -> list[str]:

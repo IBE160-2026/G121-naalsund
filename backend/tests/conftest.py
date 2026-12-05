@@ -4,7 +4,9 @@ Tests run against a temp-file SQLite database (aiosqlite) by default. Tests mark
 `pg` run against Postgres and are skipped unless TEST_DATABASE_URL is set.
 Tests marked `models` run the real pose model and are skipped unless MODELS_DIR
 holds its file. Tests marked `eval` run the tuning split and are skipped unless
-EVAL_DATA_DIR is set and MODELS_DIR holds the model file.
+EVAL_DATA_DIR is set and MODELS_DIR holds the model file. Tests marked `llm` call the
+real OpenRouter model and are skipped unless the `-m` expression selects `llm` and
+`OPENROUTER_API_KEY` (real environment or `.env`) is set (D3); the key is never printed.
 """
 
 import os
@@ -43,7 +45,32 @@ def _models_present() -> bool:
     return bool(models_dir) and (Path(models_dir) / MODEL_FILE).is_file()
 
 
+def _llm_selected(config: pytest.Config) -> bool:
+    """Whether `-m` explicitly selects `llm`: true for a test with only the `llm` marker, false for one
+    with no marker (so `-m "not pg"` never turns real-model calls on)."""
+    from _pytest.mark.expression import Expression
+
+    markexpr = (config.getoption("markexpr", default="") or "").strip()
+    if not markexpr:
+        return False
+    expr = Expression.compile(markexpr)
+    only_llm = expr.evaluate(lambda name, /, **kwargs: name == "llm" and not kwargs)
+    no_marker = expr.evaluate(lambda name, /, **kwargs: False)
+    return only_llm and not no_marker
+
+
+def _llm_skip(config: pytest.Config) -> pytest.MarkDecorator | None:
+    if not _llm_selected(config):
+        return pytest.mark.skip(reason="llm tests run only with -m llm")
+    from app.core.settings import Settings
+
+    if not (Settings().OPENROUTER_API_KEY or "").strip():
+        return pytest.mark.skip(reason="OPENROUTER_API_KEY not set")
+    return None
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    skip_llm = _llm_skip(config)
     skip_pg = None if os.environ.get("TEST_DATABASE_URL") else pytest.mark.skip(reason="TEST_DATABASE_URL not set")
     skip_models = (
         None if _models_present() else pytest.mark.skip(reason=f"MODELS_DIR does not hold {MODEL_FILE}")
@@ -60,6 +87,8 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(skip_pg)
         if skip_models is not None and item.get_closest_marker("models") is not None:
             item.add_marker(skip_models)
+        if skip_llm is not None and item.get_closest_marker("llm") is not None:
+            item.add_marker(skip_llm)
 
 
 @pytest.fixture
