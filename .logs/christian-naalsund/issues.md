@@ -98,3 +98,9 @@
 - [ ] 2026-12-05 [story-4-9-ogsaa-sjekket-observasjon-ingen-feil](978-2026-12-05-20-31-07-story-4-9-ogsaa-sjekket-observasjon-ingen-feil.md) — observasjonskortet er bare dekket av Vitest (ingen tuning-klipp ga observasjon); godkjenn det visuelt i et ekte resultat
 - [ ] 2026-12-05 [story-4-9-ogsaa-sjekket-observasjon-ingen-feil](978-2026-12-05-20-31-07-story-4-9-ogsaa-sjekket-observasjon-ingen-feil.md) — gå gjennom Also checked og ingen-feil-meldingen med skjermleser
 - [ ] 2026-12-05 [story-4-9-ogsaa-sjekket-observasjon-ingen-feil](978-2026-12-05-20-31-07-story-4-9-ogsaa-sjekket-observasjon-ingen-feil.md) — slett testkontoen d12-49-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — sjekk hoppebrikkene og overskriftene med skjermleser
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — sjekk hopp med redusert bevegelse slått på i OS-et
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — sjekk i ekte nettleser at klikket brikke forblir mørk etter litt rulling
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — godkjenn visuelt klebrig «Jump to»-rad og [review]-valgene i specen
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — Epic 6: skjul chatboksen på /swing/new når chat_enabled er false
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — slett testkontoen d12-410-a@example.com fra dev-databasen
