@@ -109,3 +109,8 @@
 - [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — sjekk mobilresultatet med skjermleser (skjult h1, «Next»-raden)
 - [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — godkjenn visuelt mobil verdict-kort, «Next»-rad og rekkefølge mot mockup 03 [review]
 - [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — slett testkontoen d12-411-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — test avspilling på ekte mobil (iOS Safari, Android Chrome) når Story 5.4s klippside finnes
+- [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — mål transkodingstid for et fullt 15 s 4K 120 fps HEVC-klipp (ikke timeout)
+- [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — sjekk at de 28 dev-klippene satt tilbake til pending transkodes ved neste ekte oppstart
+- [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — utsatt: mulig åpent filhåndtak ved frakobling midt i videostrømmen
+- [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — slett testkontoen d12-51-a@example.com fra dev-databasen
