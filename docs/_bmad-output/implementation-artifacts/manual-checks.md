@@ -112,4 +112,8 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 5.3 — Rail and menu sheet at 200 % text on a real phone — open the ≡ menu on a phone with text size 200 %: the "Swings" rows (date and finding) wrap with no horizontal scroll; on desktop, tab through the rail rows and check the focus ring is visible and the current thread is marked.
 - 5.3 — Remove verification leftovers when no longer needed — test account `d12-53-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`. The 28 older dev clips were again set back to `pending` after the D12 run.
 
+- 5.4 — Clip playback on a real phone — open `/library/{clipId}` on iOS Safari and Android Chrome on the same Wi-Fi: the poster shows, nothing autoplays, the clip starts, seeks and plays upright with native controls; "Open analysis" opens the thread (NFR-5).
+- 5.4 — Clip detail at 200 % text — open `/library/{clipId}` with text size 200 % on a phone and desktop: header, video frame and "Open analysis" fit with no horizontal scroll; tab to the video controls and "Open analysis" and check the focus ring is visible.
+- 5.4 — Remove verification leftovers when no longer needed — test accounts `d12-5-4-*@example.com` (one empty, one with two clips and analyses) in the dev database. Because drive C: was full, these uploads went to the dev `DATA_DIR` on D: (from `.env`), not a scratch folder: delete the accounts (Delete account, Story 5.7, or SQL) so their folders under `data/users/` go too. The 28 older dev clips were again set back to `pending`. Free space on C: (it had about 50 MB left).
+
 ## Blocked

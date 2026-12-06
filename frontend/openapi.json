@@ -2507,6 +2507,80 @@
         ]
       }
     },
+    "/api/clips/{clip_id}": {
+      "get": {
+        "description": "One of the player's clips as its swing library row (the same row as in `GET /api/clips`).",
+        "operationId": "get_clip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Clip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found (`not_found`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          }
+        },
+        "summary": "Get Clip",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/api/clips/{clip_id}/thumb": {
       "get": {
         "description": "The player's clip thumbnail.",

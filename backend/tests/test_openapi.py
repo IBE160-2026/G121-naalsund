@@ -244,3 +244,20 @@ def test_clip_media_is_in_the_contract() -> None:
     assert thumb["responses"]["200"]["content"] == {"image/jpeg": binary}
     codes = set(schema["components"]["schemas"]["ErrorCode"]["enum"])
     assert codes >= {"playback_not_ready", "playback_unavailable", "range_not_satisfiable"}
+
+
+def test_get_clip_is_in_the_contract() -> None:
+    schema = _schema()
+    item = schema["paths"]["/api/clips/{clip_id}"]
+    assert set(item) == {"get"}
+    operation = item["get"]
+    assert operation["operationId"] == "get_clip"
+    assert "requestBody" not in operation
+    params = {p["name"]: p["schema"] for p in operation["parameters"]}
+    assert params["clip_id"]["format"] == "uuid"
+    responses = operation["responses"]
+    assert set(responses) == {"200", "401", "404", "422", "500"}
+    assert responses["200"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/LibraryRow"
+    for status in ("401", "404", "422", "500"):
+        assert responses[status]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
+    assert "not_found" in responses["404"]["description"]

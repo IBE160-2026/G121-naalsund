@@ -1,4 +1,5 @@
-"""Swing library routes: the list `GET /api/clips` (Story 5.2) and the clip media
+"""Swing library routes: the list `GET /api/clips` (Story 5.2), one clip's row
+`GET /api/clips/{clip_id}` (Story 5.4) and the clip media
 `GET /api/clips/{clip_id}/video` (HTTP Range) and `GET /api/clips/{clip_id}/thumb` (Story 5.1).
 
 Cookie auth, so a plain `<video>` / `<img>` works; owner only (another player's clip is `404`).
@@ -15,7 +16,7 @@ from app.core.auth import CurrentUser
 from app.core.db import get_session
 from app.core.errors import error_responses
 from app.modules.swings.library import rows, service
-from app.modules.swings.library.schemas import LibraryOut
+from app.modules.swings.library.schemas import LibraryOut, LibraryRow
 
 router = APIRouter(prefix="/api", tags=["library"])
 
@@ -35,6 +36,21 @@ _VIDEO_CONTENT: dict[str, Any] = {"video/mp4": _BINARY, "video/quicktime": _BINA
 async def list_clips(user: CurrentUser, session: Annotated[AsyncSession, Depends(get_session)]) -> LibraryOut:
     """The player's swing library, newest first: one row per clip, plus one per analysis whose clip is deleted."""
     return await rows.list_library(session, user_id=user.id)
+
+
+@router.get(
+    "/clips/{clip_id}",
+    response_model=LibraryRow,
+    responses=error_responses(401, 404, 422, 500),
+    operation_id="get_clip",
+)
+async def get_clip(
+    clip_id: UUID,
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> LibraryRow:
+    """One of the player's clips as its swing library row (the same row as in `GET /api/clips`)."""
+    return await rows.get_library_row(session, user_id=user.id, clip_id=clip_id)
 
 
 @router.get(

@@ -430,7 +430,7 @@ describe("Story 4.11: the phone top bar carries the library status; the compact 
       <PageHeader
         title="Fri 4 Dec 2026"
         meta="Analysed in 41 s"
-        action={<a href="/library/c1">In your swing library ›</a>}
+        action={<span>In your swing library ›</span>}
         library={{ clipId: "c1" }}
         phoneCompact
       />,

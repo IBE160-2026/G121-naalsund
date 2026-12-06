@@ -24,4 +24,8 @@ export const LIBRARY_COPY = {
   swings: "Swings",
   /** A rail row's title for a swing sent today (local calendar day). */
   today: "today",
+  /** The clip detail (Story 5.4). */
+  openAnalysis: "Open analysis",
+  playbackFailed: "This clip can't be played back.",
+  browserCannotPlay: "This clip can't play in this browser.",
 } as const;

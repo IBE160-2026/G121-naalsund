@@ -137,6 +137,20 @@ async def list_clips_with_analysis(session: AsyncSession, *, user_id: UUID) -> l
     return [(row[0], row[1]) for row in (await session.execute(stmt)).all()]
 
 
+async def get_clip_with_analysis(
+    session: AsyncSession, *, user_id: UUID, clip_id: UUID
+) -> tuple[Clip, Analysis | None] | None:
+    """The player's clip with its analysis (None once the analysis is gone), else None (unknown or
+    another player's clip)."""
+    stmt = (
+        select(Clip, Analysis)
+        .outerjoin(Analysis, Analysis.clip_id == Clip.id)
+        .where(Clip.id == clip_id, Clip.user_id == user_id)
+    )
+    row = (await session.execute(stmt)).first()
+    return None if row is None else (row[0], row[1])
+
+
 async def list_clipless_analyses(session: AsyncSession, *, user_id: UUID) -> list[Analysis]:
     """The player's analyses whose clip was deleted (`clip_id` NULL)."""
     stmt = select(Analysis).where(Analysis.user_id == user_id, Analysis.clip_id.is_(None))

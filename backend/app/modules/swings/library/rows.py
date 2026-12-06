@@ -1,4 +1,5 @@
-"""The swing library list (Story 5.2): one row per clip, plus one per analysis whose clip was deleted.
+"""The swing library list (Story 5.2): one row per clip, plus one per analysis whose clip was deleted,
+and the single clip row for the clip detail (Story 5.4), built by the same code.
 
 `state`, the finding label and the band are worked out here only, from the stored rows and the
 `AnalysisResult` snapshot. An outdated or invalid snapshot never fails the list: its label and band
@@ -12,6 +13,7 @@ from aicoach_engine import SCHEMA_VERSION, AnalysisResult
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import not_found
 from app.core.files import get_file_store
 from app.core.settings import get_settings
 from app.modules.swings import repo
@@ -109,3 +111,13 @@ async def list_library(session: AsyncSession, *, user_id: UUID) -> LibraryOut:
         count=count,
         limit=get_settings().MAX_CLIPS_PER_PLAYER,
     )
+
+
+async def get_library_row(session: AsyncSession, *, user_id: UUID, clip_id: UUID) -> LibraryRow:
+    """The player's clip as its library row (equal to its row in the list); `404 not_found` for an
+    unknown or another player's clip, and for an analysis ID (it is never a clip ID)."""
+    found = await repo.get_clip_with_analysis(session, user_id=user_id, clip_id=clip_id)
+    if found is None:
+        raise not_found()
+    clip, analysis = found
+    return _clip_row(user_id, clip, analysis)
