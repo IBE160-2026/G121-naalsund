@@ -1,4 +1,5 @@
-"""Clip media routes: `GET /api/clips/{clip_id}/video` (HTTP Range) and `GET /api/clips/{clip_id}/thumb`.
+"""Swing library routes: the list `GET /api/clips` (Story 5.2) and the clip media
+`GET /api/clips/{clip_id}/video` (HTTP Range) and `GET /api/clips/{clip_id}/thumb` (Story 5.1).
 
 Cookie auth, so a plain `<video>` / `<img>` works; owner only (another player's clip is `404`).
 """
@@ -13,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import CurrentUser
 from app.core.db import get_session
 from app.core.errors import error_responses
-from app.modules.swings.library import service
+from app.modules.swings.library import rows, service
+from app.modules.swings.library.schemas import LibraryOut
 
 router = APIRouter(prefix="/api", tags=["library"])
 
@@ -22,6 +24,17 @@ router = APIRouter(prefix="/api", tags=["library"])
 CACHE_CONTROL = "private, no-cache"
 _BINARY = {"schema": {"type": "string", "format": "binary"}}
 _VIDEO_CONTENT: dict[str, Any] = {"video/mp4": _BINARY, "video/quicktime": _BINARY}
+
+
+@router.get(
+    "/clips",
+    response_model=LibraryOut,
+    responses=error_responses(401, 422, 500),
+    operation_id="list_clips",
+)
+async def list_clips(user: CurrentUser, session: Annotated[AsyncSession, Depends(get_session)]) -> LibraryOut:
+    """The player's swing library, newest first: one row per clip, plus one per analysis whose clip is deleted."""
+    return await rows.list_library(session, user_id=user.id)
 
 
 @router.get(

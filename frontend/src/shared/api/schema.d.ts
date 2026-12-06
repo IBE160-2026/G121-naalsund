@@ -119,7 +119,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Clips
+         * @description The player's swing library, newest first: one row per clip, plus one per analysis whose clip is deleted.
+         */
+        get: operations["list_clips"];
         put?: never;
         /** Upload Clip */
         post: operations["upload_clip"];
@@ -532,6 +536,51 @@ export interface components {
             overlay: (components["schemas"]["OverlayPoint"] | components["schemas"]["OverlaySegment"] | components["schemas"]["OverlayArrow"] | components["schemas"]["OverlayPolyline"])[];
             /** Width */
             width: number;
+        };
+        /**
+         * LibraryOut
+         * @description `GET /api/clips`: the player's library, newest first.
+         */
+        LibraryOut: {
+            /** Count */
+            count: number;
+            /** Limit */
+            limit: number;
+            /** Rows */
+            rows: components["schemas"]["LibraryRow"][];
+        };
+        /**
+         * LibraryRow
+         * @description One library row. Every field is worked out on the server; the page only maps it to copy.
+         */
+        LibraryRow: {
+            /** Analysis Id */
+            analysis_id: string | null;
+            /** Band */
+            band: ("high" | "medium" | "low") | null;
+            /** Clip Id */
+            clip_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Main Finding Label */
+            main_finding_label: string | null;
+            /** Playback State */
+            playback_state: ("pending" | "ready" | "failed") | null;
+            /**
+             * Row Id
+             * Format: uuid
+             */
+            row_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "analysing" | "result" | "rejection" | "failed" | "clip_deleted" | "analysis_deleted";
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
         };
         /**
          * MeOut
@@ -1194,6 +1243,53 @@ export interface operations {
             };
             /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_clips: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryOut"];
+                };
+            };
+            /** @description Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`) */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

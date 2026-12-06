@@ -181,7 +181,7 @@ def test_delete_me_is_in_the_contract() -> None:
 
 def test_upload_clip_is_in_the_contract() -> None:
     schema = _schema()
-    assert set(schema["paths"]["/api/clips"]) == {"post"}
+    assert set(schema["paths"]["/api/clips"]) == {"get", "post"}
     operation = schema["paths"]["/api/clips"]["post"]
     assert operation["operationId"] == "upload_clip"
     body = operation["requestBody"]

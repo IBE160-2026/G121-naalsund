@@ -2,5 +2,7 @@
 export const queryKeys = {
   config: ["config"] as const,
   me: ["me"] as const,
+  /** `GET /api/clips`: the swing library list, shared by the library page and the rail (Epic 5). */
+  clips: ["clips"] as const,
   analysis: (id: string) => ["analysis", id] as const,
 } as const;

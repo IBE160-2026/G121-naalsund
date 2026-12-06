@@ -1010,6 +1010,151 @@
         "title": "KeyFrame",
         "type": "object"
       },
+      "LibraryOut": {
+        "description": "`GET /api/clips`: the player's library, newest first.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "count",
+          "limit"
+        ],
+        "title": "LibraryOut",
+        "type": "object"
+      },
+      "LibraryRow": {
+        "description": "One library row. Every field is worked out on the server; the page only maps it to copy.",
+        "properties": {
+          "analysis_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          },
+          "band": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "clip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "main_finding_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Main Finding Label"
+          },
+          "playback_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "ready",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playback State"
+          },
+          "row_id": {
+            "format": "uuid",
+            "title": "Row Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "analysing",
+              "result",
+              "rejection",
+              "failed",
+              "clip_deleted",
+              "analysis_deleted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          }
+        },
+        "required": [
+          "row_id",
+          "clip_id",
+          "analysis_id",
+          "created_at",
+          "state",
+          "main_finding_label",
+          "band",
+          "playback_state",
+          "thumbnail_url"
+        ],
+        "title": "LibraryRow",
+        "type": "object"
+      },
       "MeOut": {
         "description": "The signed-in player and the size of their swing library.",
         "properties": {
@@ -2193,6 +2338,56 @@
       }
     },
     "/api/clips": {
+      "get": {
+        "description": "The player's swing library, newest first: one row per clip, plus one per analysis whose clip is deleted.",
+        "operationId": "list_clips",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          }
+        },
+        "summary": "List Clips",
+        "tags": [
+          "library"
+        ]
+      },
       "post": {
         "operationId": "upload_clip",
         "requestBody": {

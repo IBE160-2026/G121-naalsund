@@ -129,3 +129,15 @@ async def set_playback_state(session: AsyncSession, *, user_id: UUID, clip_id: U
         .execution_options(synchronize_session=False)
     )
     return ((await session.execute(stmt)).rowcount or 0) > 0  # type: ignore[attr-defined]
+
+
+async def list_clips_with_analysis(session: AsyncSession, *, user_id: UUID) -> list[tuple[Clip, Analysis | None]]:
+    """Every clip of the player with its analysis (None once the analysis is gone)."""
+    stmt = select(Clip, Analysis).outerjoin(Analysis, Analysis.clip_id == Clip.id).where(Clip.user_id == user_id)
+    return [(row[0], row[1]) for row in (await session.execute(stmt)).all()]
+
+
+async def list_clipless_analyses(session: AsyncSession, *, user_id: UUID) -> list[Analysis]:
+    """The player's analyses whose clip was deleted (`clip_id` NULL)."""
+    stmt = select(Analysis).where(Analysis.user_id == user_id, Analysis.clip_id.is_(None))
+    return list((await session.execute(stmt)).scalars().all())
