@@ -120,3 +120,6 @@
 - [ ] 2026-12-06 [story-5-4-se-klipp-paa-nytt](973-2026-12-06-14-54-34-story-5-4-se-klipp-paa-nytt.md) — sjekk klippsiden med 200 % tekst og fokusring
 - [ ] 2026-12-06 [story-5-4-se-klipp-paa-nytt](973-2026-12-06-14-54-34-story-5-4-se-klipp-paa-nytt.md) — slett testkontoene d12-5-4-*@example.com (filer i dev-DATA_DIR på D:)
 - [ ] 2026-12-06 [story-5-4-se-klipp-paa-nytt](973-2026-12-06-14-54-34-story-5-4-se-klipp-paa-nytt.md) — frigjør plass på C: (rundt 50 MB ledig)
+- [ ] 2026-12-06 [story-5-5-slett-klipp](972-2026-12-06-15-31-28-story-5-5-slett-klipp.md) — kjør `pytest -m pg` for de nye slette-kappløpstestene (Docker hang)
+- [ ] 2026-12-06 [story-5-5-slett-klipp](972-2026-12-06-15-31-28-story-5-5-slett-klipp.md) — kjør D12-nettlesersjekken for Story 5.5 (Docker hang)
+- [ ] 2026-12-06 [story-5-5-slett-klipp](972-2026-12-06-15-31-28-story-5-5-slett-klipp.md) — sjekk slettearket på ekte mobil (swipe ned, fokusretur) og med 200 % tekst
