@@ -121,5 +121,7 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 5.6 — Delete-analysis sheet on a real phone — on iOS Safari and Android Chrome, open a trash on `/account` ("Your analyses") and on a `/library` "clip deleted" row: a swipe down and a scrim tap close the sheet (not while a delete runs), and focus returns to the trash afterwards (or to the heading once the row is gone).
 - 5.6 — Account list and sheet at 200 % text — with text size 200 %, `/account` "Your analyses" rows (title, meta, trash, the "You can delete this once the analysis has finished." line) and the delete-analysis sheet fit with no horizontal scroll, and the focus ring is visible on the trash buttons and the actions.
 - 5.6 — Remove verification leftovers when no longer needed — test account `d12-5-6-*@example.com` in the dev database (two clips, one analysis). Its files were in a scratch `DATA_DIR` on D: that is already deleted, so delete the account rows only (Delete account or SQL). The 28 older dev clips were set back to `pending`.
+- 5.7 — Delete account on a real phone — on iOS Safari and Android Chrome with a few clips: "Delete account" opens the sheet with the right counts ("1 analysis" / "1 swing clip" singulars), a swipe down and a scrim tap close it (not while the delete runs), and "Delete everything" lands on the landing page.
+- 5.7 — Delete-account sheet at 200 % text — with text size 200 %, the sheet title, the counts sentence and both actions fit with no horizontal scroll, and the focus ring is visible on the actions.
 
 ## Blocked

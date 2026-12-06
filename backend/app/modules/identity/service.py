@@ -125,11 +125,8 @@ async def load_user(session: AsyncSession, user_id: UUID) -> AuthUser | None:
 
 async def me(session: AsyncSession, user: AuthUser) -> MeOut:
     """`GET /api/me` for the caller; the library counts come from the swings public interface."""
-    return MeOut(
-        email=user.email,
-        analyses_count=await swings_service.count_analyses(session, user.id),
-        clips_count=await swings_service.count_clips(session, user.id),
-    )
+    counts = await swings_service.library_counts(session, user_id=user.id)
+    return MeOut(email=user.email, analyses_count=counts.analyses, clips_count=counts.clips)
 
 
 def signout(user: AuthUser) -> None:

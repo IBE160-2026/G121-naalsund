@@ -24,8 +24,10 @@ function json(body: unknown, status = 200) {
 const envelope = (code: string, status: number) => json({ error: { code, message: `server ${code}` } }, status);
 
 let me: Me;
+let analysesRows: unknown[];
 let deleteReply: () => Reply;
 let fetchMock: ReturnType<typeof vi.fn>;
+const meGets = () => fetchMock.mock.calls.filter(([url, init]) => url === "/api/me" && init?.method !== "DELETE");
 const deleteCalls = () => fetchMock.mock.calls.filter(([url, init]) => url === "/api/me" && init?.method === "DELETE");
 const unauthorized = vi.fn();
 
@@ -35,11 +37,12 @@ beforeEach(() => {
   unauthorized.mockReset();
   setUnauthorizedHandler(unauthorized);
   me = { email: "rory@example.com", analyses_count: 0, clips_count: 0 };
+  analysesRows = [];
   deleteReply = () => new Response(null, { status: 204 });
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const reply =
       url === "/api/analyses"
-        ? json({ rows: [] })
+        ? json({ rows: analysesRows })
         : url !== "/api/me"
           ? new Error(`unexpected ${url}`)
           : init?.method === "DELETE"
@@ -236,5 +239,49 @@ describe("Delete account", () => {
     await waitFor(() => expect(confirmButton().hasAttribute("disabled")).toBe(true));
     expect(keepButton().hasAttribute("disabled")).toBe(true);
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it.each(["queued", "running"])("stays enabled while an analysis is %s, and the sheet opens and deletes", async (status) => {
+    analysesRows = [
+      {
+        analysis_id: "a-1",
+        clip_id: "c-1",
+        created_at: "2026-11-09T10:00:00Z",
+        status,
+        main_finding_label: null,
+        band: null,
+      },
+    ];
+    me = { ...me, analyses_count: 1, clips_count: 1 };
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("rory@example.com");
+    await screen.findByText(/Analysing…/);
+    const button = deleteButton();
+    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(button.hasAttribute("aria-disabled")).toBe(false);
+    await user.click(button);
+    await screen.findByRole("dialog", { name: "Delete your account?" });
+    await user.click(confirmButton());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(deleteCalls()).toHaveLength(1);
+  });
+
+  it("refetches /api/me on open and shows the new counts", async () => {
+    me = { ...me, analyses_count: 1, clips_count: 1 };
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("rory@example.com");
+    expect(meGets()).toHaveLength(1);
+    // Another tab sent two more clips since the page loaded.
+    me = { ...me, analyses_count: 3, clips_count: 3 };
+    await user.click(deleteButton());
+    const dialog = await screen.findByRole("dialog", { name: "Delete your account?" });
+    await waitFor(() =>
+      expect(dialog.textContent).toContain(
+        "This removes 3 analyses with their results and key frames, and 3 swing clips.",
+      ),
+    );
+    expect(meGets()).toHaveLength(2);
   });
 });

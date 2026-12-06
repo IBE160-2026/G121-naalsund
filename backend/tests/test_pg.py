@@ -580,3 +580,82 @@ async def test_an_analysis_delete_that_commits_first_makes_the_retry_match_nothi
     async with db.get_sessionmaker()() as session:
         await session.execute(delete(Clip).where(Clip.id == clip_id))
         await session.commit()
+
+
+# --- Delete the account while its analysis runs (Story 5.7) -----------------------------------------
+
+
+async def test_delete_account_while_its_analysis_runs_leaves_no_files(
+    pg_client: AsyncClient,
+    clip_files: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """`DELETE /api/me` answers 204 while the engine waits; once the worker returns the rows, the
+    player's folder and the scratch are gone and no after-terminal hook ran."""
+    import logging
+
+    from sqlalchemy import update
+
+    from app.core.files import get_file_store
+    from app.core.rules import get_rule_table
+    from app.modules.swings.analysis.worker import AnalysisWorker
+    from app.modules.swings.models import AnalysisStatus
+    from tests import swings_stub_engine as stub
+
+    caplog.set_level(logging.INFO)
+    waiting, go = tmp_path / "stub-waiting", tmp_path / "stub-go"
+    monkeypatch.setenv("STUB_WAITING_FILE", str(waiting))
+    monkeypatch.setenv("STUB_GO_FILE", str(go))
+    hooks: list[uuid.UUID] = []
+
+    async def hook(analysis_id: uuid.UUID, user_id: uuid.UUID, status: str) -> None:
+        hooks.append(analysis_id)
+
+    monkeypatch.setattr(swings_service, "_after_terminal_hooks", [hook])
+
+    user_id = await _signed_up_user_id(pg_client)
+    # The worker must claim this player's job: take every other queued row out of the queue.
+    async with db.get_sessionmaker()() as session:
+        await session.execute(
+            update(Analysis).where(Analysis.status == AnalysisStatus.QUEUED.value).values(status="failed")
+        )
+        await session.commit()
+    response = await _upload(pg_client, clip_files["mp4_4s"])
+    assert response.status_code == 201, response.text
+    analysis_id = uuid.UUID(response.json()["analysis_id"])
+    data = Path(os.environ["DATA_DIR"])
+    folder, scratch = data / "users" / str(user_id), data / "tmp" / str(analysis_id)
+
+    worker = AnalysisWorker(
+        db.get_sessionmaker(), get_file_store(), get_rule_table(), engine_fn=stub.slow_fault, poll_interval=0.05
+    )
+    task = asyncio.create_task(worker.run_once())
+    try:
+        deadline = asyncio.get_running_loop().time() + 60
+        while not waiting.exists():
+            assert asyncio.get_running_loop().time() < deadline, "the stub engine never started"
+            assert not task.done(), "the worker finished before the stub engine waited"
+            await asyncio.sleep(0.05)
+        assert (await _analysis(analysis_id)).status == "running"  # type: ignore[union-attr]
+
+        deleted = await pg_client.delete("/api/me", headers=CSRF)
+        assert deleted.status_code == 204, deleted.text
+        assert not task.done()
+        assert await _counts(user_id) == (0, 0, 0)
+    finally:
+        go.write_text("go", encoding="utf-8")
+        try:
+            assert await asyncio.wait_for(task, 60) is True
+        finally:
+            await worker.stop()
+
+    assert await _analysis(analysis_id) is None
+    assert not folder.exists()
+    assert not scratch.exists()
+    assert hooks == []
+    messages = [r.getMessage() for r in caplog.records]
+    assert any(f"event=analysis_discarded analysis_id={analysis_id}" in m for m in messages)
+    assert not any("event=analysis_finished" in m and str(analysis_id) in m for m in messages)
+    assert (await pg_client.get("/api/me")).status_code == 401

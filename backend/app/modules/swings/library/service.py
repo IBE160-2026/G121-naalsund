@@ -1,4 +1,10 @@
-"""Clip media for the player's own clips (Story 5.1): the playback video (with HTTP Range) and the thumbnail.
+"""The player's swing library: counts (Story 5.7) and clip media (Story 5.1).
+
+`library_counts` gives the number of analyses and clips for `GET /api/me` (through
+`swings.service.library_counts`); the clip count is the same `repo.count_clips` the 50-clip upload
+check uses, so a `clip_deleted` analysis counts as an analysis, never as a clip.
+
+Clip media: the playback video (with HTTP Range) and the thumbnail.
 
 Another player's or an unknown clip is `404 not_found`. An existing clip whose playback copy is not
 made yet is `409 playback_not_ready`; one that cannot be played (`failed`, or `ready` without the
@@ -11,7 +17,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, NamedTuple
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +30,21 @@ from app.modules.swings.models import ClipPlayback
 CHUNK_BYTES = 64 * 1024
 _ORIGINAL_TYPES = {"mp4": "video/mp4", "mov": "video/quicktime"}
 _RANGE = re.compile(r"^bytes=(\d*)-(\d*)$", re.ASCII)
+
+
+class LibraryCounts(NamedTuple):
+    """The player's library counts for `GET /api/me`."""
+
+    analyses: int
+    clips: int
+
+
+async def library_counts(session: AsyncSession, *, user_id: UUID) -> LibraryCounts:
+    """The number of analyses and clips the player has (the clip count is the upload limit's count)."""
+    return LibraryCounts(
+        analyses=await repo.count_analyses(session, user_id=user_id),
+        clips=await repo.count_clips(session, user_id=user_id),
+    )
 
 
 def _conflict(code: ErrorCode) -> ApiError:

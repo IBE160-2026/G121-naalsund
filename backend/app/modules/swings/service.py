@@ -1,5 +1,6 @@
-"""Swings public interface for other slices: library counts, the account purge, the initial progress
-and the two analysis hooks (`register_explanation_writer`, `register_after_terminal_hook`).
+"""Swings public interface for other slices: the library counts (`library_counts`, Story 5.7), the
+account purge, the initial progress and the two analysis hooks (`register_explanation_writer`,
+`register_after_terminal_hook`).
 
 Other slices use only this module. The coach slice (Story 4.3) reaches swings only through it: the
 re-exported `ExplanationOut` and `TemplateExplanationWriter`, `register_explanation_writer` and
@@ -14,24 +15,23 @@ from typing import Any
 from uuid import UUID
 
 from aicoach_engine import STEP_IDS
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.files import get_file_store
-from app.modules.swings import repo
 from app.modules.swings.analysis.explanation import ExplanationWriter, TemplateExplanationWriter
 from app.modules.swings.analysis.schemas import ExplanationOut
+from app.modules.swings.library.service import LibraryCounts, library_counts
 
 __all__ = [
     "AfterTerminalHook",
     "ExplanationOut",
     "ExplanationWriter",
+    "LibraryCounts",
     "TemplateExplanationWriter",
     "after_terminal_hooks",
-    "count_analyses",
-    "count_clips",
     "current_analysis_id",
     "get_explanation_writer",
     "initial_progress",
+    "library_counts",
     "purge_user_files",
     "register_after_terminal_hook",
     "register_explanation_writer",
@@ -40,16 +40,6 @@ __all__ = [
 ]
 
 log = logging.getLogger("app.swings")
-
-
-async def count_clips(session: AsyncSession, user_id: UUID) -> int:
-    """The number of clips in the player's swing library."""
-    return await repo.count_clips(session, user_id=user_id)
-
-
-async def count_analyses(session: AsyncSession, user_id: UUID) -> int:
-    """The number of analyses the player has."""
-    return await repo.count_analyses(session, user_id=user_id)
 
 
 def initial_progress() -> dict[str, Any]:

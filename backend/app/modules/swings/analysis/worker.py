@@ -16,7 +16,8 @@ The `analyses` row is the job. The loop claims the oldest `queued` row with `FOR
    the scratch folder;
 5. one conditional terminal `UPDATE … WHERE status='running'` (`repo_system.finish_job`); if it
    matched no row (the player or the analysis was deleted meanwhile), delete everything imported
-   for the job; else await the after-terminal hooks (each in its own try/except).
+   for the job (the whole `users/{uid}/` folder when the player's `users` row is gone, Story 5.7);
+   else await the after-terminal hooks (each in its own try/except).
 
 An engine exception (anything the pool future raises, `BrokenProcessPool` included) is `failed` with
 `error="engine_error"`: the running step is `stopped`, no result, the scratch deleted, the clip kept.
@@ -351,12 +352,19 @@ class AnalysisWorker:
                 finished_at=finished_at,
             )
             await session.commit()
+            # A deleted player cannot upload again, so this check cannot race a new clip's folder.
+            user_gone = not matched and not await repo_system.user_exists(session, job.user_id)
         if not matched:
-            # The row is gone (or no longer running): nothing imported for it may stay.
+            # The row is gone (or no longer running): nothing imported for it may stay. When the
+            # player's account is gone too, their whole folder goes (the purge may have run before
+            # the key-frame import, or failed on a file the engine still held open).
+            target = (
+                self._store.user_dir(job.user_id)
+                if user_gone
+                else self._store.analysis_dir(job.user_id, job.analysis_id)
+            )
             try:
-                await asyncio.to_thread(
-                    self._delete_trees, self._store.analysis_dir(job.user_id, job.analysis_id)
-                )
+                await asyncio.to_thread(self._delete_trees, target)
             except OSError as exc:
                 log.warning("event=analysis_cleanup outcome=failed analysis_id=%s exc=%s", job.analysis_id, type(exc).__name__)
             log.info("event=analysis_discarded analysis_id=%s", job.analysis_id)

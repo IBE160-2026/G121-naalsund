@@ -396,13 +396,15 @@ async def test_progress_and_fps_are_written_while_the_run_goes_on(
     assert row.progress["fps"] == 60 and row.progress["fps_warning"]
 
 
-async def test_a_row_deleted_mid_run_leaves_no_files_and_calls_no_hook(
+async def test_an_account_deleted_mid_run_leaves_no_user_folder_and_calls_no_hook(
     player_client: PlayerClient,
     fps_clips: dict[int, Path],
     make_worker: Callable[..., AnalysisWorker],
     stub_flags: tuple[Path, Path],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    """Story 5.7: `DELETE /api/me` while the engine runs answers 204 at once; once the worker is done
+    no `users/{u}/` (the key-frame import ran after the purge) and no `tmp/{a}/` remain."""
     caplog.set_level(logging.INFO)
     waiting, go = stub_flags
     hooks: list[tuple[UUID, UUID, str]] = []
@@ -411,7 +413,56 @@ async def test_a_row_deleted_mid_run_leaves_no_files_and_calls_no_hook(
         hooks.append((analysis_id, user_id, status))
 
     swings_service.register_after_terminal_hook(hook)
-    user_id, analysis_id, _ = await _queue(player_client, fps_clips[120])
+    client = await player_client()
+    response = await client.post(
+        "/api/clips", files={"file": ("Private Name.mp4", fps_clips[120].read_bytes(), "video/mp4")}, headers=CSRF
+    )
+    assert response.status_code == 201, response.text
+    user_id, analysis_id = _user_id(client), UUID(response.json()["analysis_id"])
+    task = asyncio.create_task(make_worker(stub.slow_fault).run_once())
+    try:
+
+        async def stub_waiting() -> bool:
+            return waiting.exists()
+
+        await _wait_for(stub_waiting)
+        deleted = await client.delete("/api/me", headers=CSRF)
+        assert deleted.status_code == 204, deleted.text
+        assert not task.done()
+        assert await _row(analysis_id) is None
+        async with db.get_sessionmaker()() as session:
+            assert await session.get(User, user_id) is None
+    finally:
+        go.write_text("go", encoding="utf-8")
+        assert await asyncio.wait_for(task, 60) is True
+
+    assert not (_data() / "users" / str(user_id)).exists()
+    assert not _scratch(analysis_id).exists()
+    assert hooks == []
+    assert _finished_lines(caplog) == []
+    assert any(f"event=analysis_discarded analysis_id={analysis_id}" in r.getMessage() for r in caplog.records)
+    assert not any("Private Name" in r.getMessage() for r in caplog.records)
+
+
+async def test_an_analysis_deleted_mid_run_removes_only_its_folder(
+    player_client: PlayerClient,
+    fps_clips: dict[int, Path],
+    make_worker: Callable[..., AnalysisWorker],
+    stub_flags: tuple[Path, Path],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The player stays: only `users/{u}/analyses/{a}/` goes; the clip folder is kept."""
+    caplog.set_level(logging.INFO)
+    waiting, go = stub_flags
+    hooks: list[tuple[UUID, UUID, str]] = []
+
+    async def hook(analysis_id: UUID, user_id: UUID, status: str) -> None:
+        hooks.append((analysis_id, user_id, status))
+
+    swings_service.register_after_terminal_hook(hook)
+    user_id, analysis_id, clip_id = await _queue(player_client, fps_clips[120])
+    clip_dir = _data() / "users" / str(user_id) / "clips" / str(clip_id)
+    assert [p for p in clip_dir.rglob("*") if p.is_file()]
     task = asyncio.create_task(make_worker(stub.slow_fault).run_once())
     try:
 
@@ -420,18 +471,19 @@ async def test_a_row_deleted_mid_run_leaves_no_files_and_calls_no_hook(
 
         await _wait_for(stub_waiting)
         async with db.get_sessionmaker()() as session:
-            await session.execute(delete(User).where(User.id == user_id))
+            await session.execute(delete(Analysis).where(Analysis.id == analysis_id))
             await session.commit()
         assert await _row(analysis_id) is None
     finally:
         go.write_text("go", encoding="utf-8")
         assert await asyncio.wait_for(task, 60) is True
 
-    analysis_dir = _data() / "users" / str(user_id) / "analyses" / str(analysis_id)
-    assert not analysis_dir.exists() or [p for p in analysis_dir.rglob("*") if p.is_file()] == []
+    assert not (_data() / "users" / str(user_id) / "analyses" / str(analysis_id)).exists()
     assert not _scratch(analysis_id).exists()
+    assert [p for p in clip_dir.rglob("*") if p.is_file()]
     assert hooks == []
     assert _finished_lines(caplog) == []
+    assert any(f"event=analysis_discarded analysis_id={analysis_id}" in r.getMessage() for r in caplog.records)
 
 
 async def test_hooks_run_after_the_terminal_write_and_a_failing_hook_is_logged(

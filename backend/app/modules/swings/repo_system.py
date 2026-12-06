@@ -28,6 +28,12 @@ class ClaimedJob(NamedTuple):
     ext: str | None
 
 
+async def user_exists(session: AsyncSession, user_id: UUID) -> bool:
+    """True while the `users` row is there (the worker's discard removes a deleted player's whole folder)."""
+    found = await session.scalar(select(_users.c.id).where(_users.c.id == user_id))
+    return found is not None
+
+
 async def list_ids_for_sweep(session: AsyncSession) -> tuple[set[UUID], set[UUID], set[UUID]]:
     """Every existing `(user_ids, clip_ids, analysis_ids)`, for the startup orphan sweep."""
     user_ids = set((await session.scalars(select(_users.c.id))).all())

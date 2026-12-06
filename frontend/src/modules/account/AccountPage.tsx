@@ -15,8 +15,9 @@ import { YourAnalyses } from "./YourAnalyses";
 /**
  * `/account` (UX-DR40, UX-DR45): the title, the player's email from `/api/me`, "Your analyses"
  * (Story 5.6), a secondary "Sign out", then a secondary "Delete account" that opens the delete
- * confirmation sheet (no clay primary here). On a phone the buttons sit at the end of the content
- * column, in the bottom third of the screen.
+ * confirmation sheet (no clay primary here), refetching `/api/me` so its counts are current
+ * (Story 5.7). On a phone the buttons sit at the end of the content column, in the bottom third of
+ * the screen.
  */
 export function AccountPage() {
   const me = useMe();
@@ -25,8 +26,12 @@ export function AccountPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const deleteMetaId = useId();
 
+  // The sheet tells exactly what will be removed: refetch the counts on open (an upload made in
+  // another tab since the page loaded); the sheet shows the cached counts and updates in place.
+  // Never disabled because an analysis is queued or running (account delete is always allowed).
   const openDelete = () => {
     deletion.reset();
+    void me.refetch();
     setDeleteOpen(true);
   };
   const onDeleteOpenChange = (next: boolean) => {

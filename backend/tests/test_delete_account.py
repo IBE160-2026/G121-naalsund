@@ -202,3 +202,44 @@ async def test_me_counts_come_from_the_swings_library(player_client: PlayerClien
     # Sign-in answers with the same counts.
     signin = await player.post(SIGNIN, json={"email": me["email"], "password": "hunter22"}, headers=CSRF)
     assert (signin.json()["clips_count"], signin.json()["analyses_count"]) == (2, 2)
+
+
+async def test_me_counts_a_clip_deleted_analysis_as_an_analysis_not_a_clip(player_client: PlayerClient) -> None:
+    """Story 5.7: 3 uploads, one clip deleted keeping its analysis, one analysis deleted → 2 and 2."""
+    from sqlalchemy import update
+
+    from app.modules.swings import repo as swings_repo
+    from app.modules.swings import service as swings_service
+    from app.modules.swings.models import Analysis
+
+    player = await player_client()
+    user_id = _user_id(player)
+    pairs = [(uuid4(), uuid4()) for _ in range(3)]
+    async with db.get_sessionmaker()() as session:
+        for clip_id, analysis_id in pairs:
+            await swings_repo.insert_clip_and_analysis(
+                session, user_id=user_id, clip_id=clip_id, analysis_id=analysis_id, original_filename="a.mp4",
+                ext="mp4", size_bytes=1, duration_ms=1000, progress=swings_service.initial_progress(), now=db.utcnow(),
+            )  # fmt: skip
+        # Finished analyses (a queued or running one cannot be deleted).
+        await session.execute(
+            update(Analysis).where(Analysis.user_id == user_id).values(status="failed", error="engine_error")
+        )
+        await session.commit()
+
+    kept = await player.delete(f"/api/clips/{pairs[0][0]}?keep_analysis=true", headers=CSRF)
+    assert kept.status_code == 204, kept.text
+    gone = await player.delete(f"/api/analyses/{pairs[1][1]}", headers=CSRF)
+    assert gone.status_code == 204, gone.text
+
+    me = (await player.get(ME)).json()
+    assert (me["analyses_count"], me["clips_count"]) == (2, 2)
+    # The library's count is the same clip count (the one the 50-clip upload check uses).
+    library = (await player.get("/api/clips")).json()
+    assert library["count"] == me["clips_count"]
+
+
+async def test_me_without_a_cookie_is_401(client: AsyncClient) -> None:
+    response = await client.get(ME)
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "not_authenticated"
