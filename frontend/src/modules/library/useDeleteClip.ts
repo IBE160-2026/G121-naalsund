@@ -16,9 +16,10 @@ export type DeleteClipVars = {
  * Delete a clip (Story 5.5): `DELETE /api/clips/{id}?keep_analysis=…`.
  *
  * On success `onDeleted` runs first (the clip detail stops its clip query and leaves for
- * `/library`), then the library list, `/api/me` and the analysis are invalidated; the mutation
- * stays pending until the list has refetched, so the sheet closes onto the updated list. A
- * signed-out 401 runs the app's usual sign-in redirect (default `authRedirect`).
+ * `/library`), then the library list, `/api/me`, the account's analysis list and the analysis
+ * are invalidated; the mutation stays pending until the list has refetched, so the sheet closes
+ * onto the updated list. A signed-out 401 runs the app's usual sign-in redirect (default
+ * `authRedirect`).
  */
 export function useDeleteClip(onDeleted?: (vars: DeleteClipVars) => void) {
   const queryClient = useQueryClient();
@@ -33,6 +34,8 @@ export function useDeleteClip(onDeleted?: (vars: DeleteClipVars) => void) {
       const invalidations = [
         queryClient.invalidateQueries({ queryKey: queryKeys.clips }),
         queryClient.invalidateQueries({ queryKey: queryKeys.me }),
+        // The account's analysis list: a row's clip meta (or the row itself) changes (Story 5.6).
+        queryClient.invalidateQueries({ queryKey: queryKeys.analyses }),
       ];
       if (vars.analysisId !== null) {
         invalidations.push(queryClient.invalidateQueries({ queryKey: queryKeys.analysis(vars.analysisId) }));

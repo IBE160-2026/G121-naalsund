@@ -1,5 +1,6 @@
 """The swing library list (Story 5.2): one row per clip, plus one per analysis whose clip was deleted,
-and the single clip row for the clip detail (Story 5.4), built by the same code.
+and the single clip row for the clip detail (Story 5.4), built by the same code; also the account's
+analysis list (Story 5.6), whose label and band come from the same `_finding`.
 
 `state`, the finding label and the band are worked out here only, from the stored rows and the
 `AnalysisResult` snapshot. An outdated or invalid snapshot never fails the list: its label and band
@@ -17,7 +18,15 @@ from app.core.errors import not_found
 from app.core.files import get_file_store
 from app.core.settings import get_settings
 from app.modules.swings import repo
-from app.modules.swings.library.schemas import BandValue, LibraryOut, LibraryRow, LibraryState
+from app.modules.swings.library.schemas import (
+    AnalysisListOut,
+    AnalysisListRow,
+    AnalysisStatusValue,
+    BandValue,
+    LibraryOut,
+    LibraryRow,
+    LibraryState,
+)
 from app.modules.swings.models import Analysis, AnalysisStatus, Clip
 
 NO_FAULT_LABEL = "No verified fault found"
@@ -121,3 +130,23 @@ async def get_library_row(session: AsyncSession, *, user_id: UUID, clip_id: UUID
         raise not_found()
     clip, analysis = found
     return _clip_row(user_id, clip, analysis)
+
+
+async def list_analyses(session: AsyncSession, *, user_id: UUID) -> AnalysisListOut:
+    """The player's analyses, newest first (the analysis ID breaks ties); not gated by `FEATURE_HISTORY`."""
+    rows: list[AnalysisListRow] = []
+    for analysis in await repo.list_analyses(session, user_id=user_id):
+        label, band = _finding(analysis)
+        status: AnalysisStatusValue = analysis.status  # type: ignore[assignment]
+        rows.append(
+            AnalysisListRow(
+                analysis_id=analysis.id,
+                clip_id=analysis.clip_id,
+                created_at=analysis.created_at,
+                status=status,
+                main_finding_label=label,
+                band=band,
+            )
+        )
+    rows.sort(key=lambda row: (row.created_at, str(row.analysis_id)), reverse=True)
+    return AnalysisListOut(rows=rows)

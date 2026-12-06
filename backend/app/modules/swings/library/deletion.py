@@ -1,10 +1,14 @@
-"""Delete one of the player's clips, keeping or deleting its analysis (Story 5.5).
+"""Delete one of the player's clips, keeping or deleting its analysis (Story 5.5), and delete one
+analysis on its own (Story 5.6).
 
 One transaction: lock the clip row, then (in a separate SELECT) its analysis row, so the in-progress
 check and the delete are atomic against the worker's claim (`FOR UPDATE SKIP LOCKED`) and against a
 retry's conditional UPDATE. A `queued`/`running` analysis is `409 analysis_in_progress` and nothing
 changes. The files go after the commit, in a worker thread; a failed file delete never fails the
 request: it is logged with the clip ID only and the startup orphan sweep removes the folder.
+
+Deleting an analysis locks only the analysis row (never the clip), so there is no lock-order cycle
+with `delete_clip` (clip, then analysis). The clip row and its files are never touched.
 """
 
 import asyncio
@@ -57,6 +61,28 @@ async def delete_clip(session: AsyncSession, *, user_id: UUID, clip_id: UUID, ke
         )
         return
     log.info("event=delete_clip outcome=deleted clip_id=%s analysis=%s", clip_id, outcome)
+
+
+async def delete_analysis(session: AsyncSession, *, user_id: UUID, analysis_id: UUID) -> None:
+    """Delete the player's analysis (its clip stays); 404 when it is not theirs, 409 while in progress."""
+    analysis = await repo.lock_analysis(session, user_id=user_id, analysis_id=analysis_id)
+    if analysis is None:
+        await session.rollback()
+        raise not_found()
+    if analysis.status in _IN_PROGRESS:
+        await session.rollback()
+        raise ApiError(409, ErrorCode.ANALYSIS_IN_PROGRESS, MESSAGES[ErrorCode.ANALYSIS_IN_PROGRESS])
+    await repo.delete_analysis_row(session, user_id=user_id, analysis_id=analysis_id)
+    await session.commit()
+
+    # --- Post-commit: key frames and any engine scratch left by a restart-failed run ------------
+    store = get_file_store()
+    folders = [store.analysis_dir(user_id, analysis_id), store.scratch_dir(analysis_id)]
+    failure = await asyncio.to_thread(_delete_folders, store, folders)
+    if failure is not None:
+        log.warning("event=delete_analysis outcome=file_delete_failed analysis_id=%s exc=%s", analysis_id, failure)
+        return
+    log.info("event=delete_analysis outcome=deleted analysis_id=%s", analysis_id)
 
 
 def _delete_folders(store: FileStore, folders: list[Path]) -> str | None:

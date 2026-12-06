@@ -106,15 +106,16 @@ export function LibraryRowLink({ row }: { row: Row }) {
 
 type LibraryRowCardProps = {
   row: Row;
-  /** Open the delete-clip sheet for this row; `opener` is the trash button (focus returns to it). */
+  /** Open the delete sheet for this row (delete clip, or delete analysis for a clip-deleted row);
+   * `opener` is the trash button (focus returns to it). */
   onDelete: (row: Row, opener: HTMLButtonElement) => void;
 };
 
 /**
- * The library row card (Story 5.5): the row link and, for a clip row, a 44×44 ink-2 trash button
- * beside it in the same card (never inside the link). While the clip is being analysed the trash
- * is `aria-disabled` (still focusable), does nothing, and is described by the meta line under the
- * row. A clip-deleted row has no trash here (its analysis is deleted from Story 5.6's sheet).
+ * The library row card (Story 5.5): the row link and a 44×44 ink-2 trash button beside it in the
+ * same card (never inside the link). A clip row's trash deletes the clip; a clip-deleted row's
+ * trash deletes its analysis (Story 5.6). While the clip is being analysed the trash is
+ * `aria-disabled` (still focusable), does nothing, and is described by the meta line under the row.
  */
 export function LibraryRowCard({ row, onDelete }: LibraryRowCardProps) {
   const hintId = useId();
@@ -127,21 +128,19 @@ export function LibraryRowCard({ row, onDelete }: LibraryRowCardProps) {
     <div data-slot="library-card" className="flex flex-col rounded-sm border border-hairline bg-card">
       <div className="flex items-center">
         <LibraryRowLink row={row} />
-        {row.clip_id !== null ? (
-          <button
-            type="button"
-            data-slot="library-delete"
-            aria-label={COPY.deleteClip}
-            aria-disabled={analysing ? "true" : undefined}
-            aria-describedby={analysing ? hintId : undefined}
-            onClick={onClick}
-            className="mr-1 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-2 aria-disabled:cursor-not-allowed"
-          >
-            <Trash2 aria-hidden="true" className="size-5" />
-          </button>
-        ) : null}
+        <button
+          type="button"
+          data-slot="library-delete"
+          aria-label={row.clip_id !== null ? COPY.deleteClip : COPY.deleteAnalysis}
+          aria-disabled={analysing ? "true" : undefined}
+          aria-describedby={analysing ? hintId : undefined}
+          onClick={onClick}
+          className="mr-1 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-2 aria-disabled:cursor-not-allowed"
+        >
+          <Trash2 aria-hidden="true" className="size-5" />
+        </button>
       </div>
-      {row.clip_id !== null && analysing ? (
+      {analysing ? (
         <p id={hintId} data-slot="library-delete-hint" className="px-3 pb-2 type-meta text-ink-2">
           {COPY.deleteWhileAnalysing}
         </p>

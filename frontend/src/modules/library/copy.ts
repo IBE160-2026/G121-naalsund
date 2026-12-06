@@ -35,4 +35,6 @@ export const LIBRARY_COPY = {
   deleteWithAnalysis: "Delete clip and analysis",
   deleteFailed: "Couldn't delete. Nothing was removed. Try again.",
   deleteWhileAnalysing: "You can delete this once the analysis has finished.",
+  /** The trash on a clip-deleted row (Story 5.6; the sheet is the shared delete-analysis sheet). */
+  deleteAnalysis: "Delete analysis",
 } as const;

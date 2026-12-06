@@ -126,11 +126,12 @@ describe("Library rows: the trash button", () => {
     expect(button.hasAttribute("aria-disabled")).toBe(false);
   });
 
-  it("clip-deleted rows have no trash button (Story 5.6)", async () => {
+  it("clip-deleted rows have a 'Delete analysis' trash instead (Story 5.6), never 'Delete clip'", async () => {
     const { container } = renderWith(<LibraryPage />);
     await screen.findAllByText(DATE);
     const deletedCard = container.querySelector("[href='/swing/a-6']")!.closest("[data-slot='library-card']")!;
-    expect(within(deletedCard as HTMLElement).queryByRole("button")).toBeNull();
+    const buttons = within(deletedCard as HTMLElement).getAllByRole("button");
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Delete analysis"]);
   });
 
   it("analysing: aria-disabled, focusable, described by the meta line, and opens no sheet", async () => {
@@ -195,6 +196,7 @@ describe("Delete clip sheet from the list", () => {
     expect(within(deletedRow as HTMLElement).getByText("clip deleted")).toBeTruthy();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.clips });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.me });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.analyses });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.analysis("a-1") });
     // The trash went with the clip: focus falls to the page heading, not <body>.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Swing library" })));
@@ -314,6 +316,7 @@ describe("Delete clip from the clip detail", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.clips });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.me });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.analyses });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.analysis("a-1") });
     // Give any stray refetch a chance: the clip is never fetched again (no not-found flash).
     await new Promise((resolve) => setTimeout(resolve, 50));

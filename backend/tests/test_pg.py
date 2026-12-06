@@ -467,3 +467,116 @@ async def test_a_delete_that_commits_first_makes_the_retry_match_nothing(
     analysis = await _analysis(analysis_id)
     assert analysis is not None and analysis.status == "failed" and analysis.clip_id is None
     assert not await _clip_exists(clip_id)
+
+
+# --- Delete an analysis vs the worker's claim and a retry (Story 5.6) -------------------------------
+
+
+async def test_delete_analysis_waits_for_a_held_claim_then_is_409(pg_client: AsyncClient) -> None:
+    from app.modules.swings import repo_system
+
+    user_id = await _signed_up_user_id(pg_client)
+    clip_id, analysis_id = await _clip_with_analysis(user_id, "queued")
+
+    async with db.get_sessionmaker()() as claim:
+        job = await repo_system.claim_next_queued(claim, db.utcnow())
+        assert job is not None and job.analysis_id == analysis_id
+        task = asyncio.create_task(pg_client.delete(f"/api/analyses/{analysis_id}", headers=CSRF))
+        try:
+            await asyncio.sleep(0.3)
+            assert not task.done(), "the delete did not wait for the claim's row lock"
+            await claim.commit()
+            response = await asyncio.wait_for(task, timeout=5)
+        finally:
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "analysis_in_progress"
+    analysis = await _analysis(analysis_id)
+    assert analysis is not None and analysis.status == "running" and analysis.clip_id == clip_id
+    async with db.get_sessionmaker()() as session:
+        await session.execute(delete(Analysis).where(Analysis.id == analysis_id))
+        await session.commit()
+
+
+async def test_a_retry_that_commits_first_makes_the_analysis_delete_409(pg_client: AsyncClient) -> None:
+    user_id = await _signed_up_user_id(pg_client)
+    clip_id, analysis_id = await _clip_with_analysis(user_id, "failed")
+
+    async with db.get_sessionmaker()() as retry:
+        assert await swings_repo.reset_for_retry(
+            retry, user_id=user_id, analysis_id=analysis_id, progress=swings_service.initial_progress()
+        )
+        task = asyncio.create_task(pg_client.delete(f"/api/analyses/{analysis_id}", headers=CSRF))
+        try:
+            await asyncio.sleep(0.3)
+            assert not task.done(), "the delete did not wait for the retry's row lock"
+            await retry.commit()
+            response = await asyncio.wait_for(task, timeout=5)
+        finally:
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "analysis_in_progress"
+    analysis = await _analysis(analysis_id)
+    assert analysis is not None and analysis.status == "queued" and analysis.clip_id == clip_id
+    assert await _clip_exists(clip_id)
+    async with db.get_sessionmaker()() as session:
+        await session.execute(delete(Analysis).where(Analysis.id == analysis_id))
+        await session.commit()
+
+
+async def test_an_analysis_delete_that_commits_first_makes_the_retry_match_nothing(
+    pg_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user_id = await _signed_up_user_id(pg_client)
+    clip_id, analysis_id = await _clip_with_analysis(user_id, "failed")
+
+    # Hold the delete's transaction open after its row delete, so the retry runs against it.
+    reached, release = asyncio.Event(), asyncio.Event()
+    real_delete_analysis_row = swings_repo.delete_analysis_row
+
+    async def held(session, **kwargs):  # noqa: ANN001, ANN003, ANN202
+        deleted = await real_delete_analysis_row(session, **kwargs)
+        reached.set()
+        await release.wait()
+        return deleted
+
+    monkeypatch.setattr(swings_repo, "delete_analysis_row", held)
+    deleting = asyncio.create_task(pg_client.delete(f"/api/analyses/{analysis_id}", headers=CSRF))
+
+    async def retry() -> bool:
+        async with db.get_sessionmaker()() as session:
+            matched = await swings_repo.reset_for_retry(
+                session, user_id=user_id, analysis_id=analysis_id, progress=swings_service.initial_progress()
+            )
+            await session.commit()
+        return matched
+
+    retrying: asyncio.Task[bool] | None = None
+    try:
+        await asyncio.wait_for(reached.wait(), timeout=5)
+        retrying = asyncio.create_task(retry())
+        await asyncio.sleep(0.3)
+        assert not retrying.done(), "the retry did not wait for the delete's row lock"
+        release.set()
+        response = await asyncio.wait_for(deleting, timeout=5)
+        matched = await asyncio.wait_for(retrying, timeout=5)
+    finally:
+        release.set()
+        for task in (deleting, retrying):
+            if task is not None and not task.done():
+                task.cancel()
+        await asyncio.gather(*(t for t in (deleting, retrying) if t is not None), return_exceptions=True)
+
+    assert response.status_code == 204, response.text
+    assert matched is False
+    assert await _analysis(analysis_id) is None
+    assert await _clip_exists(clip_id)
+    async with db.get_sessionmaker()() as session:
+        await session.execute(delete(Clip).where(Clip.id == clip_id))
+        await session.commit()

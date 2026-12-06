@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -218,10 +218,12 @@ describe("LibraryPage", () => {
     const { container } = renderPage();
     await screen.findAllByText(DATE);
     expect(container.textContent).not.toMatch(/saved?\b/i);
-    // The only buttons are the clip rows' trash buttons (Story 5.5).
+    // The only buttons are the rows' trash buttons: "Delete clip" on clip rows (Story 5.5),
+    // "Delete analysis" on clip-deleted rows (Story 5.6).
     const buttons = screen.getAllByRole("button");
-    expect(buttons).toHaveLength(ROWS.filter((r) => r.clip_id !== null).length);
-    for (const button of buttons) expect(button.getAttribute("aria-label")).toBe("Delete clip");
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(
+      ROWS.map((r) => (r.clip_id !== null ? "Delete clip" : "Delete analysis")),
+    );
   });
 
   it("'1 swing' in the singular", async () => {
@@ -272,5 +274,84 @@ describe("useLibrary polling", () => {
     });
     expect(clipCalls()).toBe(settled);
     expect(client.getQueryData(queryKeys.clips)).toBeTruthy();
+  });
+});
+
+describe("Delete a clip-deleted row's analysis (Story 5.6)", () => {
+  const SHEET = "Delete this analysis?";
+  let rows: LibraryRow[];
+  let deleteReply: () => Response | Promise<Response> | Error;
+  const deleteCalls = () =>
+    fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "DELETE");
+
+  beforeEach(() => {
+    rows = ROWS;
+    deleteReply = () => new Response(null, { status: 204 });
+    fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      let settled: Response | Error;
+      if (init?.method === "DELETE") settled = await deleteReply();
+      else if (url === "/api/clips") settled = json({ rows, count: rows.filter((r) => r.clip_id !== null).length, limit: 50 });
+      else if (url === "/api/me") settled = json({ email: "rory@example.com", analyses_count: 0, clips_count: 0 });
+      else if (url === "/api/analyses") settled = json({ rows: [] });
+      else settled = new Error(`unexpected ${url}`);
+      if (settled instanceof Error) throw settled;
+      return settled;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  async function openAnalysisSheet() {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const view = render(
+      <QueryClientProvider client={client}>
+        <LibraryPage />
+      </QueryClientProvider>,
+    );
+    await screen.findAllByText(DATE);
+    const card = view.container.querySelector("[href='/swing/a-6']")!.closest<HTMLElement>("[data-slot='library-card']")!;
+    const opener = within(card).getByRole("button", { name: "Delete analysis" });
+    await user.click(opener);
+    const dialog = await screen.findByRole("dialog", { name: SHEET });
+    return { user, opener, dialog, invalidate, ...view };
+  }
+
+  it("the trash opens the shared delete-analysis sheet (not the clip sheet)", async () => {
+    const { dialog } = await openAnalysisSheet();
+    expect(within(dialog).getByText("Its result and key frames are removed. The swing clip stays in your swing library.")).toBeTruthy();
+    expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Delete analysis", "Cancel"]);
+    expect(screen.queryByRole("dialog", { name: "Delete this clip?" })).toBeNull();
+  });
+
+  it("confirm sends DELETE /api/analyses/{id} with the CSRF header; the row leaves the list", async () => {
+    const { user, dialog, container, invalidate } = await openAnalysisSheet();
+    rows = ROWS.filter((r) => r.row_id !== "a-6");
+    await user.click(within(dialog).getByRole("button", { name: "Delete analysis" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const [url, init] = deleteCalls()[0] as [string, RequestInit];
+    expect(url).toBe("/api/analyses/a-6");
+    expect((init.headers as Record<string, string>)["X-Requested-With"]).toBe("aicoach");
+    expect(container.querySelector("[href='/swing/a-6']")).toBeNull();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.analyses });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.clips });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.me });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.analysis("a-6") });
+    // The row went: focus falls to the page heading, not <body>.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Swing library" })));
+  });
+
+  it("a 500 keeps the sheet open with the failure line; a retry succeeds", async () => {
+    deleteReply = () => json({ error: { code: "internal_error", message: "x" } }, 500);
+    const { user, dialog } = await openAnalysisSheet();
+    await user.click(within(dialog).getByRole("button", { name: "Delete analysis" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toContain("Couldn't delete. Nothing was removed. Try again.");
+
+    deleteReply = () => new Response(null, { status: 204 });
+    rows = ROWS.filter((r) => r.row_id !== "a-6");
+    await user.click(within(dialog).getByRole("button", { name: "Delete analysis" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(deleteCalls()).toHaveLength(2);
   });
 });

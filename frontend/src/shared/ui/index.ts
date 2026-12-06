@@ -2,6 +2,7 @@ export { Button } from "./button";
 export { buttonVariants } from "./button-variants";
 export type { ButtonProps } from "./button";
 export { Checkbox } from "./checkbox";
+export { DELETE_ANALYSIS_COPY, DeleteAnalysisSheet } from "./delete-analysis-sheet";
 export { InlineMessage } from "./inline-message";
 export { Input } from "./input";
 export { LOAD_FAILED_COPY, LoadFailed } from "./load-failed";

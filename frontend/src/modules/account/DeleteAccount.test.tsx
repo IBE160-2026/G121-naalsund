@@ -37,7 +37,14 @@ beforeEach(() => {
   me = { email: "rory@example.com", analyses_count: 0, clips_count: 0 };
   deleteReply = () => new Response(null, { status: 204 });
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    const reply = url !== "/api/me" ? new Error(`unexpected ${url}`) : init?.method === "DELETE" ? deleteReply() : json(me);
+    const reply =
+      url === "/api/analyses"
+        ? json({ rows: [] })
+        : url !== "/api/me"
+          ? new Error(`unexpected ${url}`)
+          : init?.method === "DELETE"
+            ? deleteReply()
+            : json(me);
     const settled = await reply;
     if (settled instanceof Error) throw settled;
     return settled;

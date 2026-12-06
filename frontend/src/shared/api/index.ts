@@ -4,6 +4,8 @@ export type { ClientErrorCode, ErrorCode } from "./client";
 export { guideStepNumber } from "./guide";
 export { queryKeys } from "./queryKeys";
 export { useConfig } from "./useConfig";
+export { useDeleteAnalysis } from "./useDeleteAnalysis";
+export type { DeleteAnalysisVars } from "./useDeleteAnalysis";
 export { useMe } from "./useMe";
 export { UploadNetworkError, uploadClip } from "./upload";
 export type { UploadOptions } from "./upload";
@@ -11,6 +13,8 @@ export type { components, paths } from "./schema";
 
 import type { components } from "./schema";
 
+export type AnalysisListOut = components["schemas"]["AnalysisListOut"];
+export type AnalysisListRow = components["schemas"]["AnalysisListRow"];
 export type AnalysisResult = components["schemas"]["AnalysisResult"];
 export type AnalysisView = components["schemas"]["AnalysisView"];
 export type ChainLink = components["schemas"]["ChainLink"];

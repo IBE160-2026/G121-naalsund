@@ -1,4 +1,5 @@
-"""Swing library read model (Story 5.2): one `LibraryRow` per clip, or per analysis whose clip is gone."""
+"""Swing library read model (Story 5.2): one `LibraryRow` per clip, or per analysis whose clip is gone;
+and the account's analysis list (Story 5.6)."""
 
 from datetime import datetime
 from typing import Literal
@@ -37,3 +38,24 @@ class LibraryOut(ApiModel):
     # The clips the player holds (what the upload limit check counts); clip-deleted rows never count.
     count: int
     limit: int
+
+
+AnalysisStatusValue = Literal["queued", "running", "result", "rejection", "failed"]
+
+
+class AnalysisListRow(ApiModel):
+    """One of the player's analyses in `GET /api/analyses`. Label and band as in `LibraryRow`."""
+
+    analysis_id: UUID
+    # Null once the clip is deleted.
+    clip_id: UUID | None
+    created_at: datetime
+    status: AnalysisStatusValue
+    main_finding_label: str | None
+    band: BandValue | None
+
+
+class AnalysisListOut(ApiModel):
+    """`GET /api/analyses`: the player's analyses, newest first."""
+
+    rows: list[AnalysisListRow]

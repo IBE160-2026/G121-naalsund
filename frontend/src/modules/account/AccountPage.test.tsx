@@ -36,7 +36,14 @@ beforeEach(() => {
   meReply = () => json(ME);
   signoutReply = () => new Response(null, { status: 204 });
   fetchMock = vi.fn(async (url: string) => {
-    const reply = url === "/api/me" ? meReply() : url === "/api/auth/signout" ? signoutReply() : new Error(`unexpected ${url}`);
+    const reply =
+      url === "/api/me"
+        ? meReply()
+        : url === "/api/auth/signout"
+          ? signoutReply()
+          : url === "/api/analyses"
+            ? json({ rows: [] })
+            : new Error(`unexpected ${url}`);
     const settled = await reply;
     if (settled instanceof Error) throw settled;
     return settled;

@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
-import { type LibraryRow, isSignedOutError } from "@/shared/api";
+import { type LibraryRow, isSignedOutError, useDeleteAnalysis } from "@/shared/api";
 import { NEW_SWING_HREF, PageHeader } from "@/shared/layout";
-import { LoadFailed, Placeholder, buttonVariants } from "@/shared/ui";
+import { DeleteAnalysisSheet, LoadFailed, Placeholder, buttonVariants } from "@/shared/ui";
 
 import { LIBRARY_COPY as COPY } from "./copy";
 import { DeleteClipSheet } from "./DeleteClipSheet";
@@ -20,28 +20,43 @@ const PLACEHOLDER_ROWS = 3;
  * `/library` (UX-DR38, UX-DR45): every clip the player sent, newest first, plus analyses whose clip
  * was deleted. Dashed placeholders in the row layout while loading (never a spinner), the shared
  * load-failure line, and an empty state with "New swing". Never a save control or "Saved".
- * One delete-clip sheet for the whole list, opened from a row's trash button (Story 5.5).
+ * One delete-clip sheet for the whole list, opened from a clip row's trash button (Story 5.5), and
+ * one shared delete-analysis sheet, opened from a clip-deleted row's trash button (Story 5.6); only
+ * one is open at a time.
  */
 export function LibraryPage() {
   const library = useLibrary();
   const rows = library.data?.rows;
   const deletion = useDeleteClip();
+  const analysisDeletion = useDeleteAnalysis();
   const [target, setTarget] = useState<LibraryRow | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [analysisSheetOpen, setAnalysisSheetOpen] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
   const heading = useRef<HTMLDivElement>(null);
 
   const openSheet = (row: LibraryRow, button: HTMLButtonElement) => {
     opener.current = button;
-    deletion.reset();
     setTarget(row);
-    setSheetOpen(true);
+    if (row.clip_id === null) {
+      analysisDeletion.reset();
+      setSheetOpen(false);
+      setAnalysisSheetOpen(true);
+    } else {
+      deletion.reset();
+      setAnalysisSheetOpen(false);
+      setSheetOpen(true);
+    }
   };
   const onDelete = (keepAnalysis: boolean) => {
     if (target === null || target.clip_id === null || deletion.busy) return;
     deletion.deleteClip({ clipId: target.clip_id, analysisId: target.analysis_id, keepAnalysis }, () =>
       setSheetOpen(false),
     );
+  };
+  const onDeleteAnalysis = () => {
+    if (target === null || target.analysis_id === null || analysisDeletion.busy) return;
+    analysisDeletion.deleteAnalysis({ analysisId: target.analysis_id }, () => setAnalysisSheetOpen(false));
   };
   // Back to the trash button when it is still there; when the row left the list (or lost its
   // trash), to the page heading rather than <body>.
@@ -103,6 +118,14 @@ export function LibraryPage() {
         busy={deletion.busy}
         failed={deletion.failed}
         onDelete={onDelete}
+        finalFocus={finalFocus}
+      />
+      <DeleteAnalysisSheet
+        open={analysisSheetOpen}
+        onOpenChange={setAnalysisSheetOpen}
+        busy={analysisDeletion.busy}
+        failed={analysisDeletion.failed}
+        onConfirm={onDeleteAnalysis}
         finalFocus={finalFocus}
       />
     </div>

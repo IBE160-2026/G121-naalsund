@@ -283,3 +283,45 @@ def test_delete_clip_is_in_the_contract() -> None:
     assert "analysis_in_progress" in responses["409"]["description"]
     assert "validation_error" in responses["422"]["description"]
     assert "analysis_in_progress" in schema["components"]["schemas"]["ErrorCode"]["enum"]
+
+
+def test_list_analyses_is_in_the_contract() -> None:
+    schema = _schema()
+    item = schema["paths"]["/api/analyses"]
+    assert set(item) == {"get"}
+    operation = item["get"]
+    assert operation["operationId"] == "list_analyses"
+    assert "requestBody" not in operation and "parameters" not in operation
+    responses = operation["responses"]
+    assert set(responses) == {"200", "401", "422", "500"}
+    assert responses["200"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/AnalysisListOut"
+    for status in ("401", "422", "500"):
+        assert responses[status]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
+    out = schema["components"]["schemas"]["AnalysisListOut"]
+    assert out["required"] == ["rows"]
+    assert out["properties"]["rows"]["items"]["$ref"] == "#/components/schemas/AnalysisListRow"
+    row = schema["components"]["schemas"]["AnalysisListRow"]
+    assert set(row["required"]) == {
+        "analysis_id", "clip_id", "created_at", "status", "main_finding_label", "band"
+    }  # fmt: skip
+    assert row["properties"]["status"]["enum"] == ["queued", "running", "result", "rejection", "failed"]
+    assert row["properties"]["analysis_id"]["format"] == "uuid"
+
+
+def test_delete_analysis_is_in_the_contract() -> None:
+    schema = _schema()
+    item = schema["paths"]["/api/analyses/{analysis_id}"]
+    assert set(item) == {"get", "delete"}
+    operation = item["delete"]
+    assert operation["operationId"] == "delete_analysis"
+    assert "requestBody" not in operation
+    params = {p["name"]: p for p in operation["parameters"]}
+    assert set(params) == {"analysis_id"}
+    assert params["analysis_id"]["in"] == "path" and params["analysis_id"]["schema"]["format"] == "uuid"
+    responses = operation["responses"]
+    assert set(responses) == {"204", "401", "403", "404", "409", "422", "500"}
+    assert "content" not in responses["204"]
+    for status in ("401", "403", "404", "409", "422", "500"):
+        assert responses[status]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
+    assert "not_found" in responses["404"]["description"]
+    assert "analysis_in_progress" in responses["409"]["description"]

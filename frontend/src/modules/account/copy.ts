@@ -23,4 +23,15 @@ export const ACCOUNT_COPY = {
   deleteConfirm: "Delete everything",
   deleteKeep: "Keep my account",
   deleteFailed: "Couldn't delete. Nothing was removed. Try again.",
+  /** "Your analyses" (Story 5.6, UX-DR40). The row title is "date · finding". */
+  analysesTitle: "Your analyses",
+  analysesEmpty: "No analyses yet.",
+  analysing: "Analysing…",
+  cannotAnalyse: "Cannot analyse",
+  notAnalysed: "Not analysed",
+  clipInLibrary: "clip in swing library",
+  clipDeleted: "clip deleted",
+  deleteAnalysis: "Delete analysis",
+  deleteWhileAnalysing: "You can delete this once the analysis has finished.",
+  analysisRowTitle: (date: string, finding: string | null) => (finding ? `${date} · ${finding}` : date),
 } as const;

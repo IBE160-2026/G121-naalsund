@@ -10,11 +10,12 @@ import { ACCOUNT_COPY as COPY } from "./copy";
 import { DeleteAccountSheet } from "./DeleteAccountSheet";
 import { useDeleteAccount } from "./useDeleteAccount";
 import { useSignOut } from "./useSignOut";
+import { YourAnalyses } from "./YourAnalyses";
 
 /**
- * `/account` (UX-DR40, UX-DR45): the title, the player's email from `/api/me` and a secondary
- * "Sign out", then a secondary "Delete account" that opens the delete confirmation sheet (no clay
- * primary here). Epic 5 adds "Your analyses". On a phone the buttons sit at the end of the content
+ * `/account` (UX-DR40, UX-DR45): the title, the player's email from `/api/me`, "Your analyses"
+ * (Story 5.6), a secondary "Sign out", then a secondary "Delete account" that opens the delete
+ * confirmation sheet (no clay primary here). On a phone the buttons sit at the end of the content
  * column, in the bottom third of the screen.
  */
 export function AccountPage() {
@@ -40,6 +41,7 @@ export function AccountPage() {
         <p data-slot="account-email" className="type-body break-all text-ink-2">
           {me.data.email}
         </p>
+        <YourAnalyses />
         <div className="mt-auto flex flex-col items-start gap-3 md:mt-2">
           <Button variant="secondary" disabled={busy} onClick={signOut} className="w-full md:w-auto">
             {COPY.signOut}

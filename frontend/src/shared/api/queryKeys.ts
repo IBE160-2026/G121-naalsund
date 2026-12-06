@@ -4,6 +4,8 @@ export const queryKeys = {
   me: ["me"] as const,
   /** `GET /api/clips`: the swing library list, shared by the library page and the rail (Epic 5). */
   clips: ["clips"] as const,
+  /** `GET /api/analyses`: the player's analyses, for the account page (Story 5.6). */
+  analyses: ["analyses"] as const,
   analysis: (id: string) => ["analysis", id] as const,
   /** `GET /api/clips/{id}`: one clip's library row, for the clip detail (Story 5.4). */
   clip: (id: string) => ["clip", id] as const,

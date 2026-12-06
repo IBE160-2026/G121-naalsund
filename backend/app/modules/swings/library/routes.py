@@ -1,6 +1,7 @@
 """Swing library routes: the list `GET /api/clips` (Story 5.2), one clip's row
 `GET /api/clips/{clip_id}` (Story 5.4), deleting a clip `DELETE /api/clips/{clip_id}?keep_analysis=…`
-(Story 5.5) and the clip media
+(Story 5.5), the player's analyses `GET /api/analyses` and deleting one
+`DELETE /api/analyses/{analysis_id}` (Story 5.6, not gated by `FEATURE_HISTORY`) and the clip media
 `GET /api/clips/{clip_id}/video` (HTTP Range) and `GET /api/clips/{clip_id}/thumb` (Story 5.1).
 
 Cookie auth, so a plain `<video>` / `<img>` works; owner only (another player's clip is `404`).
@@ -17,7 +18,7 @@ from app.core.auth import CurrentUser
 from app.core.db import get_session
 from app.core.errors import error_responses
 from app.modules.swings.library import deletion, rows, service
-from app.modules.swings.library.schemas import LibraryOut, LibraryRow
+from app.modules.swings.library.schemas import AnalysisListOut, LibraryOut, LibraryRow
 
 router = APIRouter(prefix="/api", tags=["library"])
 
@@ -71,6 +72,34 @@ async def delete_clip(
 ) -> Response:
     """Delete one of the player's clips, keeping or deleting its analysis; `409` while it is being analysed."""
     await deletion.delete_clip(session, user_id=user.id, clip_id=clip_id, keep_analysis=keep_analysis)
+    return Response(status_code=204)
+
+
+@router.get(
+    "/analyses",
+    response_model=AnalysisListOut,
+    responses=error_responses(401, 422, 500),
+    operation_id="list_analyses",
+)
+async def list_analyses(user: CurrentUser, session: Annotated[AsyncSession, Depends(get_session)]) -> AnalysisListOut:
+    """The player's analyses, newest first, with the main finding worked out on the server."""
+    return await rows.list_analyses(session, user_id=user.id)
+
+
+@router.delete(
+    "/analyses/{analysis_id}",
+    status_code=204,
+    response_class=Response,
+    responses=error_responses(401, 403, 404, 409, 422, 500),
+    operation_id="delete_analysis",
+)
+async def delete_analysis(
+    analysis_id: UUID,
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    """Delete one of the player's analyses and its key frames (the clip stays); `409` while it is being analysed."""
+    await deletion.delete_analysis(session, user_id=user.id, analysis_id=analysis_id)
     return Response(status_code=204)
 
 

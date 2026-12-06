@@ -193,3 +193,16 @@ async def delete_analysis_row(session: AsyncSession, *, user_id: UUID, analysis_
         .execution_options(synchronize_session=False)
     )
     return ((await session.execute(stmt)).rowcount or 0) > 0  # type: ignore[attr-defined]
+
+
+async def list_analyses(session: AsyncSession, *, user_id: UUID) -> list[Analysis]:
+    """Every analysis of the player (with or without its clip)."""
+    stmt = select(Analysis).where(Analysis.user_id == user_id)
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def lock_analysis(session: AsyncSession, *, user_id: UUID, analysis_id: UUID) -> Analysis | None:
+    """`SELECT … FROM analyses WHERE id AND user_id FOR UPDATE` in the caller's transaction; None when
+    the analysis is not the player's (or unknown). `FOR UPDATE` is a no-op on SQLite. Never commits."""
+    stmt = select(Analysis).where(Analysis.id == analysis_id, Analysis.user_id == user_id).with_for_update()
+    return (await session.execute(stmt)).scalar_one_or_none()

@@ -229,7 +229,8 @@ async def test_an_outdated_result_is_409_result_outdated(
 def test_get_analysis_is_in_the_contract() -> None:
     schema = json.loads(render())
     operation = schema["paths"]["/api/analyses/{analysis_id}"]["get"]
-    assert set(schema["paths"]["/api/analyses/{analysis_id}"]) == {"get"}
+    # DELETE on the same path is Story 5.6's `delete_analysis`.
+    assert set(schema["paths"]["/api/analyses/{analysis_id}"]) == {"get", "delete"}
     assert operation["operationId"] == "get_analysis"
     responses = operation["responses"]
     assert set(responses) == {"200", "401", "404", "409", "422", "500"}
