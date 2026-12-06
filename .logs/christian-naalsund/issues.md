@@ -114,3 +114,5 @@
 - [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — sjekk at de 28 dev-klippene satt tilbake til pending transkodes ved neste ekte oppstart
 - [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — utsatt: mulig åpent filhåndtak ved frakobling midt i videostrømmen
 - [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — slett testkontoen d12-51-a@example.com fra dev-databasen
+- [ ] 2026-12-06 [story-5-3-nylige-sving-i-rail](974-2026-12-06-03-57-00-story-5-3-nylige-sving-i-rail.md) — sjekk rail og menyark med 200 % tekst på ekte mobil
+- [ ] 2026-12-06 [story-5-3-nylige-sving-i-rail](974-2026-12-06-03-57-00-story-5-3-nylige-sving-i-rail.md) — slett testkontoen d12-53-a@example.com fra dev-databasen
