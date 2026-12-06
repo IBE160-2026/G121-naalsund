@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, null, select, update
+from sqlalchemy import delete, func, null, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.swings.models import Analysis, AnalysisStatus, Clip, ClipPlayback
@@ -155,3 +155,41 @@ async def list_clipless_analyses(session: AsyncSession, *, user_id: UUID) -> lis
     """The player's analyses whose clip was deleted (`clip_id` NULL)."""
     stmt = select(Analysis).where(Analysis.user_id == user_id, Analysis.clip_id.is_(None))
     return list((await session.execute(stmt)).scalars().all())
+
+
+async def lock_clip(session: AsyncSession, *, user_id: UUID, clip_id: UUID) -> Clip | None:
+    """`SELECT … FROM clips WHERE id AND user_id FOR UPDATE` in the caller's transaction; None when the
+    clip is not the player's (or unknown). `FOR UPDATE` is a no-op on SQLite. Never commits."""
+    stmt = select(Clip).where(Clip.id == clip_id, Clip.user_id == user_id).with_for_update()
+    return (await session.execute(stmt)).scalar_one_or_none()
+
+
+async def lock_clip_analysis(session: AsyncSession, *, user_id: UUID, clip_id: UUID) -> Analysis | None:
+    """Lock the analysis of the player's clip (`FOR UPDATE`), else None (no analysis).
+
+    A separate SELECT from `lock_clip`: Postgres refuses `FOR UPDATE` on the nullable side of an
+    outer join. Never commits.
+    """
+    stmt = select(Analysis).where(Analysis.clip_id == clip_id, Analysis.user_id == user_id).with_for_update()
+    return (await session.execute(stmt)).scalar_one_or_none()
+
+
+async def delete_clip_row(session: AsyncSession, *, user_id: UUID, clip_id: UUID) -> bool:
+    """Delete the player's `clips` row (its analysis's `clip_id` becomes NULL through the FK).
+    False when no row matched. The caller commits."""
+    stmt = (
+        delete(Clip)
+        .where(Clip.id == clip_id, Clip.user_id == user_id)
+        .execution_options(synchronize_session=False)
+    )
+    return ((await session.execute(stmt)).rowcount or 0) > 0  # type: ignore[attr-defined]
+
+
+async def delete_analysis_row(session: AsyncSession, *, user_id: UUID, analysis_id: UUID) -> bool:
+    """Delete the player's `analyses` row (its chat rows cascade). False when no row matched. The caller commits."""
+    stmt = (
+        delete(Analysis)
+        .where(Analysis.id == analysis_id, Analysis.user_id == user_id)
+        .execution_options(synchronize_session=False)
+    )
+    return ((await session.execute(stmt)).rowcount or 0) > 0  # type: ignore[attr-defined]

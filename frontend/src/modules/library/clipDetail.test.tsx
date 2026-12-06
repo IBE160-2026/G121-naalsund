@@ -205,11 +205,11 @@ describe("ClipDetail", () => {
     expect(container.querySelector("[role='progressbar'], .animate-spin, video")).toBeNull();
   });
 
-  it("has no keep-it or delete control (Story 5.5 adds delete)", async () => {
+  it("has no keep-it control: the only button is 'Delete clip' (Story 5.5)", async () => {
     const { container } = renderPage();
     await screen.findByRole("heading", { level: 1, name: DATE });
-    expect(container.textContent).not.toMatch(/saved?\b|delete clip/i);
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(container.textContent).not.toMatch(/saved?\b/i);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Delete clip"]);
   });
 });
 

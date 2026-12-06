@@ -28,4 +28,11 @@ export const LIBRARY_COPY = {
   openAnalysis: "Open analysis",
   playbackFailed: "This clip can't be played back.",
   browserCannotPlay: "This clip can't play in this browser.",
+  /** Delete a clip (Story 5.5). */
+  deleteClip: "Delete clip",
+  deleteTitle: "Delete this clip?",
+  deleteKeepAnalysis: "Delete clip, keep analysis",
+  deleteWithAnalysis: "Delete clip and analysis",
+  deleteFailed: "Couldn't delete. Nothing was removed. Try again.",
+  deleteWhileAnalysing: "You can delete this once the analysis has finished.",
 } as const;

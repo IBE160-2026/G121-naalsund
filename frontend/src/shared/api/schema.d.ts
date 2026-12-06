@@ -147,7 +147,11 @@ export interface paths {
         get: operations["get_clip"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Clip
+         * @description Delete one of the player's clips, keeping or deleting its analysis; `409` while it is being analysed.
+         */
+        delete: operations["delete_clip"];
         options?: never;
         head?: never;
         patch?: never;
@@ -435,7 +439,7 @@ export interface components {
          * @description The one list of error codes the API may emit.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing" | "email_invalid" | "password_invalid" | "consent_required" | "consent_outdated" | "email_taken" | "invalid_credentials" | "not_authenticated" | "session_invalid" | "library_full" | "unsupported_format" | "no_video_stream" | "clip_too_long" | "upload_too_large" | "result_outdated" | "retry_not_allowed" | "playback_not_ready" | "playback_unavailable" | "range_not_satisfiable";
+        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing" | "email_invalid" | "password_invalid" | "consent_required" | "consent_outdated" | "email_taken" | "invalid_credentials" | "not_authenticated" | "session_invalid" | "library_full" | "unsupported_format" | "no_video_stream" | "clip_too_long" | "upload_too_large" | "result_outdated" | "retry_not_allowed" | "playback_not_ready" | "playback_unavailable" | "range_not_satisfiable" | "analysis_in_progress";
         /**
          * ErrorResponse
          * @description The error envelope: `{"error": {"code", "message"}}`.
@@ -961,7 +965,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1096,7 +1100,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1261,7 +1265,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1389,7 +1393,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1494,6 +1498,83 @@ export interface operations {
             };
         };
     };
+    delete_clip: {
+        parameters: {
+            query: {
+                /** @description true: keep the clip's analysis (it becomes a clip-deleted row); false: delete it too */
+                keep_analysis: boolean;
+            };
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CSRF header missing (`csrf_header_missing`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (`not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_clip_thumb: {
         parameters: {
             query?: never;
@@ -1532,7 +1613,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1610,7 +1691,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`) */
             409: {
                 headers: {
                     [name: string]: unknown;

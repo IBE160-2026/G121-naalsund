@@ -562,7 +562,8 @@
           "retry_not_allowed",
           "playback_not_ready",
           "playback_unavailable",
-          "range_not_satisfiable"
+          "range_not_satisfiable",
+          "analysis_in_progress"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -1944,7 +1945,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
           },
           "422": {
             "content": {
@@ -2122,7 +2123,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
           },
           "422": {
             "content": {
@@ -2308,7 +2309,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
           },
           "422": {
             "content": {
@@ -2458,7 +2459,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
           },
           "413": {
             "content": {
@@ -2508,6 +2509,102 @@
       }
     },
     "/api/clips/{clip_id}": {
+      "delete": {
+        "description": "Delete one of the player's clips, keeping or deleting its analysis; `409` while it is being analysed.",
+        "operationId": "delete_clip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Clip Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "true: keep the clip's analysis (it becomes a clip-deleted row); false: delete it too",
+            "in": "query",
+            "name": "keep_analysis",
+            "required": true,
+            "schema": {
+              "description": "true: keep the clip's analysis (it becomes a clip-deleted row); false: delete it too",
+              "title": "Keep Analysis",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "CSRF header missing (`csrf_header_missing`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found (`not_found`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          }
+        },
+        "summary": "Delete Clip",
+        "tags": [
+          "library"
+        ]
+      },
       "get": {
         "description": "One of the player's clips as its swing library row (the same row as in `GET /api/clips`).",
         "operationId": "get_clip",
@@ -2637,7 +2734,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
           },
           "422": {
             "content": {
@@ -2745,7 +2842,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
           },
           "416": {
             "content": {

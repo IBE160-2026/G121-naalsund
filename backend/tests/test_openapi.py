@@ -249,7 +249,7 @@ def test_clip_media_is_in_the_contract() -> None:
 def test_get_clip_is_in_the_contract() -> None:
     schema = _schema()
     item = schema["paths"]["/api/clips/{clip_id}"]
-    assert set(item) == {"get"}
+    assert set(item) == {"get", "delete"}
     operation = item["get"]
     assert operation["operationId"] == "get_clip"
     assert "requestBody" not in operation
@@ -261,3 +261,25 @@ def test_get_clip_is_in_the_contract() -> None:
     for status in ("401", "404", "422", "500"):
         assert responses[status]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
     assert "not_found" in responses["404"]["description"]
+
+
+def test_delete_clip_is_in_the_contract() -> None:
+    schema = _schema()
+    operation = schema["paths"]["/api/clips/{clip_id}"]["delete"]
+    assert operation["operationId"] == "delete_clip"
+    assert "requestBody" not in operation
+    params = {p["name"]: p for p in operation["parameters"]}
+    assert set(params) == {"clip_id", "keep_analysis"}
+    assert params["clip_id"]["in"] == "path" and params["clip_id"]["schema"]["format"] == "uuid"
+    keep = params["keep_analysis"]
+    assert keep["in"] == "query" and keep["required"] is True
+    assert keep["schema"]["type"] == "boolean"
+    responses = operation["responses"]
+    assert set(responses) == {"204", "401", "403", "404", "409", "422", "500"}
+    assert "content" not in responses["204"]
+    for status in ("401", "403", "404", "409", "422", "500"):
+        assert responses[status]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
+    assert "not_found" in responses["404"]["description"]
+    assert "analysis_in_progress" in responses["409"]["description"]
+    assert "validation_error" in responses["422"]["description"]
+    assert "analysis_in_progress" in schema["components"]["schemas"]["ErrorCode"]["enum"]

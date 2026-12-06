@@ -91,6 +91,19 @@ describe("api client", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/files/clip.v2...mp4");
   });
 
+  it("appends query values after the filled path", async () => {
+    const fetchMock = stubFetch(new Response(null, { status: 204 }));
+    await apiSend("delete", "/api/clips/{clip_id}", { params: { clip_id: "c 1" }, query: { keep_analysis: true } });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/clips/c%201?keep_analysis=true");
+    expect(init?.method).toBe("DELETE");
+    expect((init?.headers as Record<string, string>)["X-Requested-With"]).toBe("aicoach");
+    await apiRequest("GET", "/api/x", { query: { a: "b&c", n: 2, flag: false, skip: undefined } });
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/x?a=b%26c&n=2&flag=false");
+    await apiRequest("GET", "/api/x", { query: { skip: undefined } });
+    expect(fetchMock.mock.calls[2][0]).toBe("/api/x");
+  });
+
   it("fills path parameters and refuses non-api or cross-origin paths", async () => {
     const fetchMock = stubFetch(json({ ok: true }));
     await apiRequest("GET", "/api/swings/{swing_id}", { params: { swing_id: "a b" } });

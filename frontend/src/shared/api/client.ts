@@ -45,10 +45,14 @@ type RequestBody<Op> = Op extends {
     : undefined;
 
 export type PathParams = Record<string, string | number>;
+export type QueryParams = Record<string, string | number | boolean | undefined>;
 
 export interface RequestOptions {
   /** Values for `{name}` segments in the path. */
   params?: PathParams;
+  /** Query-string values, appended with `URLSearchParams` after the path is filled; `undefined`
+   * values are left out. */
+  query?: QueryParams;
   body?: unknown;
   signal?: AbortSignal;
   /**
@@ -101,6 +105,17 @@ function fillPath(path: string, params?: PathParams): string {
   return filled;
 }
 
+/** The filled path with `query` appended as a URL-encoded query string (none when empty). */
+function withQuery(path: string, query?: QueryParams): string {
+  if (query === undefined) return path;
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined) search.append(name, String(value));
+  }
+  const text = search.toString();
+  return text ? `${path}?${text}` : path;
+}
+
 /** True when `body` is the error envelope `{"error": {"code", "message"}}`. */
 export function isEnvelope(body: unknown): body is { error: { code: ErrorCode; message: string } } {
   if (typeof body !== "object" || body === null || !("error" in body)) return false;
@@ -136,7 +151,7 @@ export async function apiRequest<T>(method: HttpMethod, path: string, options: R
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
-  const response = await fetch(fillPath(path, options.params), {
+  const response = await fetch(withQuery(fillPath(path, options.params), options.query), {
     method,
     headers,
     body,

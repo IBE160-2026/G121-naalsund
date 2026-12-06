@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
-import { isSignedOutError } from "@/shared/api";
+import { type LibraryRow, isSignedOutError } from "@/shared/api";
 import { NEW_SWING_HREF, PageHeader } from "@/shared/layout";
 import { LoadFailed, Placeholder, buttonVariants } from "@/shared/ui";
 
 import { LIBRARY_COPY as COPY } from "./copy";
-import { LibraryRowLink } from "./LibraryRow";
+import { DeleteClipSheet } from "./DeleteClipSheet";
+import { LibraryRowCard } from "./LibraryRow";
+import { useDeleteClip } from "./useDeleteClip";
 import { useLibrary } from "./useLibrary";
 
 const PLACEHOLDER_ROWS = 3;
@@ -17,10 +20,37 @@ const PLACEHOLDER_ROWS = 3;
  * `/library` (UX-DR38, UX-DR45): every clip the player sent, newest first, plus analyses whose clip
  * was deleted. Dashed placeholders in the row layout while loading (never a spinner), the shared
  * load-failure line, and an empty state with "New swing". Never a save control or "Saved".
+ * One delete-clip sheet for the whole list, opened from a row's trash button (Story 5.5).
  */
 export function LibraryPage() {
   const library = useLibrary();
   const rows = library.data?.rows;
+  const deletion = useDeleteClip();
+  const [target, setTarget] = useState<LibraryRow | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const heading = useRef<HTMLDivElement>(null);
+
+  const openSheet = (row: LibraryRow, button: HTMLButtonElement) => {
+    opener.current = button;
+    deletion.reset();
+    setTarget(row);
+    setSheetOpen(true);
+  };
+  const onDelete = (keepAnalysis: boolean) => {
+    if (target === null || target.clip_id === null || deletion.busy) return;
+    deletion.deleteClip({ clipId: target.clip_id, analysisId: target.analysis_id, keepAnalysis }, () =>
+      setSheetOpen(false),
+    );
+  };
+  // Back to the trash button when it is still there; when the row left the list (or lost its
+  // trash), to the page heading rather than <body>.
+  const finalFocus = () => {
+    if (opener.current?.isConnected) return opener.current;
+    const h1 = heading.current?.querySelector("h1") ?? null;
+    if (h1 !== null && !h1.hasAttribute("tabindex")) h1.setAttribute("tabindex", "-1");
+    return h1;
+  };
 
   let body;
   if (rows !== undefined && rows.length === 0) {
@@ -37,7 +67,7 @@ export function LibraryPage() {
       <ul data-slot="library-list" className="flex flex-col gap-3">
         {rows.map((row) => (
           <li key={row.row_id}>
-            <LibraryRowLink row={row} />
+            <LibraryRowCard row={row} onDelete={openSheet} />
           </li>
         ))}
       </ul>
@@ -62,8 +92,19 @@ export function LibraryPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <PageHeader title={COPY.title} meta={rows !== undefined && rows.length > 0 ? COPY.meta(rows.length) : undefined} />
+      <div ref={heading} className="contents">
+        <PageHeader title={COPY.title} meta={rows !== undefined && rows.length > 0 ? COPY.meta(rows.length) : undefined} />
+      </div>
       {body}
+      <DeleteClipSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        hasAnalysis={target?.analysis_id != null}
+        busy={deletion.busy}
+        failed={deletion.failed}
+        onDelete={onDelete}
+        finalFocus={finalFocus}
+      />
     </div>
   );
 }

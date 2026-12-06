@@ -100,7 +100,8 @@ describe("LibraryPage", () => {
       // One target per row: the card with a chevron, at least 44px (min-h-14 = 56px).
       expect(link.tagName).toBe("A");
       expect(link.className).toContain("min-h-14");
-      expect(link.className).toContain("border-hairline");
+      // The card (border) holds the link and, beside it, the trash button (Story 5.5).
+      expect(link.closest("[data-slot='library-card']")!.className).toContain("border-hairline");
       expect(link.querySelector("svg.lucide-chevron-right")).toBeTruthy();
       expect(tile(link).className).toContain("46px");
       expect(link.querySelector("button, video")).toBeNull();
@@ -217,7 +218,10 @@ describe("LibraryPage", () => {
     const { container } = renderPage();
     await screen.findAllByText(DATE);
     expect(container.textContent).not.toMatch(/saved?\b/i);
-    expect(screen.queryByRole("button")).toBeNull();
+    // The only buttons are the clip rows' trash buttons (Story 5.5).
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(ROWS.filter((r) => r.clip_id !== null).length);
+    for (const button of buttons) expect(button.getAttribute("aria-label")).toBe("Delete clip");
   });
 
   it("'1 swing' in the singular", async () => {
