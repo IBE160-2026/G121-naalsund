@@ -57,3 +57,15 @@ export function useRegisterShellHeader({ title, meta, backHref, library }: Shell
     return () => setHeader((prev) => (prev === mine ? null : prev));
   }, [setHeader, title, meta, backHref, hasLibrary, clipId]);
 }
+
+const RailNavigateContext = createContext<(() => void) | undefined>(undefined);
+
+/** Carries the rail's `onNavigate` to slot content (the menu sheet closes even when the path stays). */
+export function RailNavigateProvider({ onNavigate, children }: { onNavigate?: () => void; children: ReactNode }) {
+  return <RailNavigateContext.Provider value={onNavigate}>{children}</RailNavigateContext.Provider>;
+}
+
+/** The rail's navigate callback for links in a slot: call it on click; undefined outside the menu sheet. */
+export function useRailNavigate(): (() => void) | undefined {
+  return useContext(RailNavigateContext);
+}

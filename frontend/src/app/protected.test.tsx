@@ -47,6 +47,7 @@ beforeEach(() => {
       return next.clone();
     }
     if (url === "/api/config") return json({ mock_mode: true, consent: { version: "v", text: "t" } });
+    if (url === "/api/clips") return json({ rows: [], count: 0, limit: 50 });
     throw new Error(`unexpected ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -253,6 +254,26 @@ describe("app routes", () => {
     expect(await screen.findByText("rory@example.com")).toBeTruthy();
     expect(account.container.querySelector("aside[data-slot='evidence']")).toBeNull();
     expect(account.container.querySelector("[data-slot='evidence-chip']")).toBeNull();
+  });
+
+  it("composes the rail's recent swings and points the wordmark at the newest thread", async () => {
+    const created = new Date().toISOString();
+    const clipRow = (id: string) => ({
+      row_id: `c-${id}`, clip_id: `c-${id}`, analysis_id: `a-${id}`, created_at: created, state: "result",
+      main_finding_label: "Early extension", band: "high", playback_state: "ready", thumbnail_url: `/api/clips/c-${id}/thumb`,
+    }); // prettier-ignore
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === "/api/me") return json(ME);
+      if (url === "/api/config") return json({ mock_mode: true, consent: { version: "v", text: "t" } });
+      if (url === "/api/clips") return json({ rows: [clipRow("1"), clipRow("2")], count: 2, limit: 50 });
+      throw new Error(`unexpected ${url}`);
+    });
+    const { container } = renderProtected();
+    await waitFor(() => expect(container.querySelectorAll("[data-slot='rail'] [data-slot='rail-swing-row']")).toHaveLength(2));
+    const links = Array.from(container.querySelectorAll("[data-slot='rail'] [data-slot='rail-swing-row']"));
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/swing/a-1", "/swing/a-2"]);
+    expect(container.querySelector("[data-slot='rail'] a[aria-label='AIcoach']")!.getAttribute("href")).toBe("/swing/a-1");
+    expect(container.querySelector("[data-slot='top-bar'] a[aria-label='AIcoach']")!.getAttribute("href")).toBe("/swing/a-1");
   });
 
   it("shows the shell at once and the guard's placeholders inside its <main>", () => {

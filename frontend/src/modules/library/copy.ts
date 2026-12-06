@@ -20,4 +20,8 @@ export const LIBRARY_COPY = {
   noThumbnail: "No thumbnail",
   /** The clip-deleted row title: "11 Nov 2026 · Early extension". */
   clipDeletedTitle: (date: string, label: string | null) => (label ? `${date} · ${label}` : date),
+  /** The rail's recent-swings heading (Story 5.3). */
+  swings: "Swings",
+  /** A rail row's title for a swing sent today (local calendar day). */
+  today: "today",
 } as const;

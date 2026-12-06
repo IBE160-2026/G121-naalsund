@@ -109,4 +109,7 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 5.2 — Swing library at 200 % text on a real phone — open `/library` on a phone with text size 200 %: rows wrap and there is no horizontal scroll; on desktop, tab through the rows and check the focus ring is visible.
 - 5.2 — Remove verification leftovers when no longer needed — test account `d12-52-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`. The 28 older dev clips were again set back to `pending` after the D12 run.
 
+- 5.3 — Rail and menu sheet at 200 % text on a real phone — open the ≡ menu on a phone with text size 200 %: the "Swings" rows (date and finding) wrap with no horizontal scroll; on desktop, tab through the rail rows and check the focus ring is visible and the current thread is marked.
+- 5.3 — Remove verification leftovers when no longer needed — test account `d12-53-a@example.com` (1 clip and analysis) in the dev database; its files were in a scratch `DATA_DIR`. The 28 older dev clips were again set back to `pending` after the D12 run.
+
 ## Blocked

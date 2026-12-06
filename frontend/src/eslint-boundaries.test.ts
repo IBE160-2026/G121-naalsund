@@ -24,6 +24,7 @@ describe("ESLint boundary rules", () => {
   it.each([
     ['import { x } from "@/modules/identity";', "src/shared/ui/a.ts"],
     ['import { x } from "@/app/providers";', "src/shared/layout/a.ts"],
+    ['import { x } from "@/modules/library";', "src/shared/layout/RailContent.tsx"],
   ])("forbids %s in src/shared", async (code, file) => {
     expect(await ruleIds(`${code}\nexport { x };\n`, file)).toContain("no-restricted-imports");
   });

@@ -6,7 +6,13 @@ export { notFoundOnApi404 } from "./notFound";
 export { PageHeader } from "./PageHeader";
 export { NEW_SWING_HREF, RAIL_COPY, RAIL_LINKS, RailContent } from "./RailContent";
 export { PublicOrShellFrame } from "./PublicOrShellFrame";
-export { ShellHeaderProvider, useRegisterShellHeader, useShellHeader } from "./shellContext";
+export {
+  RailNavigateProvider,
+  ShellHeaderProvider,
+  useRailNavigate,
+  useRegisterShellHeader,
+  useShellHeader,
+} from "./shellContext";
 export type { ShellHeader } from "./shellContext";
 export { TOP_BAR_COPY, TopBar } from "./TopBar";
 export { WORDMARK_MARK_SIZE, Wordmark } from "./Wordmark";

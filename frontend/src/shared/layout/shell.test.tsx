@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EvidencePanel, EvidenceProvider, useRegisterEvidence, type EvidenceModel } from "@/shared/evidence";
 
-import { AppShell, PageHeader, RailContent, type ShellHeader, useShellHeader } from ".";
+import { AppShell, PageHeader, RailContent, type ShellHeader, useRailNavigate, useShellHeader } from ".";
 
 let pathname = "/swing/new";
 vi.mock("next/navigation", () => ({
@@ -306,6 +306,47 @@ describe("AppShell", () => {
     await screen.findByRole("dialog", { name: "Menu" });
     await user.click(document.querySelector("[data-slot='sheet-scrim']")!);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
+describe("Story 5.3: the wordmark target and the slot's navigate callback", () => {
+  it("homeHref reaches the rail and the top-bar wordmark; without it both open New swing", () => {
+    const { container, rerender } = render(
+      withQuery(<AppShell recentSwings={null} topBarRight={null} evidence={null} homeHref="/swing/a-9"><p>page</p></AppShell>),
+    );
+    const wordmarks = () => Array.from(container.querySelectorAll("a[aria-label='AIcoach']")).map((a) => a.getAttribute("href"));
+    expect(container.querySelector("[data-slot='rail'] a[aria-label='AIcoach']")!.getAttribute("href")).toBe("/swing/a-9");
+    expect(container.querySelector("[data-slot='top-bar'] a[aria-label='AIcoach']")!.getAttribute("href")).toBe("/swing/a-9");
+    expect(screen.getAllByRole("link", { name: "New swing" })[0].getAttribute("href")).toBe("/swing/new");
+    rerender(withQuery(<AppShell recentSwings={null} topBarRight={null} evidence={null}><p>page</p></AppShell>));
+    expect(wordmarks()).toEqual(["/swing/new", "/swing/new"]);
+  });
+
+  it("slot content gets useRailNavigate, which closes the menu sheet even when the path stays", async () => {
+    function SlotLink() {
+      const onNavigate = useRailNavigate();
+      return (
+        <a href="#slot" onClick={(e) => { e.preventDefault(); onNavigate?.(); }}>
+          Slot link
+        </a>
+      );
+    }
+    const user = userEvent.setup();
+    renderShell(undefined, { recentSwings: <SlotLink /> });
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    const sheet = await screen.findByRole("dialog", { name: "Menu" });
+    await user.click(within(sheet).getByRole("link", { name: "Slot link" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("outside the sheet the rail gives the slot no navigate callback", () => {
+    let seen: unknown = "unset";
+    function Probe() {
+      seen = useRailNavigate();
+      return null;
+    }
+    render(withQuery(<RailContent recentSwings={<Probe />} />));
+    expect(seen).toBeUndefined();
   });
 });
 

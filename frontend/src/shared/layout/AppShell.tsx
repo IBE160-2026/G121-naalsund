@@ -18,10 +18,12 @@ type AppShellProps = {
   /** After the thread column: the Evidence panel, which renders its own 1344px+ `aside` (and its
    * drawer, tray and peek), or nothing when the page has no evidence. */
   evidence: ReactNode;
+  /** The wordmark's target in the rail and the top bar (the newest thread); default "New swing". */
+  homeHref?: string;
 };
 
 /**
- * The signed-in app shell (UX-DR4, UX-DR5). Only `src/app/(app)/layout.tsx` fills its slots (AR-28);
+ * The signed-in app shell (UX-DR4, UX-DR5). Only `src/app/(app)/` (`SignedInShell`) fills its slots (AR-28);
  * `PublicOrShellFrame` (the public filming guide, signed in) renders it with every slot empty.
  * - 1344px and wider: rail (232px) · thread (640px content, 64px from the rail) · evidence (408px).
  * - 1024–1343px: rail · thread.
@@ -33,7 +35,7 @@ type AppShellProps = {
  * order follows reading order. It shows only static links and the public `mock_mode`, so it
  * renders at once, while the sign-in guard inside `<main>` still loads.
  */
-export function AppShell({ children, recentSwings, topBarRight, evidence }: AppShellProps) {
+export function AppShell({ children, recentSwings, topBarRight, evidence, homeHref }: AppShellProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPath, setMenuPath] = useState(pathname);
@@ -60,10 +62,10 @@ export function AppShell({ children, recentSwings, topBarRight, evidence }: AppS
           data-slot="rail"
           className="sticky top-0 hidden h-dvh w-rail-width shrink-0 overflow-y-auto border-r border-hairline bg-paper-2 px-6 py-6 lg:block"
         >
-          <RailContent recentSwings={recentSwings} />
+          <RailContent recentSwings={recentSwings} homeHref={homeHref} />
         </div>
         <div data-slot="shell-column" className="flex min-w-0 flex-1 flex-col">
-          <TopBar className="lg:hidden" menuOpen={menuOpen} onMenu={() => setMenuOpen(true)} right={topBarRight} />
+          <TopBar className="lg:hidden" homeHref={homeHref} menuOpen={menuOpen} onMenu={() => setMenuOpen(true)} right={topBarRight} />
           <main className="flex flex-1 flex-col px-gutter-mobile pt-6 pb-7 md:px-8 lg:pt-7">
             <div
               data-slot="thread"
@@ -76,7 +78,7 @@ export function AppShell({ children, recentSwings, topBarRight, evidence }: AppS
         {evidence}
       </div>
       <Sheet open={menuOpen} onOpenChange={setMenuOpen} title={TOP_BAR_COPY.menu} hideTitle>
-        <RailContent recentSwings={recentSwings} onNavigate={() => setMenuOpen(false)} />
+        <RailContent recentSwings={recentSwings} homeHref={homeHref} onNavigate={() => setMenuOpen(false)} />
       </Sheet>
     </ShellHeaderProvider>
   );

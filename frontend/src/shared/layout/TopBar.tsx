@@ -21,6 +21,8 @@ type TopBarProps = {
   onMenu: () => void;
   /** The right slot (the Evidence chip, from a later slice). */
   right?: ReactNode;
+  /** The wordmark's target (the newest thread, else "New swing"). */
+  homeHref?: string;
   className?: string;
 };
 
@@ -33,7 +35,7 @@ const ICON_BUTTON = "-ml-2 inline-flex size-11 shrink-0 items-center justify-cen
  * and meta wrap rather than truncate, so 200% text loses nothing. From 768px it shows the wordmark
  * instead of the title, since the page header below is then wide enough.
  */
-export function TopBar({ menuOpen, onMenu, right, className }: TopBarProps) {
+export function TopBar({ menuOpen, onMenu, right, homeHref = NEW_SWING_HREF, className }: TopBarProps) {
   const header = useShellHeader();
   return (
     <header
@@ -56,7 +58,7 @@ export function TopBar({ menuOpen, onMenu, right, className }: TopBarProps) {
           <Menu aria-hidden="true" className="size-6" />
         </button>
       )}
-      <Link href={NEW_SWING_HREF} aria-label="AIcoach" className="hidden min-h-11 items-center md:flex">
+      <Link href={homeHref} aria-label="AIcoach" className="hidden min-h-11 items-center md:flex">
         <Wordmark size="rail" />
       </Link>
       {header ? (
