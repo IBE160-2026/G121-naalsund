@@ -98,8 +98,8 @@ development_status:
   5-8-prove-my-swings-stay-private-and-are-kept-until-i-delete-the: done
   epic-5-retrospective: optional
 
-  epic-6: backlog
-  6-1-choose-the-coach-model-and-log-the-cost-of-every-call: backlog
+  epic-6: in-progress
+  6-1-choose-the-coach-model-and-log-the-cost-of-every-call: in-progress
   6-2-ground-chat-answers-and-give-fixed-mock-answers: backlog
   6-3-answer-with-the-real-model-retry-once-and-refuse-safely: backlog
   6-4-ask-store-and-reopen-the-chat-through-the-api: backlog
