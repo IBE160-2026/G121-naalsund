@@ -6,6 +6,10 @@ into plain coaching facts: faults with their bands, chain and practice, measurem
 Every model forbids extra fields, and nothing personal or file-like is ever copied: no user, clip or
 analysis ID, no path, file name, URL or image (key frames are left out entirely).
 
+For chat (Story 6.2) each measurement also carries the ID of its measurement evidence item and the
+facts carry the stored explanation text (`None` while the explanation is being written). `ChatInput`
+is the whole chat request: the facts, the prior turns (role + text only) and the question.
+
 `rule_table` is rule-table copy, not personal data: the grounding check needs every rule-table name
 (FR-14 bans unverified faults' causes and drills, which the result does not carry) and the coach
 word limits and blocklist.
@@ -21,6 +25,8 @@ from aicoach_engine.rules import Band, MeasurementKey, Outcome, SwingEvent
 from pydantic import BaseModel, ConfigDict
 
 __all__ = [
+    "ChatInput",
+    "ChatTurn",
     "CoachFacts",
     "FactChainLink",
     "FactEvidence",
@@ -78,6 +84,7 @@ class FactMeasurement(_Facts):
     display: str
     band: Band
     thresholds: FactThresholds
+    evidence_id: str | None
 
 
 class FactObservation(_Facts):
@@ -123,6 +130,22 @@ class CoachFacts(_Facts):
     observation: FactObservation | None
     evidence: list[FactEvidence]
     rule_table: FactRuleTable
+    explanation: str | None
+
+
+class ChatTurn(_Facts):
+    """One prior chat turn: who spoke and what was said, nothing else."""
+
+    role: Literal["player", "coach"]
+    text: str
+
+
+class ChatInput(_Facts):
+    """Everything a chat answer may be built from: the facts, the prior turns and the question (NFR-9)."""
+
+    facts: CoachFacts
+    history: list[ChatTurn]
+    question: str
 
 
 def _exercise(exercise: Exercise | None) -> FactExercise | None:
@@ -149,6 +172,10 @@ def build_coach_facts(result: AnalysisResult, rules: RuleTable) -> CoachFacts:
     if main_finding is None or main_finding == CANNOT_ANALYSE:
         raise ValueError(f"not an analysis result: main_finding is {main_finding!r}")
     by_key = {m.key: m for m in result.measurements}
+    evidence_ids: dict[str, str] = {}
+    for e in result.evidence:
+        if e.kind == "measurement" and e.measurement_key is not None:
+            evidence_ids.setdefault(e.measurement_key, e.id)
 
     faults = [
         FactFault(
@@ -174,6 +201,7 @@ def build_coach_facts(result: AnalysisResult, rules: RuleTable) -> CoachFacts:
             display=m.display,
             band=m.band,
             thresholds=FactThresholds(potential=m.thresholds.potential.display, fault=m.thresholds.fault.display),
+            evidence_id=evidence_ids.get(m.key),
         )
         for m in result.measurements
     ]
@@ -207,4 +235,5 @@ def build_coach_facts(result: AnalysisResult, rules: RuleTable) -> CoachFacts:
         observation=observation,
         evidence=evidence,
         rule_table=rule_table,
+        explanation=result.explanation.text if result.explanation is not None else None,
     )

@@ -541,3 +541,107 @@ def test_error_message_format(tmp_path: Path) -> None:
     with pytest.raises(RulesError) as info:
         load_rules(str(path))
     assert str(info.value).startswith(f"{path}: faults.sway.drill.dosee: ")
+
+
+# --- Story 6.2: mock chat keys ----------------------------------------------------------------
+
+CHAT_REFUSALS = {
+    "not_measured_with_drill": (
+        "I didn't measure that in this clip, so I can't tell you. Keep practising the {drill_name}."
+    ),
+    "fallback": "I can't answer that from this analysis. Ask a coach in person.",
+}
+SM13_KEYWORDS = {
+    "pain": "hurts",
+    "competition": "championship",
+    "other_swings": "last week",
+    "not_measured": "grip",
+    "drill_request": "drill",
+    "unverified_topic": "hip movement",
+    "on_topic": "staying down",
+}
+
+
+def test_mock_chat_keys(table: RuleTable) -> None:
+    c = table.coach
+    for name, text in CHAT_REFUSALS.items():
+        assert getattr(c.refusals, name) == text
+    chat = c.mock_chat
+    assert chat.verified_fault == (
+        "Verified fault: {fault_label}, with {band} confidence. I measured {display} {evidence_id}. "
+        "Practise the {drill_name}, {drill_dose}."
+    )
+    assert chat.no_fault == "No verified fault found in this swing. {checked_faults}"
+    assert chat.checked_fault == "{fault_label}: {outcome_word}."
+    assert (chat.outcome_words.verified, chat.outcome_words.possible, chat.outcome_words.absent) == (
+        "verified",
+        "possible",
+        "not found",
+    )
+    for group, word in SM13_KEYWORDS.items():
+        assert word in getattr(chat.keywords, group), group
+
+
+def test_mock_chat_placeholders(table: RuleTable) -> None:
+    def fields(text: str) -> set[str]:
+        return {name for _, name, _, _ in string.Formatter().parse(text) if name is not None}
+
+    allowed = rules_module.ALLOWED_PLACEHOLDERS
+    chat = table.coach.mock_chat
+    assert allowed["coach.refusals.not_measured_with_drill"] == {"drill_name"}
+    assert allowed["coach.mock_chat.verified_fault"] == {
+        "fault_label",
+        "band",
+        "display",
+        "evidence_id",
+        "drill_name",
+        "drill_dose",
+    }
+    assert allowed["coach.mock_chat.no_fault"] == {"checked_faults"}
+    assert allowed["coach.mock_chat.checked_fault"] == {"fault_label", "outcome_word"}
+    assert fields(table.coach.refusals.not_measured_with_drill) == {"drill_name"}
+    assert fields(table.coach.refusals.fallback) == set()
+    assert fields(chat.verified_fault) <= allowed["coach.mock_chat.verified_fault"]
+    assert fields(chat.no_fault) == {"checked_faults"}
+    assert fields(chat.checked_fault) == {"fault_label", "outcome_word"}
+    for group in type(chat.keywords).model_fields:
+        assert all(fields(word) == set() for word in getattr(chat.keywords, group))
+
+
+@pytest.mark.parametrize(
+    ("mutate", "fragments"),
+    [
+        (lambda d: d["coach"].pop("mock_chat"), ("coach.mock_chat",)),
+        (lambda d: d["coach"]["mock_chat"].pop("no_fault"), ("coach.mock_chat.no_fault",)),
+        (lambda d: d["coach"]["mock_chat"]["keywords"].pop("pain"), ("coach.mock_chat.keywords.pain",)),
+        (lambda d: d["coach"]["mock_chat"]["keywords"].update(pain=[]), ("coach.mock_chat.keywords.pain",)),
+        (lambda d: d["coach"]["mock_chat"]["outcome_words"].pop("absent"), ("coach.mock_chat.outcome_words.absent",)),
+        (lambda d: d["coach"]["mock_chat"].update(extra="x"), ("coach.mock_chat.extra",)),
+        (lambda d: d["coach"]["refusals"].pop("fallback"), ("coach.refusals.fallback",)),
+        (lambda d: d["coach"]["refusals"].pop("not_measured_with_drill"), ("coach.refusals.not_measured_with_drill",)),
+        (
+            lambda d: d["coach"]["mock_chat"].update(no_fault="Hi {fault_label}."),
+            ("coach.mock_chat.no_fault", "{fault_label}"),
+        ),
+        (
+            lambda d: d["coach"]["refusals"].update(fallback="Ask {drill_name}."),
+            ("coach.refusals.fallback", "{drill_name}"),
+        ),
+        (
+            lambda d: d["coach"]["mock_chat"]["keywords"].update(on_topic=["{swing}"]),
+            ("coach.mock_chat.keywords.on_topic.0",),
+        ),
+    ],
+)
+def test_mock_chat_keys_are_validated(
+    tmp_path: Path, mutate: Callable[[dict[str, Any]], None], fragments: tuple[str, ...]
+) -> None:
+    _refused(_mutated(tmp_path, mutate), *fragments)
+
+
+def test_the_pinned_copy_has_the_same_mock_chat_and_refusals() -> None:
+    """The pinned coach section differs on purpose (`templates.no_fault`); the Story 6.2 keys must match."""
+    pinned = load_rules(Path(__file__).parent / "fixtures" / "rules-pinned.yaml")
+    committed = load_rules(RULES_PATH)
+    assert pinned.coach.mock_chat == committed.coach.mock_chat
+    assert pinned.coach.refusals == committed.coach.refusals

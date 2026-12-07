@@ -24,6 +24,25 @@ table's names, word limits and blocklist travel inside the facts.
 - Evidence (`unknown_evidence_id`): every cited or `based_on` evidence ID exists in the facts, and
   every `based_on` fact key is a known one.
 
+Chat (`kind="chat"`, Story 6.2) checks a `ChatOut`'s `text` and `based_on`:
+
+- Names (`disallowed_name`): allowed are every fault in the facts (any outcome), the verified faults'
+  cause, drill and mobility exercise and the observation's measurement label; every other rule-table
+  name is banned.
+- Outcome words (`outcome_word`): a sentence naming a possible fault must say "possible", one naming
+  an absent fault "not found". "verified" (not right after a negation such as "not", "no", "isn't",
+  "not yet") in a sentence naming a possible fault or, when the facts carry one, the observation's
+  label or the word "observation" fails too.
+- Drills (`drill_for_unverified`): no rule-table drill or mobility name and no "drill"/"exercise"
+  (not right after a negation) in a sentence naming a possible fault or the observation.
+- Numbers (`unknown_number`): only numbers in a measurement, fault or observation `display` or in the
+  verified faults' drill/mobility text (thresholds are not allowed in chat).
+- Citations (`uncited_number`): with the verified exercise texts masked, every number that appears
+  in a measurement `display` needs a later `[E<n>]` in the same sentence whose measurement evidence
+  item's `display` holds that number.
+- Bands, jargon and evidence IDs as above; words (`word_limit`) against `word_limits.chat`.
+- `based_on` (`missing_based_on`): must not be empty, so a "Based on:" note can always render.
+
 A failed check logs one line with the violation codes, the kind and the analysis ID, never the text.
 """
 
@@ -37,7 +56,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.modules.coach.facts import CoachFacts
 
@@ -48,6 +67,8 @@ __all__ = [
     "BasedOn",
     "BasedOnEvidence",
     "BasedOnFact",
+    "ChatOut",
+    "ChatRefusalClass",
     "ExplainOut",
     "FeelCue",
     "GroundingResult",
@@ -76,6 +97,10 @@ ViolationCode = Literal[
     "jargon",
     "feel_cue_count",
     "unknown_evidence_id",
+    "outcome_word",
+    "drill_for_unverified",
+    "uncited_number",
+    "missing_based_on",
 ]
 
 
@@ -117,6 +142,26 @@ class ExplainOut(_Out):
 class ObservationOut(_Out):
     text: str
     based_on: list[BasedOn] = []
+
+
+ChatRefusalClass = Literal["not_measured", "other_swings", "pain", "competition", "off_topic"]
+
+
+class ChatOut(_Out):
+    """One coach chat reply (AD-18): an answer, or a refusal with its class (`None` for the fixed fallback)."""
+
+    kind: Literal["answer", "refusal"]
+    refusal_class: ChatRefusalClass | None = None
+    text: str
+    based_on: list[BasedOn] = []
+
+    @model_validator(mode="after")
+    def _answer_has_no_refusal_class(self) -> ChatOut:
+        if not self.text.strip():
+            raise ValueError("text must not be blank")
+        if self.kind == "answer" and self.refusal_class is not None:
+            raise ValueError("an answer has no refusal_class")
+        return self
 
 
 class Violation(_Out):
@@ -315,7 +360,143 @@ def _evidence(checked: Checked, facts: CoachFacts) -> list[Violation]:
     return violations
 
 
-# Kind -> its rules, in report order. `chat` joins in Epic 6.
+# --- Chat rules (Story 6.2) ---------------------------------------------------------------------
+
+VERIFIED_WORD_RE: Final = re.compile(r"\bverified\b", re.IGNORECASE)
+DRILL_WORD_RE: Final = re.compile(r"\b(?:drills?|exercises?)\b", re.IGNORECASE)
+OBSERVATION_WORD_RE: Final = re.compile(r"\bobservations?\b", re.IGNORECASE)
+POSSIBLE_WORD_RE: Final = re.compile(r"\bpossible\b", re.IGNORECASE)
+NOT_FOUND_RE: Final = re.compile(r"\bnot\s+found\b", re.IGNORECASE)
+# Text ending in a negation ("not", "no", "isn't", "not yet", "without any", ...): the next word is denied.
+NEGATION_END_RE: Final = re.compile(
+    r"\b(?:not|no|never|isn['’]t|aren['’]t|wasn['’]t|(?:hasn|haven)['’]t\s+been|not\s+yet|not\s+an?|not\s+any"
+    r"|without(?:\s+(?:an?|any))?)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _affirmed(word_re: re.Pattern[str], sentence: str) -> bool:
+    """`word_re` matches somewhere in `sentence` without a negation right before it."""
+    return any(not NEGATION_END_RE.search(sentence[: m.start()]) for m in word_re.finditer(sentence))
+
+
+def _sentences(checked: Checked) -> list[str]:
+    return [s for text in checked.texts for s in SENTENCE_SPLIT_RE.split(text) if s.strip()]
+
+
+def _names_unverified(sentence: str, facts: CoachFacts) -> bool:
+    """The sentence names a possible fault or, when the facts carry one, the observation (label or word)."""
+    if any(_phrase_re(f.label).search(sentence) for f in facts.faults if f.outcome == "possible"):
+        return True
+    if facts.observation is None:
+        return False
+    return bool(_phrase_re(facts.observation.label).search(sentence) or OBSERVATION_WORD_RE.search(sentence))
+
+
+def _verified_exercise_texts(facts: CoachFacts) -> list[str]:
+    texts: list[str] = []
+    for fault in facts.faults:
+        if fault.outcome != "verified":
+            continue
+        for exercise in (fault.drill, fault.mobility):
+            if exercise is not None:
+                texts += [exercise.name, exercise.dose, *exercise.instructions]
+    return texts
+
+
+def _chat_names(checked: Checked, facts: CoachFacts) -> list[Violation]:
+    verified = set(_verified(facts))
+    allowed = [f.label for f in facts.faults]
+    allowed += [
+        n for f in facts.rule_table.faults if f.key in verified for n in (f.label, f.cause, f.drill, f.mobility)
+    ]
+    for fault in facts.faults:
+        if fault.key in verified:
+            allowed += [c.label for c in fault.chain if c.role in ("cause", "fault")]
+            allowed += [e.name for e in (fault.drill, fault.mobility) if e is not None]
+    if facts.observation is not None:
+        allowed.append(facts.observation.label)
+    return _scan_names(checked, allowed, _rule_names(facts))
+
+
+def _outcome_words(checked: Checked, facts: CoachFacts) -> list[Violation]:
+    needs = {"possible": (POSSIBLE_WORD_RE, "possible"), "absent": (NOT_FOUND_RE, "not found")}
+    violations: list[Violation] = []
+    for sentence in _sentences(checked):
+        for fault in facts.faults:
+            need = needs.get(fault.outcome)
+            if need is None or not _phrase_re(fault.label).search(sentence):
+                continue
+            word_re, word = need
+            if not word_re.search(sentence):
+                violations.append(Violation(code="outcome_word", detail=f"{fault.label} named without '{word}'"))
+        if _names_unverified(sentence, facts) and _affirmed(VERIFIED_WORD_RE, sentence):
+            violations.append(
+                Violation(code="outcome_word", detail="a possible fault or the observation is called verified")
+            )
+    return violations
+
+
+def _drill_for_unverified(checked: Checked, facts: CoachFacts) -> list[Violation]:
+    exercise_names = [n for f in facts.rule_table.faults for n in (f.drill, f.mobility)]
+    violations: list[Violation] = []
+    for sentence in _sentences(checked):
+        if not _names_unverified(sentence, facts):
+            continue
+        named = [n for n in _unique(exercise_names) if _phrase_re(n).search(sentence)]
+        if named or _affirmed(DRILL_WORD_RE, sentence):
+            shown = f"'{named[0]}'" if named else "a drill"
+            violations.append(
+                Violation(code="drill_for_unverified", detail=f"{shown} beside a possible fault or the observation")
+            )
+    return violations
+
+
+def _chat_numbers(checked: Checked, facts: CoachFacts) -> list[Violation]:
+    sources: list[str] = [f.display for f in facts.faults] + [m.display for m in facts.measurements]
+    if facts.observation is not None:
+        sources.append(facts.observation.display)
+    return _scan_numbers(checked, [*sources, *_verified_exercise_texts(facts)])
+
+
+def _blank(match: re.Match[str]) -> str:
+    return " " * len(match.group(0))
+
+
+def _citations(checked: Checked, facts: CoachFacts) -> list[Violation]:
+    """Every measurement-display number is followed in its sentence by an `[E<n>]` whose display holds it."""
+    display_numbers = {n for m in facts.measurements for n in _numbers(m.display)}
+    by_evidence = {m.evidence_id: set(_numbers(m.display)) for m in facts.measurements if m.evidence_id is not None}
+    exercise_texts = _verified_exercise_texts(facts)
+    violations: list[Violation] = []
+    for sentence in _sentences(checked):
+        masked = _mask(sentence, exercise_texts)
+        citations = [(m.start(), m.group(1)) for m in CITATION_RE.finditer(masked)]
+        bare = CITATION_RE.sub(_blank, masked)
+        for match in NUMBER_RE.finditer(bare):
+            number = format(Decimal(match.group(0)).normalize(), "f")
+            if number not in display_numbers:
+                continue
+            if not any(pos > match.start() and number in by_evidence.get(eid, ()) for pos, eid in citations):
+                violations.append(Violation(code="uncited_number", detail=f"{number} has no [E<n>] of its measurement"))
+    return violations
+
+
+def _chat_words(checked: Checked, facts: CoachFacts) -> list[Violation]:
+    limit = facts.rule_table.word_limits.chat
+    n = count_words(checked.counted)
+    if n > limit:
+        return [Violation(code="word_limit", detail=f"{n} words (limit {limit})")]
+    return []
+
+
+def _based_on(checked: Checked, facts: CoachFacts) -> list[Violation]:
+    if not checked.based_on:
+        return [Violation(code="missing_based_on", detail="based_on is empty")]
+    return []
+
+
+# Kind -> its rules, in report order.
 GROUNDING_RULES: Final[dict[str, tuple[Rule, ...]]] = {
     "explanation": (
         _explanation_names,
@@ -333,10 +514,26 @@ GROUNDING_RULES: Final[dict[str, tuple[Rule, ...]]] = {
         _jargon,
         _evidence,
     ),
+    "chat": (
+        _chat_names,
+        _outcome_words,
+        _drill_for_unverified,
+        _chat_numbers,
+        _citations,
+        _bands,
+        _chat_words,
+        _jargon,
+        _evidence,
+        _based_on,
+    ),
 }
 
 
-def _checked(output: ExplainOut | ObservationOut, kind: str) -> Checked:
+def _checked(output: ExplainOut | ObservationOut | ChatOut, kind: str) -> Checked:
+    if kind == "chat":
+        if not isinstance(output, ChatOut):
+            raise TypeError(f"kind 'chat' checks a ChatOut, got {type(output).__name__}")
+        return Checked(output.text, (output.text,), (), tuple(output.based_on))
     if kind == "explanation":
         if not isinstance(output, ExplainOut):
             raise TypeError(f"kind 'explanation' checks an ExplainOut, got {type(output).__name__}")
@@ -348,15 +545,15 @@ def _checked(output: ExplainOut | ObservationOut, kind: str) -> Checked:
 
 
 def grounding_check(
-    output: ExplainOut | ObservationOut,
+    output: ExplainOut | ObservationOut | ChatOut,
     facts: CoachFacts,
     kind: str,
     *,
     analysis_id: object = None,
 ) -> GroundingResult:
-    """Check `output` against `facts` with the rules of `kind` (`explanation` or `observation`).
+    """Check `output` against `facts` with the rules of `kind` (`explanation`, `observation` or `chat`).
 
-    Raises `ValueError` for any other kind (`chat` arrives in Epic 6) and `TypeError` when the output
+    Raises `ValueError` for any other kind and `TypeError` when the output
     does not match the kind. On failure logs only the codes, the kind and `analysis_id`.
     """
     rules = GROUNDING_RULES.get(kind)

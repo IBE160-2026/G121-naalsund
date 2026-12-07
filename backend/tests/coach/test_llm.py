@@ -573,3 +573,40 @@ async def test_the_log_line_holds_no_prompt_facts_output_or_key(caplog: pytest.L
         assert banned not in text, banned
     for cue in out.feel_cues:
         assert cue.text not in text
+
+
+# --- Chat (Story 6.2) --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("model_name", ["", MODEL])
+async def test_the_openrouter_answer_is_unavailable_until_story_6_3(
+    caplog: pytest.LogCaptureFixture, model_name: str
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    capture = Capture(valid_args(facts_for("ee_high")))
+    adapter = (
+        adapter_on(capture) if model_name else get_coach_llm(settings(OPENROUTER_MODEL=""), rules())
+    )
+    question = "Why does it feel like I'm staying down when I'm not?"
+    with pytest.raises(CoachLLMError) as info:
+        await adapter.answer(facts_for("ee_high"), [], question, analysis_id=ANALYSIS_ID)
+    assert info.value.kind == "unavailable"
+    assert capture.calls == 0
+    [line] = llm_lines(caplog)
+    assert tuple(line) == LOG_FIELDS
+    assert (line["adapter"], line["kind"], line["outcome"]) == ("openrouter", "chat", "error")
+    assert (line["cost_usd"], line["cost_nok"], line["analysis_id"]) == ("null", "null", ANALYSIS_ID)
+    assert question not in "\n".join(r.getMessage() for r in caplog.records)
+    assert_clean(caplog)
+
+
+async def test_the_mock_answer_logs_one_free_chat_line(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    out = await get_coach_llm(settings(LLM_MODE="mock"), rules()).answer(
+        facts_for("ee_high"), [], "Is this better than last week?", analysis_id=ANALYSIS_ID
+    )
+    assert (out.kind, out.refusal_class) == ("refusal", "other_swings")
+    [line] = llm_lines(caplog)
+    assert tuple(line) == LOG_FIELDS
+    assert (line["adapter"], line["model"], line["kind"], line["outcome"]) == ("mock", "mock", "chat", "ok")
+    assert (line["input_tokens"], line["output_tokens"], line["cost_usd"], line["cost_nok"]) == ("0", "0", "0", "0")

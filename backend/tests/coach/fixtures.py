@@ -7,6 +7,7 @@ Key frames carry an image path on purpose: it must never reach `CoachFacts`.
 
 The SM-7 fixtures: `ee_high`, `medium_fault`, `two_verified`, `no_fault_with_observation`,
 `no_fault_without_observation`. `displays` overrides measurement displays for exact-number tests.
+The SM-13 chat fixtures (Story 6.2, `SM13`): `ee_high`, `no_fault_with_observation`, `medium_with_possible`.
 """
 
 from __future__ import annotations
@@ -213,4 +214,21 @@ SM7: dict[str, Callable[..., AnalysisResult]] = {
     "two_verified": two_verified,
     "no_fault_with_observation": no_fault_with_observation,
     "no_fault_without_observation": no_fault_without_observation,
+}
+
+
+# --- SM-13 fixtures (Story 6.2) ----------------------------------------------------------------
+
+
+def medium_with_possible(displays: Mapping[str, str] | None = None) -> AnalysisResult:
+    """Loss of posture verified medium, early extension possible (low), over the top absent."""
+    return build_result(
+        {"loss_of_posture": ("verified", "medium"), "early_extension": ("possible", "low")}, displays=displays
+    )
+
+
+SM13: dict[str, Callable[..., AnalysisResult]] = {
+    "ee_high": ee_high,
+    "no_fault_with_observation": no_fault_with_observation,
+    "medium_with_possible": medium_with_possible,
 }

@@ -11,16 +11,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from aicoach_engine.result import Explanation
 from pydantic import BaseModel
 
 from app.core.settings import Settings
 from app.modules.coach import facts as facts_module
-from app.modules.coach.facts import CoachFacts, build_coach_facts
-from tests.coach.fixtures import SM7, build_result, ee_high, no_fault_with_observation, rules, two_verified
+from app.modules.coach.facts import ChatInput, ChatTurn, CoachFacts, build_coach_facts
+from tests.coach.fixtures import SM7, SM13, build_result, ee_high, no_fault_with_observation, rules, two_verified
 
 FIELDS_FILE = Path(__file__).parent / "coach_facts_fields.txt"
 FORBIDDEN_KEYS = {"email", "user_id", "clip_id", "analysis_id", "path", "filename", "original_filename", "url"}
 FORBIDDEN_SUFFIXES = (".jpg", ".mp4", ".mov")
+FORBIDDEN_FRAGMENTS = ("keyframes/", "http://", "https://", "/api/", "base64", "data:image")
 
 
 def _models_in(annotation: Any) -> Iterator[type[BaseModel]]:
@@ -202,3 +204,77 @@ def test_every_fixture_main_finding_projects() -> None:
     for name, make in SM7.items():
         assert build_coach_facts(make(), rules()).main_finding == make().main_finding, name
     assert build_result({}).main_finding == "no_fault"
+
+
+# --- Chat fields (Story 6.2) ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", list(SM13))
+def test_each_measurement_carries_its_measurement_evidence_id(name: str) -> None:
+    result = SM13[name]()
+    f = build_coach_facts(result, rules())
+    by_key = {e.measurement_key: e.id for e in result.evidence if e.kind == "measurement"}
+    assert [m.evidence_id for m in f.measurements] == [by_key[m.key] for m in result.measurements]
+    for m in f.measurements:
+        item = next(e for e in result.evidence if e.id == m.evidence_id)
+        assert (item.kind, item.display) == ("measurement", m.display)
+
+
+def test_a_measurement_without_an_evidence_item_has_no_evidence_id() -> None:
+    result = ee_high()
+    kept = [e for e in result.evidence if e.measurement_key != "hip_toward_ball"]
+    result = result.model_copy(update={"evidence": kept})
+    f = build_coach_facts(result, rules())
+    assert f.measurements[0].key == "hip_toward_ball" and f.measurements[0].evidence_id is None
+    assert all(m.evidence_id is not None for m in f.measurements[1:])
+
+
+def test_the_explanation_text_is_projected() -> None:
+    assert build_coach_facts(ee_high(), rules()).explanation is None  # at explain time
+    text = "I found Early extension, and I'm sure of it."
+    result = ee_high().model_copy(update={"explanation": Explanation(text=text, source="mock")})
+    f = build_coach_facts(result, rules())
+    assert f.explanation == text
+    assert [e.label for e in f.evidence if e.kind == "key_frame"] == ["Address", "Impact", "Top"]
+
+
+@pytest.mark.parametrize("name", list(SM13))
+def test_the_chat_input_holds_no_personal_data_or_files(name: str) -> None:
+    """NFR-9: facts + history + question carry no email, user/clip ID, filename, path, key-frame URL or image."""
+    result = SM13[name]()
+    assert any(k.image.endswith(".jpg") for k in result.key_frames)
+    result = result.model_copy(update={"explanation": Explanation(text="Your swing, explained.", source="mock")})
+    chat = ChatInput(
+        facts=build_coach_facts(result, rules()),
+        history=[
+            ChatTurn(role="player", text="Why does it feel like I'm staying down when I'm not?"),
+            ChatTurn(role="coach", text="I measured it at [E3]."),
+        ],
+        question="Can you give me a drill for the hip movement?",
+    )
+    raw = chat.model_dump_json()
+    data = json.loads(raw)
+    assert set(data) == {"facts", "history", "question"}
+    assert all(set(turn) == {"role", "text"} for turn in data["history"])
+    prefixes = _data_dir_prefixes()
+    for key, value in _walk(data):
+        assert key not in FORBIDDEN_KEYS, key
+        assert key not in {"image", "key_frames", "frame_index", "overlay"}, key
+        if isinstance(value, str):
+            assert not value.lower().endswith(FORBIDDEN_SUFFIXES), value
+            for fragment in FORBIDDEN_FRAGMENTS:
+                assert fragment not in value, value
+            for prefix in prefixes:
+                assert prefix not in value.replace("\\", "/"), value
+    assert "@" not in raw
+    assert all(k.image not in raw for k in result.key_frames)
+
+
+def test_the_chat_input_forbids_extra_fields() -> None:
+    facts = build_coach_facts(ee_high(), rules())
+    with pytest.raises(ValueError):
+        ChatInput.model_validate({"facts": facts.model_dump(), "history": [], "question": "q", "user_id": "u"})
+    with pytest.raises(ValueError):
+        ChatTurn.model_validate({"role": "player", "text": "q", "email": "a@b.c"})
+    with pytest.raises(ValueError):
+        ChatTurn.model_validate({"role": "system", "text": "q"})

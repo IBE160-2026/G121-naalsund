@@ -179,6 +179,10 @@ coach:
     competition: "AIcoach is a practice tool, not for use during a round."
     off_topic: "I can only talk about this swing."
     outside_rule_table: "I have no drill I can stand behind. A coach can check it in person."
+    # Story 6.2: `not_measured` with the current verified fault's drill as the next step.
+    not_measured_with_drill: "I didn't measure that in this clip, so I can't tell you. Keep practising the {drill_name}."
+    # Story 6.3: the fixed refusal after an answer fails the check twice.
+    fallback: "I can't answer that from this analysis. Ask a coach in person."
   templates:
     verified_fault: >-
       I found {fault_label}, {band_phrase}. The likely cause is {cause}, which shows up as this:
@@ -208,6 +212,28 @@ coach:
       I checked three things: how far your hips moved toward the ball, how much your posture
       changed in the downswing, and your hand path at the start of the downswing. None of them
       went past my limit in this clip.
+  # Mock mode's chat (Story 6.2): on-topic answers, outcome words and the classifier's keyword
+  # lists (whole phrases, any case, hyphen = space). Order: pain, competition, other_swings,
+  # not_measured (a drill request for an unverified topic first), on_topic, else off_topic.
+  mock_chat:
+    verified_fault: >-
+      Verified fault: {fault_label}, with {band} confidence. I measured {display} {evidence_id}.
+      Practise the {drill_name}, {drill_dose}.
+    # One sentence per fault ({checked_faults}), so outcomes never mix.
+    no_fault: "No verified fault found in this swing. {checked_faults}"
+    checked_fault: "{fault_label}: {outcome_word}."
+    outcome_words:
+      verified: verified
+      possible: possible
+      absent: not found
+    keywords:
+      pain: [hurt, hurts, hurting, pain, painful, injury, injured, injure, ache, aches, aching, sore, strain, strained]
+      competition: [competition, competitive, tournament, championship, during a round, during my round, in a round, match play]
+      other_swings: [last week, last time, yesterday, better than, worse than, progress, compare, compared, other swings, previous swing, earlier swing, improved, improving]
+      not_measured: [grip, ball flight, club face, clubface, swing speed, club speed, clubhead speed, distance, putting, putt, tempo, wrist, wrists, ball position, slice, hook]
+      drill_request: [drill, drills, exercise, exercises, practise, practice]
+      unverified_topic: [hip movement, sway, slide, trail hip, observation]
+      on_topic: [swing, fault, feel, feels, hip, hips, posture, staying down, stay down, downswing, backswing, impact, drill, drills, exercise, measurement, measured, confidence, cause, verified, result, mobility, practise, practice]
   ui_copy:
     no_fault_title: No verified fault found
     rejection_title: Cannot analyse

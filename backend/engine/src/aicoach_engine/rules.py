@@ -67,6 +67,13 @@ ALLOWED_PLACEHOLDERS: dict[str, frozenset[str]] = {
         }
     ),
     "coach.mock_answers.*": frozenset({"drill_name", "evidence_id"}),
+    # Mock-mode chat texts (Story 6.2).
+    "coach.refusals.not_measured_with_drill": frozenset({"drill_name"}),
+    "coach.mock_chat.verified_fault": frozenset(
+        {"fault_label", "band", "display", "evidence_id", "drill_name", "drill_dose"}
+    ),
+    "coach.mock_chat.no_fault": frozenset({"checked_faults"}),
+    "coach.mock_chat.checked_fault": frozenset({"fault_label", "outcome_word"}),
 }
 
 
@@ -183,6 +190,8 @@ class Refusals(_Model):
     competition: Text
     off_topic: Text
     outside_rule_table: Text
+    not_measured_with_drill: Text  # Story 6.2: `not_measured` with the current drill as the next step
+    fallback: Text  # Story 6.3: the fixed refusal after a failed check and one retry
 
 
 class Templates(_Model):
@@ -195,6 +204,37 @@ class MockExplanations(_Model):
 
     verified_fault: Text
     no_fault: Text
+
+
+NonEmptyTexts = Annotated[list[Text], Field(min_length=1)]
+
+
+class OutcomeWords(_Model):
+    verified: Text
+    possible: Text
+    absent: Text
+
+
+class ChatKeywords(_Model):
+    """Whole-phrase keyword lists (any case, hyphen = space) for the mock chat classifier (Story 6.2)."""
+
+    pain: NonEmptyTexts
+    competition: NonEmptyTexts
+    other_swings: NonEmptyTexts
+    not_measured: NonEmptyTexts
+    drill_request: NonEmptyTexts
+    unverified_topic: NonEmptyTexts
+    on_topic: NonEmptyTexts
+
+
+class MockChat(_Model):
+    """The mock adapter's chat answers, outcome words and classifier keywords (Story 6.2)."""
+
+    verified_fault: Text
+    no_fault: Text
+    checked_fault: Text
+    outcome_words: OutcomeWords
+    keywords: ChatKeywords
 
 
 class BandPhrases(_Model):
@@ -219,6 +259,7 @@ class Coach(_Model):
     templates: Templates
     mock_explanations: MockExplanations
     mock_answers: Annotated[dict[Text, Text], Field(min_length=1)]
+    mock_chat: MockChat
     ui_copy: UiCopy
     band_phrases: BandPhrases
     fps_warning: Text

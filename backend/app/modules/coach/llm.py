@@ -1,8 +1,10 @@
 """The one gateway to the language model (AD-9, Story 4.2).
 
-Port: `CoachLLM.explain(facts, *, analysis_id=None) -> ExplainOut`. Epic 6 adds
-`answer(facts, history, question)` beside `explain`. `analysis_id` is only for the log line and never
-reaches the model.
+Port: `CoachLLM.explain(facts, *, analysis_id=None) -> ExplainOut` and
+`CoachLLM.answer(facts, history, question, *, analysis_id=None) -> ChatOut` (Story 6.2). `analysis_id`
+is only for the log line and never reaches the model. The mock `answer` is `mock_chat.mock_answer`
+(offline, from the facts and `rules.yaml` only); the OpenRouter `answer` arrives in Story 6.3 and until
+then refuses with `CoachLLMError("unavailable")` before any network use.
 
 Factory: `get_coach_llm(settings, rules)` returns `MockCoachLLM` when `is_mock_mode(settings)`
 (`LLM_MODE=mock` or a blank key), else `OpenRouterCoachLLM`. It never raises because a key or model
@@ -52,8 +54,9 @@ from pydantic_ai.models.openrouter import OpenRouterModel
 from pydantic_ai.providers.openrouter import OpenRouterProvider
 
 from app.core.settings import Settings, is_mock_mode
-from app.modules.coach.facts import CoachFacts
-from app.modules.coach.grounding import BasedOnEvidence, BasedOnFact, ExplainOut, FeelCue
+from app.modules.coach.facts import ChatTurn, CoachFacts
+from app.modules.coach.grounding import BasedOnEvidence, BasedOnFact, ChatOut, ExplainOut, FeelCue
+from app.modules.coach.mock_chat import mock_answer
 
 if TYPE_CHECKING:
     from pydantic_ai.models import Model
@@ -118,6 +121,15 @@ class CoachLLMError(Exception):
 
 class CoachLLM(Protocol):
     async def explain(self, facts: CoachFacts, *, analysis_id: str | None = None) -> ExplainOut: ...
+
+    async def answer(
+        self,
+        facts: CoachFacts,
+        history: list[ChatTurn],
+        question: str,
+        *,
+        analysis_id: str | None = None,
+    ) -> ChatOut: ...
 
 
 # --- The cost log ------------------------------------------------------------------------------
@@ -196,6 +208,31 @@ class MockCoachLLM:
             adapter="mock",
             model="mock",
             kind="explanation",
+            input_tokens=0,
+            output_tokens=0,
+            cost_usd=0.0,
+            usd_nok=0.0,
+            duration_ms=_elapsed_ms(start),
+            outcome="ok",
+        )
+        return out
+
+    async def answer(
+        self,
+        facts: CoachFacts,
+        history: list[ChatTurn],
+        question: str,
+        *,
+        analysis_id: str | None = None,
+    ) -> ChatOut:
+        """The fixed mock reply (`mock_chat.mock_answer`); `history` does not change it. Logs one free line."""
+        start = time.perf_counter()
+        out = mock_answer(facts, question, self._rules)
+        _log_llm_call(
+            analysis_id=analysis_id,
+            adapter="mock",
+            model="mock",
+            kind="chat",
             input_tokens=0,
             output_tokens=0,
             cost_usd=0.0,
@@ -352,6 +389,19 @@ class OpenRouterCoachLLM:
             cost_usd=cost_usd,
         )
         return result.output
+
+    async def answer(
+        self,
+        facts: CoachFacts,
+        history: list[ChatTurn],
+        question: str,
+        *,
+        analysis_id: str | None = None,
+    ) -> ChatOut:
+        """Not built yet (Story 6.3): logs one failed `chat` line and refuses before any network use."""
+        start = time.perf_counter()
+        self._log(analysis_id, start, kind="chat", outcome=_OUTCOME["unavailable"])
+        raise CoachLLMError("unavailable")
 
     def _log(
         self,

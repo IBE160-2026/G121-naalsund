@@ -366,7 +366,7 @@ def test_unknown_evidence() -> None:
     assert check(good, facts).passed
 
 
-@pytest.mark.parametrize("kind", ["chat", "foo", ""])
+@pytest.mark.parametrize("kind", ["foo", "chats", ""])
 def test_unknown_kind_raises(kind: str) -> None:
     with pytest.raises(ValueError, match="kind"):
         grounding_check(PASSING["ee_high"], facts_for("ee_high"), kind)
@@ -378,6 +378,8 @@ def test_wrong_output_type_raises() -> None:
         grounding_check(OBSERVATION_PASSING, facts, "explanation")
     with pytest.raises(TypeError):
         grounding_check(PASSING["no_fault_with_observation"], facts, "observation")
+    with pytest.raises(TypeError):  # Story 6.2: `chat` is a kind now and checks a `ChatOut`
+        grounding_check(PASSING["no_fault_with_observation"], facts, "chat")
 
 
 # --- Logging -----------------------------------------------------------------------------------

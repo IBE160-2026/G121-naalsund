@@ -27,6 +27,7 @@ measurements.band
 measurements.thresholds
 measurements.thresholds.potential
 measurements.thresholds.fault
+measurements.evidence_id
 observation
 observation.measurement_key
 observation.label
@@ -51,3 +52,4 @@ rule_table.word_limits
 rule_table.word_limits.explanation
 rule_table.word_limits.chat
 rule_table.blocklist
+explanation
