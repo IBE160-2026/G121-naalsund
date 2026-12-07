@@ -9,6 +9,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import app.modules.coach.models  # noqa: F401 - registers `chat_messages` on Base.metadata
 import app.modules.identity.models  # noqa: F401 - registers `users` on Base.metadata
 import app.modules.swings.models  # noqa: F401 - registers `clips` and `analyses` on Base.metadata
 from app.core.db import Base

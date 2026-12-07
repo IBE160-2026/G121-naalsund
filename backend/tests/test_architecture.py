@@ -247,6 +247,20 @@ def test_every_swings_repo_function_takes_a_keyword_required_user_id() -> None:
         assert parameter.default is inspect.Parameter.empty, function.__name__
 
 
+def test_every_coach_repo_function_takes_a_keyword_required_user_id() -> None:
+    import inspect
+
+    from app.modules.coach import repo
+
+    functions = [f for name, f in inspect.getmembers(repo, inspect.isfunction) if f.__module__ == repo.__name__]
+    assert {f.__name__ for f in functions} >= {"list_messages", "add_exchange"}
+    for function in functions:
+        parameter = inspect.signature(function).parameters.get("user_id")
+        assert parameter is not None, function.__name__
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY, function.__name__
+        assert parameter.default is inspect.Parameter.empty, function.__name__
+
+
 def test_the_upload_route_streams_the_body_itself() -> None:
     names = _module_imports()["app.modules.swings.upload.routes"]
     for buffered in ("fastapi.UploadFile", "fastapi.Form", "fastapi.File", "starlette.datastructures.UploadFile"):

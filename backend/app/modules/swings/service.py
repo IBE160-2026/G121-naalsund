@@ -5,24 +5,32 @@ account purge, the initial progress and the two analysis hooks (`register_explan
 Other slices use only this module. The coach slice (Story 4.3) reaches swings only through it: the
 re-exported `ExplanationOut` and `TemplateExplanationWriter`, `register_explanation_writer` and
 `current_analysis_id()` (the ID of the analysis whose explanation is being written, set by the worker
-around the writer call, used only for log lines). Logs carry IDs only, never a file name, email or file contents.
+around the writer call, used only for log lines). The coach chat (Story 6.4) reads one analysis through
+`load_analysis_for_chat` (the caller's `user_id`; status and validated result only, never the clip).
+Logs carry IDs only, never a file name, email or file contents.
 """
 
 import logging
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar, Token
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from aicoach_engine import STEP_IDS
+from aicoach_engine import SCHEMA_VERSION, STEP_IDS, AnalysisResult
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import MESSAGES, ApiError, ErrorCode
 from app.core.files import get_file_store
+from app.modules.swings import repo
 from app.modules.swings.analysis.explanation import ExplanationWriter, TemplateExplanationWriter
 from app.modules.swings.analysis.schemas import ExplanationOut
 from app.modules.swings.library.service import LibraryCounts, library_counts
+from app.modules.swings.models import AnalysisStatus
 
 __all__ = [
     "AfterTerminalHook",
+    "AnalysisForChat",
     "ExplanationOut",
     "ExplanationWriter",
     "LibraryCounts",
@@ -32,6 +40,7 @@ __all__ = [
     "get_explanation_writer",
     "initial_progress",
     "library_counts",
+    "load_analysis_for_chat",
     "purge_user_files",
     "register_after_terminal_hook",
     "register_explanation_writer",
@@ -50,6 +59,38 @@ def initial_progress() -> dict[str, Any]:
         "fps": None,
         "fps_warning": None,
     }
+
+
+# --- One analysis for the coach chat (Story 6.4) -------------------------------------------------
+
+
+@dataclass(frozen=True)
+class AnalysisForChat:
+    """The player's analysis as the chat needs it: its status and, for a `result`, the validated result."""
+
+    status: str
+    result: AnalysisResult | None
+
+
+async def load_analysis_for_chat(
+    session: AsyncSession, *, user_id: UUID, analysis_id: UUID
+) -> AnalysisForChat | None:
+    """The player's analysis, else None (not theirs or unknown).
+
+    A stored result written under another `SCHEMA_VERSION` raises `409 result_outdated` (the same rule
+    as the analysis read model); `result` is validated only when the status is `result`.
+    """
+    found = await repo.get_analysis_with_clip(session, user_id=user_id, analysis_id=analysis_id)
+    if found is None:
+        return None
+    analysis, _ = found
+    stored = analysis.result
+    if stored is not None and stored.get("schema_version") != SCHEMA_VERSION:
+        raise ApiError(409, ErrorCode.RESULT_OUTDATED, MESSAGES[ErrorCode.RESULT_OUTDATED])
+    result = None
+    if analysis.status == AnalysisStatus.RESULT.value and stored is not None:
+        result = AnalysisResult.model_validate(stored)
+    return AnalysisForChat(status=analysis.status, result=result)
 
 
 # --- Analysis hooks (Story 3.3) ------------------------------------------------------------------

@@ -24,7 +24,7 @@ def _script() -> ScriptDirectory:
 
 def test_exactly_one_alembic_head() -> None:
     script = _script()
-    assert script.get_heads() == ["0002"]
+    assert script.get_heads() == ["0003"]
     assert script.get_base() == "0001"
 
 
@@ -40,7 +40,7 @@ async def test_migration_creates_users(client: AsyncClient) -> None:
     async with db.get_engine().connect() as conn:
         columns, pk, indexes = await conn.run_sync(describe)
         version = (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-    assert version == "0002"
+    assert version == "0003"
     assert set(columns) == {"id", "email", "password_hash", "consent_version", "consent_accepted_at", "created_at"}
     assert all(c["nullable"] is False for c in columns.values())
     assert pk["constrained_columns"] == ["id"]
@@ -127,6 +127,32 @@ async def test_migration_creates_clips_and_analyses(client: AsyncClient) -> None
     assert list(uniques.values()) == [["clip_id"]]
 
 
+async def test_migration_creates_chat_messages(client: AsyncClient) -> None:
+    def describe(sync_conn):  # noqa: ANN001, ANN202
+        inspector = inspect(sync_conn)
+        return (
+            {c["name"]: c for c in inspector.get_columns("chat_messages")},
+            inspector.get_pk_constraint("chat_messages"),
+            inspector.get_foreign_keys("chat_messages"),
+            {i["name"]: (i["column_names"], bool(i["unique"])) for i in inspector.get_indexes("chat_messages")},
+        )
+
+    async with db.get_engine().connect() as conn:
+        columns, pk, fks, indexes = await conn.run_sync(describe)
+
+    assert set(columns) == {
+        "id", "user_id", "analysis_id", "role", "text", "kind", "refusal_class", "source", "based_on", "created_at",
+    }  # fmt: skip
+    nullable = {name for name, c in columns.items() if c["nullable"]}
+    assert nullable == {"kind", "refusal_class", "source"}
+    assert pk["constrained_columns"] == ["id"]
+    assert sorted((f["constrained_columns"], f["referred_table"], f["options"].get("ondelete")) for f in fks) == [
+        (["analysis_id"], "analyses", "CASCADE"),
+        (["user_id"], "users", "CASCADE"),
+    ]
+    assert indexes == {"ix_chat_messages_analysis_id_created_at": (["analysis_id", "created_at"], False)}
+
+
 async def test_check_constraints_refuse_unknown_enum_values(client: AsyncClient) -> None:
     import uuid
 
@@ -150,3 +176,43 @@ async def test_check_constraints_refuse_unknown_enum_values(client: AsyncClient)
                 {"id": uuid.uuid4().hex, "uid": user_id.hex},
             )
         await conn.rollback()
+
+
+async def test_chat_messages_store_every_reply_value_and_refuse_unknown_ones(player_client) -> None:  # noqa: ANN001
+    """Every `kind`, `refusal_class` and `source` the chat can produce passes the migration's CHECKs."""
+    import typing
+
+    from sqlalchemy import update
+    from sqlalchemy.exc import IntegrityError
+
+    from app.modules.coach import repo as coach_repo
+    from app.modules.coach.chat.service import ChatReply, ChatSource
+    from app.modules.coach.grounding import BasedOnFact, ChatRefusalClass
+    from app.modules.coach.models import ChatMessage
+    from tests.test_library_list import _add, _fault, _user_id
+
+    client = await player_client()
+    user_id = _user_id(client)
+    _, analysis_id = await _add(user_id, result=_fault())
+    based_on = [BasedOnFact(type="fact", key="rule_table")]
+    replies = [
+        ChatReply(kind="refusal", refusal_class=c, text="t", based_on=based_on, source="mock", attempts=1)
+        for c in typing.get_args(ChatRefusalClass)
+    ] + [
+        ChatReply(kind="answer", refusal_class=None, text="t", based_on=based_on, source=s, attempts=1)
+        for s in typing.get_args(ChatSource)
+    ]
+    async with db.get_sessionmaker()() as session:
+        for reply in replies:
+            await coach_repo.add_exchange(session, user_id=user_id, analysis_id=analysis_id, question="q", reply=reply)
+        await session.commit()
+        rows = await coach_repo.list_messages(session, user_id=user_id, analysis_id=analysis_id)
+        assert len(rows) == 2 * len(replies)
+        first_id = rows[0].id
+        for column, value in (("refusal_class", "bogus"), ("source", "bogus"), ("kind", "bogus"), ("role", "bogus")):
+            with pytest.raises(IntegrityError):
+                await session.execute(
+                    update(ChatMessage).where(ChatMessage.id == first_id).values({column: value})
+                )
+                await session.flush()
+            await session.rollback()

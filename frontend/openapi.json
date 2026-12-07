@@ -412,6 +412,54 @@
         "title": "AnalysisView",
         "type": "object"
       },
+      "BasedOnItem": {
+        "additionalProperties": false,
+        "description": "One thing a coach message rests on: an evidence item (`id`) or a fact (`key`), with a label the\nserver resolves from the result snapshot (the frontend derives no labels).",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "evidence",
+              "fact"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "key",
+          "label"
+        ],
+        "title": "BasedOnItem",
+        "type": "object"
+      },
       "ChainLink": {
         "additionalProperties": false,
         "properties": {
@@ -449,6 +497,153 @@
           "evidence_ids"
         ],
         "title": "ChainLink",
+        "type": "object"
+      },
+      "ChatExchangeOut": {
+        "additionalProperties": false,
+        "description": "One question and its answer, as stored.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/ChatMessageOut"
+          },
+          "question": {
+            "$ref": "#/components/schemas/ChatMessageOut"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "ChatExchangeOut",
+        "type": "object"
+      },
+      "ChatHistoryOut": {
+        "additionalProperties": false,
+        "description": "The chat on one analysis, oldest first.",
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "title": "ChatHistoryOut",
+        "type": "object"
+      },
+      "ChatMessageOut": {
+        "additionalProperties": false,
+        "description": "One stored chat message. A player message has `kind`, `refusal_class` and `source` null and `based_on` empty.",
+        "properties": {
+          "based_on": {
+            "items": {
+              "$ref": "#/components/schemas/BasedOnItem"
+            },
+            "title": "Based On",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "answer",
+                  "refusal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "refusal_class": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_measured",
+                  "other_swings",
+                  "pain",
+                  "competition",
+                  "off_topic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal Class"
+          },
+          "role": {
+            "enum": [
+              "player",
+              "coach"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "llm",
+                  "mock",
+                  "refusal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "text",
+          "kind",
+          "refusal_class",
+          "source",
+          "based_on",
+          "created_at"
+        ],
+        "title": "ChatMessageOut",
+        "type": "object"
+      },
+      "ChatQuestionIn": {
+        "additionalProperties": false,
+        "description": "The player's question. Its length (1–500 characters, not only whitespace) is checked by the\nservice so the refusal is `422 question_invalid`, not the generic `validation_error`.",
+        "properties": {
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "ChatQuestionIn",
         "type": "object"
       },
       "ClipCheck": {
@@ -655,7 +850,11 @@
           "playback_not_ready",
           "playback_unavailable",
           "range_not_satisfiable",
-          "analysis_in_progress"
+          "analysis_in_progress",
+          "chat_not_available",
+          "llm_unavailable",
+          "feature_disabled",
+          "question_invalid"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -2016,7 +2215,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -2083,7 +2282,7 @@
                 }
               }
             },
-            "description": "Not found (`not_found`)"
+            "description": "Not found (`not_found`, `feature_disabled`)"
           },
           "409": {
             "content": {
@@ -2093,7 +2292,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
           },
           "422": {
             "content": {
@@ -2103,7 +2302,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -2164,7 +2363,7 @@
                 }
               }
             },
-            "description": "Not found (`not_found`)"
+            "description": "Not found (`not_found`, `feature_disabled`)"
           },
           "409": {
             "content": {
@@ -2174,7 +2373,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
           },
           "422": {
             "content": {
@@ -2184,7 +2383,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -2200,6 +2399,202 @@
         "summary": "Get Analysis",
         "tags": [
           "swings"
+        ]
+      }
+    },
+    "/api/analyses/{analysis_id}/chat": {
+      "get": {
+        "description": "The chat on the player's own result, oldest first.",
+        "operationId": "get_chat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analysis_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Analysis Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found (`not_found`, `feature_disabled`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          }
+        },
+        "summary": "Get Chat",
+        "tags": [
+          "coach"
+        ]
+      },
+      "post": {
+        "description": "Ask the coach one question about the player's own result; the question and answer are stored.",
+        "operationId": "ask_coach",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analysis_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Analysis Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatQuestionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExchangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "CSRF header missing (`csrf_header_missing`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found (`not_found`, `feature_disabled`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error (`internal_error`)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service unavailable (`database_unavailable`, `llm_unavailable`)"
+          }
+        },
+        "summary": "Ask Coach",
+        "tags": [
+          "coach"
         ]
       }
     },
@@ -2258,7 +2653,7 @@
                 }
               }
             },
-            "description": "Not found (`not_found`)"
+            "description": "Not found (`not_found`, `feature_disabled`)"
           },
           "422": {
             "content": {
@@ -2268,7 +2663,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -2342,7 +2737,7 @@
                 }
               }
             },
-            "description": "Not found (`not_found`)"
+            "description": "Not found (`not_found`, `feature_disabled`)"
           },
           "409": {
             "content": {
@@ -2352,7 +2747,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
           },
           "422": {
             "content": {
@@ -2362,7 +2757,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -2433,7 +2828,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -2538,7 +2933,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
           },
           "422": {
             "content": {
@@ -2548,7 +2943,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -2600,7 +2995,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -2678,7 +3073,7 @@
                 }
               }
             },
-            "description": "Not found (`not_found`)"
+            "description": "Not found (`not_found`, `feature_disabled`)"
           },
           "409": {
             "content": {
@@ -2688,7 +3083,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
           },
           "413": {
             "content": {
@@ -2718,7 +3113,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -2796,7 +3191,7 @@
                 }
               }
             },
-            "description": "Not found (`not_found`)"
+            "description": "Not found (`not_found`, `feature_disabled`)"
           },
           "409": {
             "content": {
@@ -2806,7 +3201,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
           },
           "422": {
             "content": {
@@ -2816,7 +3211,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -2878,7 +3273,7 @@
                 }
               }
             },
-            "description": "Not found (`not_found`)"
+            "description": "Not found (`not_found`, `feature_disabled`)"
           },
           "422": {
             "content": {
@@ -2888,7 +3283,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -2953,7 +3348,7 @@
                 }
               }
             },
-            "description": "Not found (`not_found`)"
+            "description": "Not found (`not_found`, `feature_disabled`)"
           },
           "409": {
             "content": {
@@ -2963,7 +3358,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
           },
           "422": {
             "content": {
@@ -2973,7 +3368,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -3061,7 +3456,7 @@
                 }
               }
             },
-            "description": "Not found (`not_found`)"
+            "description": "Not found (`not_found`, `feature_disabled`)"
           },
           "409": {
             "content": {
@@ -3071,7 +3466,7 @@
                 }
               }
             },
-            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`)"
+            "description": "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
           },
           "416": {
             "content": {
@@ -3091,7 +3486,7 @@
                 }
               }
             },
-            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`)"
+            "description": "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
           },
           "500": {
             "content": {
@@ -3173,7 +3568,7 @@
                 }
               }
             },
-            "description": "Database unavailable (`database_unavailable`)"
+            "description": "Service unavailable (`database_unavailable`, `llm_unavailable`)"
           }
         },
         "summary": "Health",

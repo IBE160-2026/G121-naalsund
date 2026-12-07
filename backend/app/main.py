@@ -18,6 +18,7 @@ from app.core.files import get_file_store
 from app.core.logging import RequestLogMiddleware, configure_logging
 from app.core.rules import get_rule_table
 from app.core.settings import get_settings
+from app.modules.coach.chat.routes import router as chat_router
 from app.modules.coach.explanation import service as coach_explanation
 from app.modules.identity import service as identity_service
 from app.modules.identity.routes import router as identity_router
@@ -116,6 +117,7 @@ def create_app(*, start_worker: bool = True) -> FastAPI:
     app.include_router(upload_router)
     app.include_router(analysis_router)
     app.include_router(library_router)
+    app.include_router(chat_router)
     # `app.core.auth.current_user` loads the caller through the identity slice (core never imports it).
     auth.set_user_loader(identity_service.load_user)
     return app

@@ -47,6 +47,10 @@ class ErrorCode(StrEnum):
     PLAYBACK_UNAVAILABLE = "playback_unavailable"
     RANGE_NOT_SATISFIABLE = "range_not_satisfiable"
     ANALYSIS_IN_PROGRESS = "analysis_in_progress"
+    CHAT_NOT_AVAILABLE = "chat_not_available"
+    LLM_UNAVAILABLE = "llm_unavailable"
+    FEATURE_DISABLED = "feature_disabled"
+    QUESTION_INVALID = "question_invalid"
 
 
 class ErrorBody(BaseModel):
@@ -101,6 +105,10 @@ MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.PLAYBACK_UNAVAILABLE: "This clip can't be played back.",
     ErrorCode.RANGE_NOT_SATISFIABLE: "The requested byte range is outside the file.",
     ErrorCode.ANALYSIS_IN_PROGRESS: "You can delete this once the analysis has finished.",
+    ErrorCode.CHAT_NOT_AVAILABLE: "You can ask the coach once the result is ready.",
+    ErrorCode.LLM_UNAVAILABLE: "The coach can't answer questions right now. Your result is complete.",
+    ErrorCode.FEATURE_DISABLED: "This feature is turned off.",
+    ErrorCode.QUESTION_INVALID: "Ask a question of 1 to 500 characters.",
 }
 
 
@@ -195,21 +203,21 @@ def _response(description: str) -> dict[str, Any]:
 ERROR_RESPONSES: dict[int, dict[str, Any]] = {
     401: _response("Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`)"),
     403: _response("CSRF header missing (`csrf_header_missing`)"),
-    404: _response("Not found (`not_found`)"),
+    404: _response("Not found (`not_found`, `feature_disabled`)"),
     405: _response("Method not allowed (`method_not_allowed`)"),
     409: _response(
         "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, "
-        "`playback_unavailable`, `analysis_in_progress`)"
+        "`playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
     ),
     413: _response("Upload too large (`upload_too_large`)"),
     415: _response("Unsupported format (`unsupported_format`)"),
     416: _response("Range not satisfiable (`range_not_satisfiable`)"),
     422: _response(
         "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, "
-        "`consent_outdated`, `no_video_stream`, `clip_too_long`)"
+        "`consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
     ),
     500: _response("Internal error (`internal_error`)"),
-    503: _response("Database unavailable (`database_unavailable`)"),
+    503: _response("Service unavailable (`database_unavailable`, `llm_unavailable`)"),
 }
 
 

@@ -659,3 +659,54 @@ async def test_delete_account_while_its_analysis_runs_leaves_no_files(
     assert any(f"event=analysis_discarded analysis_id={analysis_id}" in m for m in messages)
     assert not any("event=analysis_finished" in m and str(analysis_id) in m for m in messages)
     assert (await pg_client.get("/api/me")).status_code == 401
+
+
+# --- Chat rows cascade (Story 6.4) ----------------------------------------------------------------
+
+
+async def _seed_chat(user_id: uuid.UUID, analysis_id: uuid.UUID) -> None:
+    from app.modules.coach import repo as coach_repo
+    from app.modules.coach.chat.service import ChatReply
+    from app.modules.coach.grounding import BasedOnFact
+
+    reply = ChatReply(
+        kind="answer", refusal_class=None, text="Three things.", source="mock", attempts=1,
+        based_on=[BasedOnFact(type="fact", key="rule_table")],
+    )  # fmt: skip
+    async with db.get_sessionmaker()() as session:
+        await coach_repo.add_exchange(
+            session, user_id=user_id, analysis_id=analysis_id, question="What did you check?", reply=reply
+        )
+        await session.commit()
+
+
+async def _chat_rows(analysis_id: uuid.UUID) -> int:
+    from app.modules.coach.models import ChatMessage
+
+    async with db.get_sessionmaker()() as session:
+        stmt = select(func.count()).select_from(ChatMessage).where(ChatMessage.analysis_id == analysis_id)
+        return int(await session.scalar(stmt) or 0)
+
+
+@pytest.mark.parametrize(
+    ("target", "kept"),
+    [("analysis", False), ("clip_with_analysis", False), ("clip_keep_analysis", True), ("account", False)],
+)
+async def test_chat_rows_follow_their_analysis_on_postgres(pg_client: AsyncClient, target: str, kept: bool) -> None:
+    user_id = await _signed_up_user_id(pg_client)
+    clip_id, analysis_id = await _clip_with_analysis(user_id, "failed")
+    await _seed_chat(user_id, analysis_id)
+    assert await _chat_rows(analysis_id) == 2
+
+    if target == "analysis":
+        response = await pg_client.delete(f"/api/analyses/{analysis_id}", headers=CSRF)
+    elif target == "clip_with_analysis":
+        response = await pg_client.delete(f"/api/clips/{clip_id}?keep_analysis=false", headers=CSRF)
+    elif target == "clip_keep_analysis":
+        response = await pg_client.delete(f"/api/clips/{clip_id}?keep_analysis=true", headers=CSRF)
+    else:
+        response = await pg_client.delete("/api/me", headers=CSRF)
+
+    assert response.status_code == 204, response.text
+    assert await _chat_rows(analysis_id) == (2 if kept else 0)
+    assert (await _analysis(analysis_id) is not None) is kept

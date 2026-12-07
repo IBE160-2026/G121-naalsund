@@ -33,11 +33,12 @@ ID_PREFIXES = ("/api/clips", "/api/analyses")
 
 @dataclass(frozen=True)
 class Case:
-    """How to call one ID route: which of B's IDs fill it (`clip` or `analysis`), and the variants
-    (query string, extra headers) to send for each ID."""
+    """How to call one ID route: which of B's IDs fill it (`clip` or `analysis`), the variants
+    (query string, extra headers) to send for each ID, and the JSON body, if the route takes one."""
 
     kind: str
     variants: tuple[tuple[str, dict[str, str]], ...] = (("", {}),)
+    body: dict[str, Any] | None = None
 
 
 # Every ID-taking `/api/clips` and `/api/analyses` route. A new one must be added here.
@@ -50,6 +51,8 @@ CASES: dict[tuple[str, str], Case] = {
     ("GET", "/api/analyses/{analysis_id}/keyframes/{event}"): Case("analysis"),
     ("DELETE", "/api/analyses/{analysis_id}"): Case("analysis"),
     ("POST", "/api/analyses/{analysis_id}/retry"): Case("analysis"),
+    ("GET", "/api/analyses/{analysis_id}/chat"): Case("analysis"),
+    ("POST", "/api/analyses/{analysis_id}/chat"): Case("analysis", body={"question": "What did you check?"}),
 }
 
 
@@ -213,8 +216,10 @@ def _url(path: str, kind: str, target: UUID, query: str) -> str:
     return path.format(**params) + query
 
 
-async def _call(client: AsyncClient, method: str, url: str, headers: dict[str, str]) -> Response:
-    return await client.request(method, url, headers={**CSRF, **headers})
+async def _call(
+    client: AsyncClient, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None = None
+) -> Response:
+    return await client.request(method, url, headers={**CSRF, **headers}, json=body)
 
 
 def _case_params() -> list[Any]:
@@ -240,7 +245,7 @@ async def test_another_players_ids_are_not_found_and_change_nothing(
     assert len(before[1]) == 5 * 3 + 5  # five clip folders of three files, five key frames
 
     for target in targets:
-        response = await _call(a.client, method, _url(path, kind, target, query), headers)
+        response = await _call(a.client, method, _url(path, kind, target, query), headers, CASES[(method, path)].body)
 
         assert response.status_code == 404, (target, response.text)
         body = response.json()
@@ -250,7 +255,7 @@ async def test_another_players_ids_are_not_found_and_change_nothing(
         assert not [s for s in b.secrets() if s in response.text]
         assert "content-range" not in response.headers
         # Indistinguishable from an ID that does not exist at all.
-        unknown = await _call(a.client, method, _url(path, kind, uuid4(), query), headers)
+        unknown = await _call(a.client, method, _url(path, kind, uuid4(), query), headers, CASES[(method, path)].body)
         assert (unknown.status_code, unknown.json()) == (response.status_code, body)
 
     assert await _state(b) == before
@@ -265,7 +270,7 @@ async def test_every_id_route_is_401_without_a_session(
     before = await _state(b)
 
     for target in _ids_for(b, kind):
-        response = await _call(client, method, _url(path, kind, target, query), headers)
+        response = await _call(client, method, _url(path, kind, target, query), headers, CASES[(method, path)].body)
 
         assert response.status_code == 401, (target, response.text)
         body = response.json()

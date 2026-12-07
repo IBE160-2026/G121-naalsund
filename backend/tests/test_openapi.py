@@ -325,3 +325,54 @@ def test_delete_analysis_is_in_the_contract() -> None:
         assert responses[status]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
     assert "not_found" in responses["404"]["description"]
     assert "analysis_in_progress" in responses["409"]["description"]
+
+
+def test_chat_operations_are_in_the_contract() -> None:
+    schema = _schema()
+    item = schema["paths"]["/api/analyses/{analysis_id}/chat"]
+    assert set(item) == {"get", "post"}
+    envelope = "#/components/schemas/ErrorResponse"
+
+    get = item["get"]
+    assert get["operationId"] == "get_chat"
+    assert "requestBody" not in get
+    assert {p["name"] for p in get["parameters"]} == {"analysis_id"}
+    responses = get["responses"]
+    assert set(responses) == {"200", "401", "404", "409", "422", "500"}
+    assert responses["200"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ChatHistoryOut"
+    for status in ("401", "404", "409", "422", "500"):
+        assert responses[status]["content"]["application/json"]["schema"]["$ref"] == envelope
+
+    post = item["post"]
+    assert post["operationId"] == "ask_coach"
+    assert post["requestBody"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ChatQuestionIn"
+    responses = post["responses"]
+    assert set(responses) == {"201", "401", "403", "404", "409", "422", "500", "503"}
+    assert responses["201"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ChatExchangeOut"
+    for status in ("401", "403", "404", "409", "422", "500", "503"):
+        assert responses[status]["content"]["application/json"]["schema"]["$ref"] == envelope
+    assert "feature_disabled" in responses["404"]["description"]
+    assert {"result_outdated", "chat_not_available"} <= set(
+        code.strip("`, ()") for code in responses["409"]["description"].split()
+    )
+    assert "question_invalid" in responses["422"]["description"]
+    assert "llm_unavailable" in responses["503"]["description"]
+
+    components = schema["components"]["schemas"]
+    assert set(components["ChatQuestionIn"]["properties"]) == {"question"}
+    assert components["ChatHistoryOut"]["properties"]["messages"]["items"]["$ref"] == "#/components/schemas/ChatMessageOut"
+    assert set(components["ChatExchangeOut"]["required"]) == {"question", "answer"}
+    message = components["ChatMessageOut"]
+    assert set(message["required"]) == {
+        "id", "role", "text", "kind", "refusal_class", "source", "based_on", "created_at",
+    }  # fmt: skip
+    assert message["properties"]["role"]["enum"] == ["player", "coach"]
+    assert message["properties"]["based_on"]["items"]["$ref"] == "#/components/schemas/BasedOnItem"
+    based_on = components["BasedOnItem"]
+    assert set(based_on["required"]) == {"type", "id", "key", "label"}
+    assert based_on["properties"]["type"]["enum"] == ["evidence", "fact"]
+    for name in ("ChatQuestionIn", "ChatHistoryOut", "ChatExchangeOut", "ChatMessageOut", "BasedOnItem"):
+        assert components[name].get("additionalProperties") is False, name
+    assert set(components["ErrorCode"]["enum"]) >= {
+        "chat_not_available", "llm_unavailable", "feature_disabled", "question_invalid",
+    }  # fmt: skip
