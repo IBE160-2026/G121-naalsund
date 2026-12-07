@@ -606,7 +606,7 @@ G121-naalsund/
 | Pose backend default (MediaPipe vs RTMPose) | Week-1 spike on the target laptop. AD-13 keeps both swappable. |
 | Measurement definitions and thresholds (OQ3) | Tuning set. The measurement keys, `Joint` enum and units are already fixed (AD-9, AD-13). |
 | Over the top (OQ4, OQ7) | Resolved 2026-11-29: over the top stays, no swap to sway. Checked on the tuning set by 2026-12-01; if needed, its measurement is reworked in `rules.yaml` (AD-11). |
-| Language model and cost (OQ2) | P2 start. `[ASSUMPTION]` a small, cheap model through `OPENROUTER_MODEL`; cost is logged (AD-18). |
+| Language model and cost (OQ2) | Resolved 2026-12-07 (Story 6.1): `google/gemini-2.5-flash-lite` through `OPENROUTER_MODEL`, cost logged per call (AD-18). See [decision-oq2-language-model.md](decision-oq2-language-model.md). Measured cost and latency follow in Story 6.3. |
 | iPhone slow-motion fps and duration | Variable frame rate resolved 2026-11-29 (AD-15 median-interval rule, from the author's 4K120 clips). The spike checks the slow-motion export. |
 | linux/arm64 image (an examiner on Apple silicon) | The spike checks the mediapipe and rtmlib wheels on arm64. If they fail, the README says amd64 only, or the default is rtmlib. |
 | Public hosting, TLS, Supabase, Railway, backups, monitoring, CSP | Next phase (NFR-2). Follow `technology.md` §5–§8: FileStore gets a Supabase implementation and Compose maps to Railway. |

@@ -383,11 +383,16 @@ async def test_a_missing_cost_logs_null(caplog: pytest.LogCaptureFixture) -> Non
         (lambda m, i: (_ for _ in ()).throw(ModelHTTPError(status_code=500, model_name=MODEL)), "error"),
     ],
 )
-async def test_a_failed_call_logs_one_line(caplog: pytest.LogCaptureFixture, function: Any, outcome: str) -> None:
+@pytest.mark.parametrize("model_name", [MODEL, "google/gemini-2.5-flash-lite"])
+async def test_a_failed_call_logs_one_line(
+    caplog: pytest.LogCaptureFixture, function: Any, outcome: str, model_name: str
+) -> None:
     caplog.set_level(logging.INFO, logger="app.coach.llm")
+    adapter = OpenRouterCoachLLM(settings(), rules(), model=FunctionModel(function, model_name=model_name))
     with pytest.raises(CoachLLMError):
-        await adapter_on(function).explain(facts_for("ee_high"), analysis_id=ANALYSIS_ID)
+        await adapter.explain(facts_for("ee_high"), analysis_id=ANALYSIS_ID)
     [line] = llm_lines(caplog)
+    assert line["model"] == model_name
     assert tuple(line) == LOG_FIELDS
     assert (line["outcome"], line["cost_usd"], line["cost_nok"]) == (outcome, "null", "null")
     assert_clean(caplog)
@@ -433,3 +438,138 @@ def test_only_an_expression_that_names_llm_selects_the_real_model(markexpr: str,
     from tests.conftest import _llm_selected
 
     assert _llm_selected(_Config(markexpr)) is selected  # type: ignore[arg-type]
+
+
+# --- Story 6.1: the call kind and the price fallback -------------------------------------------
+
+CHOSEN_MODEL = "google/gemini-2.5-flash-lite"
+
+
+def test_the_chosen_model_has_a_price() -> None:
+    assert llm.MODEL_PRICES_USD_PER_MTOK[CHOSEN_MODEL] == (0.10, 0.40)
+
+
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        (CHOSEN_MODEL, 1000 * 0.10 / 1e6 + 200 * 0.40 / 1e6),
+        (f"  {CHOSEN_MODEL} ", 1000 * 0.10 / 1e6 + 200 * 0.40 / 1e6),
+        (MODEL, None),
+        ("", None),
+    ],
+)
+def test_the_price_fallback_is_tokens_times_the_list_price(model: str, expected: float | None) -> None:
+    cost = llm._price_cost_usd(model, 1000, 200)
+    if expected is None:
+        assert cost is None
+    else:
+        assert cost == pytest.approx(expected)
+        assert cost == pytest.approx(0.00018)
+
+
+class PricedCapture(Capture):
+    def __call__(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        response = super().__call__(messages, info)
+        response.usage = RequestUsage(input_tokens=1000, output_tokens=200)
+        return response
+
+
+async def test_a_priced_model_without_a_reported_cost_logs_the_list_price(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    facts = facts_for("ee_high")
+    capture = PricedCapture(valid_args(facts), cost=None)
+    adapter = OpenRouterCoachLLM(
+        settings(AI_USD_NOK=10.5, OPENROUTER_MODEL=CHOSEN_MODEL),
+        rules(),
+        model=FunctionModel(capture, model_name=CHOSEN_MODEL),
+    )
+    await adapter.explain(facts, analysis_id=ANALYSIS_ID)
+    [line] = llm_lines(caplog)
+    assert tuple(line) == LOG_FIELDS
+    assert (line["model"], line["kind"], line["outcome"]) == (CHOSEN_MODEL, "explanation", "ok")
+    assert (line["input_tokens"], line["output_tokens"]) == ("1000", "200")
+    assert float(line["cost_usd"]) == pytest.approx(0.00018)
+    assert float(line["cost_nok"]) == pytest.approx(0.00018 * 10.5)
+
+
+async def test_a_reported_cost_wins_over_the_list_price(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    facts = facts_for("ee_high")
+    capture = PricedCapture(valid_args(facts), cost=0.0005)
+    adapter = OpenRouterCoachLLM(settings(), rules(), model=FunctionModel(capture, model_name=CHOSEN_MODEL))
+    await adapter.explain(facts)
+    [line] = llm_lines(caplog)
+    assert float(line["cost_usd"]) == pytest.approx(0.0005)
+
+
+async def test_an_unknown_model_without_a_reported_cost_logs_null(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    facts = facts_for("ee_high")
+    await adapter_on(PricedCapture(valid_args(facts), cost=None)).explain(facts)
+    [line] = llm_lines(caplog)
+    assert (line["model"], line["cost_usd"], line["cost_nok"]) == (MODEL, "null", "null")
+
+
+@pytest.mark.parametrize("kind", ["explanation", "observation", "chat"])
+def test_every_call_kind_is_logged(caplog: pytest.LogCaptureFixture, kind: llm.LlmCallKind) -> None:
+    assert set(llm.LlmCallKind.__args__) == {"explanation", "observation", "chat"}  # type: ignore[attr-defined]
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    llm._log_llm_call(
+        analysis_id=ANALYSIS_ID,
+        adapter="openrouter",
+        model=CHOSEN_MODEL,
+        kind=kind,
+        input_tokens=1000,
+        output_tokens=200,
+        cost_usd=0.00018,
+        usd_nok=10.5,
+        duration_ms=12.3,
+        outcome="ok",
+    )
+    [line] = llm_lines(caplog)
+    assert tuple(line) == LOG_FIELDS
+    assert line["kind"] == kind
+    assert float(line["cost_nok"]) == pytest.approx(0.00018 * 10.5)
+
+
+async def test_the_log_line_holds_no_prompt_facts_output_or_key(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    facts = facts_for("medium_fault")
+    main = next(f for f in facts.faults if f.key == facts.main_finding)
+    assert main.drill is not None
+    out = await adapter_on(Capture(valid_args(facts)), AI_USD_NOK=10.5).explain(facts, analysis_id=ANALYSIS_ID)
+
+    [line] = llm_lines(caplog)
+    assert tuple(line) == LOG_FIELDS
+    assert line == {
+        "event": "llm_call",
+        "analysis_id": ANALYSIS_ID,
+        "adapter": "openrouter",
+        "model": MODEL,
+        "kind": "explanation",
+        "input_tokens": "321",
+        "output_tokens": "54",
+        "cost_usd": line["cost_usd"],
+        "cost_nok": line["cost_nok"],
+        "duration_ms": line["duration_ms"],
+        "outcome": "ok",
+    }
+    assert float(line["cost_usd"]) == pytest.approx(0.0012)
+    assert float(line["cost_nok"]) == pytest.approx(0.0012 * 10.5)
+    assert float(line["duration_ms"]) >= 0
+
+    text = "\n".join(r.getMessage() for r in caplog.records if r.name.startswith("app."))
+    for banned in (
+        instructions_for(rules()),
+        "Rules:",
+        facts.model_dump_json(),
+        main.label,
+        main.drill.name,
+        out.body,
+        FAKE_KEY,
+        "@",
+        "/data",
+    ):
+        assert banned not in text, banned
+    for cue in out.feel_cues:
+        assert cue.text not in text

@@ -64,3 +64,24 @@ def test_env_files_order_root_then_backend(clean_env: None, tmp_path: Path, monk
 
     monkeypatch.setenv("POSE_BACKEND", "from-env")
     assert Settings(_env_file=(root_env, backend_env)).POSE_BACKEND == "from-env"  # real env wins
+
+
+def test_env_example_starts_in_mock_mode_with_the_chosen_model(clean_env: None) -> None:
+    """A fresh `copy .env.example .env` start: the model is set, the key is blank, mock mode (Story 6.1)."""
+    from aicoach_engine import load_rules
+
+    from app.core.settings import is_mock_mode
+    from app.modules.coach.llm import MODEL_PRICES_USD_PER_MTOK, MockCoachLLM, get_coach_llm
+    from app.modules.system.service import get_config
+
+    repo = ENV_FILES[0].parent
+    settings = Settings(_env_file=repo / ".env.example")
+    assert settings.OPENROUTER_MODEL == "google/gemini-2.5-flash-lite"
+    assert settings.OPENROUTER_MODEL in MODEL_PRICES_USD_PER_MTOK  # an unreported cost is never null
+    assert settings.LLM_MODE == "auto"
+    assert settings.OPENROUTER_API_KEY == ""
+    assert settings.LLM_TIMEOUT_SECONDS == 20
+    assert settings.AI_USD_NOK == 10.5
+    assert is_mock_mode(settings) is True
+    assert get_config(settings).mock_mode is True
+    assert isinstance(get_coach_llm(settings, load_rules(repo / "config" / "rules.yaml")), MockCoachLLM)

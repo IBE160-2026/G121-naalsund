@@ -123,5 +123,6 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 5.6 — Remove verification leftovers when no longer needed — test account `d12-5-6-*@example.com` in the dev database (two clips, one analysis). Its files were in a scratch `DATA_DIR` on D: that is already deleted, so delete the account rows only (Delete account or SQL). The 28 older dev clips were set back to `pending`.
 - 5.7 — Delete account on a real phone — on iOS Safari and Android Chrome with a few clips: "Delete account" opens the sheet with the right counts ("1 analysis" / "1 swing clip" singulars), a swipe down and a scrim tap close it (not while the delete runs), and "Delete everything" lands on the landing page.
 - 5.7 — Delete-account sheet at 200 % text — with text size 200 %, the sheet title, the counts sentence and both actions fit with no horizontal scroll, and the focus ring is visible on the actions.
+- 6.1 — Measured model cost and latency — pending until Story 6.3's real-model run (`cd backend && uv run pytest -m llm`, needs `OPENROUTER_API_KEY` in `.env`): record the measured median cost per analysis and per chat question (USD and NOK, from the `event=llm_call` lines) and the latency in `architecture-AIcoach-2026-11-25/decision-oq2-language-model.md`, replacing the estimates.
 
 ## Blocked

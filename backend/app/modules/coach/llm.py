@@ -8,7 +8,9 @@ Factory: `get_coach_llm(settings, rules)` returns `MockCoachLLM` when `is_mock_m
 (`LLM_MODE=mock` or a blank key), else `OpenRouterCoachLLM`. It never raises because a key or model
 is missing: with a blank key no OpenRouter provider, model or agent is built; with a key but a blank
 `OPENROUTER_MODEL` the OpenRouter adapter is chosen but refuses every call with
-`CoachLLMError("unavailable")` before any network use (choosing a model is Story 6.1).
+`CoachLLMError("unavailable")` before any network use. The model is `google/gemini-2.5-flash-lite`
+(Story 6.1, `architecture-AIcoach-2026-11-25/decision-oq2-language-model.md`), set in `.env.example`;
+mock stays the default while the key is blank.
 
 Data rule (NFR-9): the request holds only the fixed instructions below and `facts.model_dump_json()`.
 `CoachFacts` carries no email, user/clip/analysis ID, path, file name, URL or image.
@@ -17,9 +19,14 @@ Errors: every failure raises `CoachLLMError(kind)` with `kind` in `unavailable |
 invalid_output`, the original exception chained. Explanations are never retried (output retries 0,
 provider SDK retries 0).
 
-Cost log: exactly one `event=llm_call` line per `explain`, ok or failed, with the analysis ID, adapter,
-model, kind, tokens, `cost_usd`, `cost_nok` (`cost_usd * AI_USD_NOK`), duration and outcome. Never the
-prompt, the output, the key, an email or an exception message.
+Cost log: exactly one `event=llm_call` line per `CoachLLM` call, ok or failed, with the analysis ID,
+adapter, model, kind (`LlmCallKind`: `explanation | observation | chat`), tokens, `cost_usd`, `cost_nok`
+(`cost_usd * AI_USD_NOK`), duration and outcome. `explain` returns the explanation and the observation
+text in one call, so it logs `kind=explanation`; `observation` is kept for a separate observation call
+and `chat` is for `answer` (Story 6.2+). `cost_usd` is OpenRouter's reported cost; when the response
+carries none, it is tokens x the list price in `MODEL_PRICES_USD_PER_MTOK` (recorded with the decision),
+and `null` for a model not in that table. Failed calls log `null`; the mock logs zero. Never the prompt,
+the facts, the output, the key, an email, a path or an exception message.
 """
 
 from __future__ import annotations
@@ -53,9 +60,11 @@ if TYPE_CHECKING:
 
 __all__ = [
     "INSTRUCTIONS",
+    "MODEL_PRICES_USD_PER_MTOK",
     "CoachLLM",
     "CoachLLMError",
     "CoachLLMErrorKind",
+    "LlmCallKind",
     "MockCoachLLM",
     "OpenRouterCoachLLM",
     "get_coach_llm",
@@ -65,6 +74,13 @@ __all__ = [
 log = logging.getLogger("app.coach.llm")
 
 CoachLLMErrorKind = Literal["unavailable", "timeout", "invalid_output"]
+LlmCallKind = Literal["explanation", "observation", "chat"]
+
+# OpenRouter list prices (USD per million tokens: input, output), read 2026-12-07 and recorded in
+# `decision-oq2-language-model.md`. Used only when a response carries no reported cost.
+MODEL_PRICES_USD_PER_MTOK: Final[dict[str, tuple[float, float]]] = {
+    "google/gemini-2.5-flash-lite": (0.10, 0.40),
+}
 NO_FAULT: Final = "no_fault"
 
 # The fixed instructions; `{limit}` is `coach.word_limits.explanation`. Nothing else is ever added.
@@ -117,11 +133,21 @@ def _number(value: float | None) -> str:
     return "null" if value is None else f"{value:.6g}"
 
 
+def _price_cost_usd(model: str, input_tokens: int, output_tokens: int) -> float | None:
+    """Tokens x the model's list price, or `None` for a model not in `MODEL_PRICES_USD_PER_MTOK`."""
+    prices = MODEL_PRICES_USD_PER_MTOK.get(model.strip())
+    if prices is None:
+        return None
+    price_in, price_out = prices
+    return (input_tokens * price_in + output_tokens * price_out) / 1_000_000
+
+
 def _log_llm_call(
     *,
     analysis_id: str | None,
     adapter: str,
     model: str,
+    kind: LlmCallKind,
     input_tokens: int,
     output_tokens: int,
     cost_usd: float | None,
@@ -132,11 +158,12 @@ def _log_llm_call(
     """The one `llm_call` line per call. Only these fields: never text, key or email."""
     cost_nok = None if cost_usd is None else cost_usd * usd_nok
     log.info(
-        "event=llm_call analysis_id=%s adapter=%s model=%s kind=explanation input_tokens=%d output_tokens=%d "
+        "event=llm_call analysis_id=%s adapter=%s model=%s kind=%s input_tokens=%d output_tokens=%d "
         "cost_usd=%s cost_nok=%s duration_ms=%.1f outcome=%s",
         analysis_id if analysis_id else "null",
         adapter,
         model or "unset",
+        kind,
         input_tokens,
         output_tokens,
         _number(cost_usd),
@@ -168,6 +195,7 @@ class MockCoachLLM:
             analysis_id=analysis_id,
             adapter="mock",
             model="mock",
+            kind="explanation",
             input_tokens=0,
             output_tokens=0,
             cost_usd=0.0,
@@ -300,24 +328,28 @@ class OpenRouterCoachLLM:
             async with asyncio.timeout(self.timeout_seconds):
                 result = await self._agent.run(facts.model_dump_json())
         except CoachLLMError as exc:
-            self._log(analysis_id, start, outcome=_OUTCOME[exc.kind])
+            self._log(analysis_id, start, kind="explanation", outcome=_OUTCOME[exc.kind])
             raise
         except asyncio.CancelledError:  # the caller cancelled: log the (possibly paid) call, re-raise as is
-            self._log(analysis_id, start, outcome="error")
+            self._log(analysis_id, start, kind="explanation", outcome="error")
             raise
         except Exception as exc:
-            kind = _error_kind(exc)
-            self._log(analysis_id, start, outcome=_OUTCOME[kind])
-            raise CoachLLMError(kind) from exc
+            error_kind = _error_kind(exc)
+            self._log(analysis_id, start, kind="explanation", outcome=_OUTCOME[error_kind])
+            raise CoachLLMError(error_kind) from exc
 
         usage = result.usage
+        cost_usd = _cost_usd(result)
+        if cost_usd is None:
+            cost_usd = _price_cost_usd(self.model_name, usage.input_tokens, usage.output_tokens)
         self._log(
             analysis_id,
             start,
+            kind="explanation",
             outcome="ok",
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,
-            cost_usd=_cost_usd(result),
+            cost_usd=cost_usd,
         )
         return result.output
 
@@ -326,6 +358,7 @@ class OpenRouterCoachLLM:
         analysis_id: str | None,
         start: float,
         *,
+        kind: LlmCallKind,
         outcome: str,
         input_tokens: int = 0,
         output_tokens: int = 0,
@@ -335,6 +368,7 @@ class OpenRouterCoachLLM:
             analysis_id=analysis_id,
             adapter="openrouter",
             model=self.model_name,
+            kind=kind,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             cost_usd=cost_usd,
