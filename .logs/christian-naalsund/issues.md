@@ -125,3 +125,4 @@
 - [ ] 2026-12-06 [story-5-5-slett-klipp](972-2026-12-06-15-31-28-story-5-5-slett-klipp.md) — sjekk slettearket på ekte mobil (swipe ned, fokusretur) og med 200 % tekst
 - [ ] 2026-12-06 [story-5-6-slett-analyse](971-2026-12-06-17-12-43-story-5-6-slett-analyse.md) — sjekk slette-analyse-arket på ekte mobil (sveip/scrim, fokusretur) og med 200 % tekst
 - [ ] 2026-12-06 [story-5-6-slett-analyse](971-2026-12-06-17-12-43-story-5-6-slett-analyse.md) — slett testkontoen d12-5-6-*@example.com fra dev-databasen
+- [ ] 2026-12-07 [story-6-1-velg-modell-og-logg-kostnad](970-2026-12-07-02-10-20-story-6-1-velg-modell-og-logg-kostnad.md) — mål kostnad per analyse/chat-spørsmål og latens med ekte modell i Story 6.3 (`pytest -m llm`) og oppdater beslutningsnotatet
