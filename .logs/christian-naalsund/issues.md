@@ -126,3 +126,5 @@
 - [ ] 2026-12-06 [story-5-6-slett-analyse](971-2026-12-06-17-12-43-story-5-6-slett-analyse.md) — sjekk slette-analyse-arket på ekte mobil (sveip/scrim, fokusretur) og med 200 % tekst
 - [ ] 2026-12-06 [story-5-6-slett-analyse](971-2026-12-06-17-12-43-story-5-6-slett-analyse.md) — slett testkontoen d12-5-6-*@example.com fra dev-databasen
 - [ ] 2026-12-07 [story-6-1-velg-modell-og-logg-kostnad](970-2026-12-07-02-10-20-story-6-1-velg-modell-og-logg-kostnad.md) — mål kostnad per analyse/chat-spørsmål og latens med ekte modell i Story 6.3 (`pytest -m llm`) og oppdater beslutningsnotatet
+- [ ] 2026-12-08 [story-7-1-analysehistorikk](969-2026-12-08-00-30-25-story-7-1-analysehistorikk.md) — sjekk historikkradene på ekte mobil over Wi-Fi (FEATURE_HISTORY=true)
+- [ ] 2026-12-08 [story-7-1-analysehistorikk](969-2026-12-08-00-30-25-story-7-1-analysehistorikk.md) — slett testkontoen d12-7-1-*@example.com fra dev-databasen
