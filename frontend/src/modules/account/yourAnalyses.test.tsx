@@ -3,11 +3,17 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type AnalysisListOut, type AnalysisListRow, queryKeys, setUnauthorizedHandler } from "@/shared/api";
+import {
+  ANALYSES_POLL_MS,
+  type AnalysisListOut,
+  type AnalysisListRow,
+  analysesPollInterval,
+  queryKeys,
+  setUnauthorizedHandler,
+} from "@/shared/api";
+import { analysisDate } from "@/shared/ui";
 
 import { AccountPage } from ".";
-import { ANALYSES_POLL_MS, analysesPollInterval } from "./useAnalyses";
-import { analysisDate } from "./YourAnalyses";
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -50,6 +56,8 @@ const envelope = (code: string, status: number) => json({ error: { code, message
 
 type Reply = Response | Error | Promise<Response>;
 let rows: AnalysisListRow[];
+let historyEnabled: boolean | undefined;
+let analysesCount: number | undefined;
 let analysesReply: () => Reply;
 let deleteReply: () => Reply;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -62,12 +70,17 @@ beforeEach(() => {
   unauthorized.mockReset();
   setUnauthorizedHandler(unauthorized);
   rows = ALL;
+  historyEnabled = false;
+  analysesCount = undefined;
   analysesReply = () => json({ rows } satisfies AnalysisListOut);
   deleteReply = () => new Response(null, { status: 204 });
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     let reply: Reply;
     if (init?.method === "DELETE") reply = deleteReply();
-    else if (url === "/api/me") reply = json({ email: "rory@example.com", analyses_count: rows.length, clips_count: 1 });
+    else if (url === "/api/me")
+      reply = json({ email: "rory@example.com", analyses_count: analysesCount ?? rows.length, clips_count: 1 });
+    else if (url === "/api/config")
+      reply = json({ mock_mode: true, chat_enabled: true, ...(historyEnabled === undefined ? {} : { history_enabled: historyEnabled }) });
     else if (url === "/api/analyses") reply = analysesReply();
     else if (url === "/api/clips") reply = json({ rows: [], count: 0, limit: 50 });
     else reply = new Error(`unexpected ${url}`);
@@ -127,7 +140,7 @@ describe("Your analyses", () => {
     expect(screen.queryByText(/See all/i)).toBeNull();
   });
 
-  it("maps each status to 'date · finding' and the clip meta; rows are not links and have no chevron", async () => {
+  it("maps each status to 'date · finding', the band and the clip meta; rows are not links and have no chevron", async () => {
     const { container } = await loaded();
     expect(titles(container)).toEqual([
       "9 Nov · Early extension",
@@ -142,6 +155,11 @@ describe("Your analyses", () => {
     expect(metas).toEqual([...Array(5).fill("clip in swing library"), "clip deleted", "clip in swing library"]);
     expect(within(section()).queryAllByRole("link")).toHaveLength(0);
     expect(section().querySelector("svg.lucide-chevron-right")).toBeNull();
+    // The shared row draws the band (word + bars) for results with a band only (Story 7.1).
+    const bands = (id: string) => rowOf(container, id).querySelector("[data-slot='confidence-band']");
+    expect(bands("a-1")?.textContent).toBe("confidence: high");
+    expect(bands("a-6")?.getAttribute("data-level")).toBe("medium");
+    for (const id of ["a-2", "a-3", "a-4", "a-5", "a-7"]) expect(bands(id)).toBeNull();
   });
 
   it("each row ends in a 44×44 ink-2 trash button labelled 'Delete analysis'", async () => {
@@ -200,6 +218,59 @@ describe("Your analyses", () => {
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Delete account" })).toBeTruthy();
     expect(screen.queryByText(/See all/i)).toBeNull();
+  });
+});
+
+describe("See all n analyses (Story 7.1)", () => {
+  const seeAll = () => within(section()).queryByRole("link", { name: /^See all/ });
+
+  it("flag on: 'See all n analyses' under the list, n from /api/me (not the row count), to /history", async () => {
+    historyEnabled = true;
+    analysesCount = 3;
+    const { container } = await loaded();
+    const link = await within(section()).findByRole("link", { name: "See all 3 analyses" });
+    expect(link.getAttribute("href")).toBe("/history");
+    expect(link.className).toContain("min-h-11");
+    const list = container.querySelector("[data-slot='analyses-list']")!;
+    expect(list.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("flag on with a count of 1: 'See all 1 analysis'", async () => {
+    historyEnabled = true;
+    analysesCount = 1;
+    await loaded();
+    expect(await within(section()).findByRole("link", { name: "See all 1 analysis" })).toBeTruthy();
+  });
+
+  it("flag on but the list failed to load: the load-failure line and no link", async () => {
+    historyEnabled = true;
+    analysesCount = 3;
+    analysesReply = () => envelope("internal_error", 500);
+    renderPage();
+    expect(await screen.findByText("Couldn't load this. Try again.")).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(seeAll()).toBeNull();
+  });
+
+  it("flag on with a count of 0: no link, 'No analyses yet.'", async () => {
+    historyEnabled = true;
+    rows = [];
+    renderPage();
+    expect(await screen.findByText("No analyses yet.")).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(seeAll()).toBeNull();
+  });
+
+  it.each([
+    ["history_enabled: false", false],
+    ["no history_enabled field", undefined],
+  ])("%s: no link", async (_, flag) => {
+    historyEnabled = flag;
+    analysesCount = 3;
+    await loaded();
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === "/api/config")).toBe(true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(seeAll()).toBeNull();
   });
 });
 

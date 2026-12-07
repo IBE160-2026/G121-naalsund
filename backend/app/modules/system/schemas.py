@@ -33,6 +33,7 @@ class ConfigOut(ApiModel):
 
     mock_mode: bool
     chat_enabled: bool
+    history_enabled: bool
     consent: ConsentOut
     guide_steps: list[GuideStep]  # type: ignore[valid-type]
     upload: UploadLimitsOut

@@ -24,6 +24,7 @@ const THUMB = "data:image/jpeg;base64,AAAA";
 const CONFIG: ConfigOut = {
   mock_mode: true,
   chat_enabled: true,
+  history_enabled: false,
   consent: { version: "v", text: "t" },
   guide_steps: ["view", "position", "distance", "frame-rate", "framing", "one-swing-light"],
   upload: { formats: ["mp4", "mov"], max_clip_seconds: 15, max_upload_mb: 300, max_clips_per_player: 50 },

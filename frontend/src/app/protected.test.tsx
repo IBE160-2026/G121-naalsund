@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiGet, setUnauthorizedHandler } from "@/shared/api";
 
 import AccountRoute, { instant as accountInstant, metadata as accountMetadata } from "./(app)/account/page";
+import HistoryRoute, { instant as historyInstant, metadata as historyMetadata } from "./(app)/history/page";
 import AppLayout, { instant as layoutInstant } from "./(app)/layout";
 import NewSwingPage from "./(app)/swing/new/page";
 import NotFound, { metadata as notFoundMetadata } from "./not-found";
@@ -99,6 +100,7 @@ describe("protected (app) pages", () => {
     ["/swing/new", "", "/signin?next=%2Fswing%2Fnew"],
     ["/swing/new", "?x=1", "/signin?next=%2Fswing%2Fnew%3Fx%3D1"],
     ["/account", "?x=1", "/signin?next=%2Faccount%3Fx%3D1"],
+    ["/history", "", "/signin?next=%2Fhistory"],
   ])("signed out on %s%s: clear the cache and go to %s, placeholders meanwhile", async (path, query, target) => {
     pathname = path;
     window.history.replaceState(null, "", path + query);
@@ -222,6 +224,29 @@ describe("app routes", () => {
     expect(accountMetadata.title).toBe("Account · AIcoach");
     expect(accountInstant).toBe(false);
     expect(layoutInstant).toBe(false);
+  });
+
+  it("/history renders the history page inside the shell with its title (flag on)", async () => {
+    pathname = "/history";
+    window.history.replaceState(null, "", "/history");
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === "/api/me") return json(ME);
+      if (url === "/api/config") return json({ mock_mode: true, history_enabled: true, consent: { version: "v", text: "t" } });
+      if (url === "/api/clips") return json({ rows: [], count: 0, limit: 50 });
+      if (url === "/api/analyses") return json({ rows: [] });
+      throw new Error(`unexpected ${url}`);
+    });
+    render(
+      <Providers>
+        <AppLayout>
+          <HistoryRoute />
+        </AppLayout>
+      </Providers>,
+    );
+    expect(await screen.findByText("No analyses yet.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Your analyses" })).toBeTruthy();
+    expect(historyMetadata.title).toBe("Your analyses · AIcoach");
+    expect(historyInstant).toBe(false);
   });
 
   it("composes the Evidence area: the panel on /swing/new and the phone chip in the top bar; none on /account", async () => {

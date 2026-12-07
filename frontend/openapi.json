@@ -785,6 +785,10 @@
             "title": "Guide Steps",
             "type": "array"
           },
+          "history_enabled": {
+            "title": "History Enabled",
+            "type": "boolean"
+          },
           "mock_mode": {
             "title": "Mock Mode",
             "type": "boolean"
@@ -796,6 +800,7 @@
         "required": [
           "mock_mode",
           "chat_enabled",
+          "history_enabled",
           "consent",
           "guide_steps",
           "upload"

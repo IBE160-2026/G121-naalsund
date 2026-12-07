@@ -20,13 +20,16 @@ GUIDE_STEPS = list(load_rules(REPO_RULES).guide_steps)
 UPLOAD = {"formats": ["mp4", "mov"], "max_clip_seconds": 15, "max_upload_mb": 300, "max_clips_per_player": 50}
 
 
-async def _config(monkeypatch: pytest.MonkeyPatch, mode: str, key: str, feature_chat: str = "true") -> dict:
+async def _config(
+    monkeypatch: pytest.MonkeyPatch, mode: str, key: str, feature_chat: str = "true", feature_history: str = "false"
+) -> dict:
     from app.core.settings import get_settings
     from app.main import create_app
 
     monkeypatch.setenv("LLM_MODE", mode)
     monkeypatch.setenv("OPENROUTER_API_KEY", key)
     monkeypatch.setenv("FEATURE_CHAT", feature_chat)
+    monkeypatch.setenv("FEATURE_HISTORY", feature_history)
     get_settings.cache_clear()
     transport = ASGITransport(app=create_app())
     async with AsyncClient(transport=transport, base_url="http://test") as c:
@@ -50,6 +53,7 @@ async def test_config_mock_mode(app_env: None, monkeypatch, mode: str, key: str,
     assert await _config(monkeypatch, mode, key) == {
         "mock_mode": expected,
         "chat_enabled": True,
+        "history_enabled": False,
         "consent": CONSENT,
         "guide_steps": GUIDE_STEPS,
         "upload": UPLOAD,
@@ -64,6 +68,7 @@ async def test_config_chat_enabled_equals_feature_chat(
     assert await _config(monkeypatch, "mock", "", feature_chat) == {
         "mock_mode": True,
         "chat_enabled": expected,
+        "history_enabled": False,
         "consent": CONSENT,
         "guide_steps": GUIDE_STEPS,
         "upload": UPLOAD,
@@ -78,11 +83,12 @@ async def test_config_is_public_and_holds_mock_mode_and_consent(client: AsyncCli
     assert response.json() == {
         "mock_mode": True,
         "chat_enabled": get_settings().FEATURE_CHAT,
+        "history_enabled": get_settings().FEATURE_HISTORY,
         "consent": CONSENT,
         "guide_steps": GUIDE_STEPS,
         "upload": UPLOAD,
     }
-    assert set(ConfigOut.model_fields) == {"mock_mode", "chat_enabled", "consent", "guide_steps", "upload"}
+    assert set(ConfigOut.model_fields) == {"mock_mode", "chat_enabled", "history_enabled", "consent", "guide_steps", "upload"}
 
 
 def test_config_upload_limits_follow_the_settings() -> None:

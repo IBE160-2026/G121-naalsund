@@ -3,6 +3,7 @@ export { ApiError, apiGet, apiSend, isSignedOutError, setUnauthorizedHandler } f
 export type { ClientErrorCode, ErrorCode } from "./client";
 export { guideStepNumber } from "./guide";
 export { queryKeys } from "./queryKeys";
+export { ANALYSES_POLL_MS, analysesPollInterval, useAnalyses } from "./useAnalyses";
 export { useConfig } from "./useConfig";
 export { useDeleteAnalysis } from "./useDeleteAnalysis";
 export type { DeleteAnalysisVars } from "./useDeleteAnalysis";

@@ -46,7 +46,7 @@ export function AccountPage() {
         <p data-slot="account-email" className="type-body break-all text-ink-2">
           {me.data.email}
         </p>
-        <YourAnalyses />
+        <YourAnalyses analysesCount={me.data.analyses_count} />
         <div className="mt-auto flex flex-col items-start gap-3 md:mt-2">
           <Button variant="secondary" disabled={busy} onClick={signOut} className="w-full md:w-auto">
             {COPY.signOut}

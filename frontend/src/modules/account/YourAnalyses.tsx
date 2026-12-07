@@ -1,52 +1,27 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
+import Link from "next/link";
 import { type MouseEvent, useId, useRef, useState } from "react";
 
-import { type AnalysisListRow, isSignedOutError, useDeleteAnalysis } from "@/shared/api";
-import { DeleteAnalysisSheet, LoadFailed, Placeholder } from "@/shared/ui";
+import { type AnalysisListRow, isSignedOutError, useAnalyses, useConfig, useDeleteAnalysis } from "@/shared/api";
+import { AnalysisRow, AnalysisRowPlaceholders, DeleteAnalysisSheet, LoadFailed } from "@/shared/ui";
 
-import { ACCOUNT_COPY as COPY } from "./copy";
-import { useAnalyses } from "./useAnalyses";
-
-const PLACEHOLDER_ROWS = 3;
-const DAY_MONTH = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-const DAY_MONTH_YEAR = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-
-/** "9 Nov" in the browser's local time zone; "9 Nov 2025" when it is not the current year. */
-export function analysisDate(iso: string, now: Date = new Date()): string {
-  const date = new Date(iso);
-  return date.getFullYear() === now.getFullYear() ? DAY_MONTH.format(date) : DAY_MONTH_YEAR.format(date);
-}
+import { ACCOUNT_COPY as COPY, HISTORY_HREF } from "./copy";
 
 const inProgress = (row: AnalysisListRow) => row.status === "queued" || row.status === "running";
 
-/** The finding part of the row title, mapped straight from the server's status and label. */
-function finding(row: AnalysisListRow): string | null {
-  switch (row.status) {
-    case "queued":
-    case "running":
-      return COPY.analysing;
-    case "rejection":
-      return COPY.cannotAnalyse;
-    case "failed":
-      return COPY.notAnalysed;
-    case "result":
-      return row.main_finding_label;
-  }
-}
-
-type AnalysisRowProps = {
+type AccountAnalysisRowProps = {
   row: AnalysisListRow;
   onDelete: (row: AnalysisListRow, opener: HTMLButtonElement) => void;
 };
 
 /**
- * One account analysis row (DESIGN.md list row): "date · finding" and the clip meta line, ending in
- * a 44×44 ink-2 trash button. Not a link, no chevron. While the analysis runs the trash is
- * `aria-disabled` (still focusable), does nothing, and is described by the meta line under it.
+ * One account analysis row: the shared analysis row (not a link, no chevron) ending in a 44×44
+ * ink-2 trash button. While the analysis runs the trash is `aria-disabled` (still focusable), does
+ * nothing, and is described by the meta line under it.
  */
-function AnalysisRow({ row, onDelete }: AnalysisRowProps) {
+function AccountAnalysisRow({ row, onDelete }: AccountAnalysisRowProps) {
   const hintId = useId();
   const busy = inProgress(row);
   const onClick = (event: MouseEvent<HTMLButtonElement>) => {
@@ -54,20 +29,9 @@ function AnalysisRow({ row, onDelete }: AnalysisRowProps) {
     onDelete(row, event.currentTarget);
   };
   return (
-    <div
-      data-slot="analysis-row"
-      data-status={row.status}
-      className="flex flex-col rounded-sm border border-hairline bg-card"
-    >
-      <div className="flex min-h-14 items-center gap-3 py-[5px] pl-3">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="type-row-title break-words text-ink">
-            {COPY.analysisRowTitle(analysisDate(row.created_at), finding(row))}
-          </span>
-          <span data-slot="analysis-clip" className="type-meta text-ink-2">
-            {row.clip_id !== null ? COPY.clipInLibrary : COPY.clipDeleted}
-          </span>
-        </span>
+    <AnalysisRow
+      row={row}
+      action={
         <button
           type="button"
           data-slot="analysis-delete"
@@ -79,13 +43,34 @@ function AnalysisRow({ row, onDelete }: AnalysisRowProps) {
         >
           <Trash2 aria-hidden="true" className="size-5" />
         </button>
-      </div>
-      {busy ? (
-        <p id={hintId} data-slot="analysis-delete-hint" className="px-3 pb-2 type-meta text-ink-2">
-          {COPY.deleteWhileAnalysing}
-        </p>
-      ) : null}
-    </div>
+      }
+      hint={
+        busy ? (
+          <p id={hintId} data-slot="analysis-delete-hint" className="px-3 pb-2 type-meta text-ink-2">
+            {COPY.deleteWhileAnalysing}
+          </p>
+        ) : null
+      }
+    />
+  );
+}
+
+/**
+ * "See all n analyses" (UX-DR40, Story 7.1): only when `/api/config` says `history_enabled: true`
+ * (anything else is off) and `/api/me` counts at least one analysis. The count is `analyses_count`,
+ * never the number of rows.
+ */
+function SeeAllLink({ count }: { count: number }) {
+  const config = useConfig();
+  if (config.data?.history_enabled !== true || count <= 0) return null;
+  return (
+    <Link
+      href={HISTORY_HREF}
+      data-slot="see-all-analyses"
+      className="inline-flex min-h-11 items-center self-start type-body text-ink underline underline-offset-2"
+    >
+      {COPY.seeAllAnalyses(count)}
+    </Link>
   );
 }
 
@@ -93,9 +78,14 @@ function AnalysisRow({ row, onDelete }: AnalysisRowProps) {
  * "Your analyses" on `/account` (Story 5.6, UX-DR40): every analysis of the player from
  * `GET /api/analyses`, newest first, each deletable through the shared delete-analysis sheet.
  * Dashed placeholders while loading (never a spinner), the shared load-failure line, and
- * "No analyses yet." when there are none. No "See all n analyses" link.
+ * "No analyses yet." when there are none. Under the list, "See all n analyses" when history is on.
  */
-export function YourAnalyses() {
+type YourAnalysesProps = {
+  /** `/api/me` `analyses_count` (the page's own query): the n in "See all n analyses". */
+  analysesCount: number;
+};
+
+export function YourAnalyses({ analysesCount }: YourAnalysesProps) {
   const analyses = useAnalyses();
   const rows = analyses.data?.rows;
   const deletion = useDeleteAnalysis();
@@ -130,7 +120,7 @@ export function YourAnalyses() {
       <ul data-slot="analyses-list" className="flex flex-col gap-3">
         {rows.map((row) => (
           <li key={row.analysis_id}>
-            <AnalysisRow row={row} onDelete={openSheet} />
+            <AccountAnalysisRow row={row} onDelete={openSheet} />
           </li>
         ))}
       </ul>
@@ -138,18 +128,7 @@ export function YourAnalyses() {
   } else if (analyses.isError && !isSignedOutError(analyses.error)) {
     body = <LoadFailed onRetry={() => void analyses.refetch()} />;
   } else {
-    body = (
-      <ul aria-busy="true" data-slot="analyses-loading" className="flex flex-col gap-3">
-        {Array.from({ length: PLACEHOLDER_ROWS }, (_, i) => (
-          <li key={i} className="flex min-h-14 items-center gap-3 px-3 py-[5px]">
-            <span className="flex flex-1 flex-col gap-1.5">
-              <Placeholder className="h-[18px] w-full max-w-[200px] rounded-bar" />
-              <Placeholder className="h-[16px] w-full max-w-[140px] rounded-bar" />
-            </span>
-          </li>
-        ))}
-      </ul>
-    );
+    body = <AnalysisRowPlaceholders />;
   }
 
   return (
@@ -158,6 +137,7 @@ export function YourAnalyses() {
         {COPY.analysesTitle}
       </h2>
       {body}
+      {rows !== undefined ? <SeeAllLink count={analysesCount} /> : null}
       <DeleteAnalysisSheet
         open={sheetOpen}
         onOpenChange={onOpenChange}

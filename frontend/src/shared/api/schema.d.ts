@@ -576,6 +576,8 @@ export interface components {
             consent: components["schemas"]["ConsentOut"];
             /** Guide Steps */
             guide_steps: components["schemas"]["GuideStep"][];
+            /** History Enabled */
+            history_enabled: boolean;
             /** Mock Mode */
             mock_mode: boolean;
             upload: components["schemas"]["UploadLimitsOut"];
