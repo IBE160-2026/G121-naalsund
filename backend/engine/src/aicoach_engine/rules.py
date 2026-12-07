@@ -237,6 +237,17 @@ class MockChat(_Model):
     keywords: ChatKeywords
 
 
+PromptList = Annotated[list[Text], Field(max_length=3)]
+
+
+class SuggestedPrompts(_Model):
+    """The chat's suggested prompts per result type (Story 6.6): at most 3 each, no duplicates, and
+    every prompt a `mock_answers` key (cross-checked) so mock mode can always answer it."""
+
+    verified_fault: PromptList
+    no_fault: PromptList
+
+
 class BandPhrases(_Model):
     high: Text
     medium: Text
@@ -258,6 +269,7 @@ class Coach(_Model):
     refusals: Refusals
     templates: Templates
     mock_explanations: MockExplanations
+    suggested_prompts: SuggestedPrompts
     mock_answers: Annotated[dict[Text, Text], Field(min_length=1)]
     mock_chat: MockChat
     ui_copy: UiCopy
@@ -307,6 +319,10 @@ def _loc_to_path(loc: tuple[Any, ...]) -> str:
     return ".".join(str(part) for part in loc)
 
 
+def _normal_prompt(text: str) -> str:
+    return " ".join(text.replace("-", " ").casefold().split())
+
+
 def _cross_check(table: RuleTable) -> list[tuple[str, str]]:
     """Checks that span fields or sections. Returns (key path, message) pairs."""
     problems: list[tuple[str, str]] = []
@@ -348,6 +364,20 @@ def _cross_check(table: RuleTable) -> list[tuple[str, str]]:
         cut: Cutoffs = getattr(table.confidence.cutoffs, name)
         if not cut.high > cut.medium:
             problems.append((f"confidence.cutoffs.{name}", "high must be greater than medium"))
+
+    # Story 6.6: suggested prompts (compared like the mock classifier: any case, hyphen = space).
+    answerable = {_normal_prompt(key) for key in table.coach.mock_answers}
+    for kind in ("verified_fault", "no_fault"):
+        prompts: list[str] = getattr(table.coach.suggested_prompts, kind)
+        seen: set[str] = set()
+        for i, prompt in enumerate(prompts):
+            base = f"coach.suggested_prompts.{kind}.{i}"
+            normal = _normal_prompt(prompt)
+            if normal in seen:
+                problems.append((base, f"prompt '{prompt}' is listed twice"))
+            seen.add(normal)
+            if normal not in answerable:
+                problems.append((base, f"prompt '{prompt}' has no entry in coach.mock_answers"))
 
     if len(set(table.guide_steps)) != len(table.guide_steps):
         problems.append(("guide_steps", "guide steps must not repeat"))

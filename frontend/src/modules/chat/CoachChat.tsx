@@ -7,11 +7,14 @@ import { CoachMessage, DisabledComposer, PlayerMessage, PoliteAnnouncer, TypingI
 import { CitedText } from "@/shared/evidence";
 import { Button, InlineMessage, LoadFailed, Placeholder } from "@/shared/ui";
 
+import { BasedOn } from "./BasedOn";
 import { CHAT_COMPOSER_ID, Composer } from "./Composer";
 import { CHAT_COPY as COPY } from "./copy";
 import { clockTime, spokenAnswer } from "./format";
 import { GroundingNote } from "./GroundingNote";
+import { SuggestedPrompts } from "./SuggestedPrompts";
 import { isChatNetworkError, isFeatureDisabled, isLlmUnavailable, useAskCoach, useChatEnabled, useChatHistory } from "./useChat";
+import { isShownCoachMessage, useLitAnswerPins } from "./useLitAnswerPins";
 
 type Status = AnalysisView["status"];
 
@@ -26,13 +29,19 @@ function ChatSection({ children }: { children: ReactNode }) {
   );
 }
 
-/** One stored message: the player's question, or the coach's answer with `[n]` citations. */
+/**
+ * One stored message: the player's question, or the coach's answer with `[n]` citations and its
+ * "Based on:" footnote (Story 6.6). A coach message with nothing in `based_on` is never shown: it
+ * would have no footnote, and the frontend derives none.
+ */
 function StoredMessage({ message }: { message: ChatMessage }) {
   const time = clockTime(message.created_at);
   if (message.role === "player") return <PlayerMessage time={time}>{message.text}</PlayerMessage>;
+  if (!isShownCoachMessage(message)) return null;
   return (
     <CoachMessage time={time}>
       <CitedText text={message.text} />
+      <BasedOn items={message.based_on} className="mt-2" />
     </CoachMessage>
   );
 }
@@ -57,6 +66,7 @@ function LiveChat({ analysisId }: { analysisId: string }) {
   const [unavailable, setUnavailable] = useState(false);
   const [sendError, setSendError] = useState<SendError | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  useLitAnswerPins(history.data?.messages);
 
   const send = (question: string) => {
     setSendError(null);
@@ -83,6 +93,16 @@ function LiveChat({ analysisId }: { analysisId: string }) {
     });
   };
 
+  // Prompts only while the composer can send: history loaded, no answer pending, the model not down.
+  const prompts = history.data !== undefined && !ask.isPending && !unavailable ? history.data.suggested_prompts : [];
+
+  // A tapped prompt goes the composer's way, but a draft the player typed stays in the composer.
+  const pick = (prompt: string) => {
+    const draft = text;
+    send(prompt);
+    setText(draft);
+  };
+
   const change = (value: string) => {
     setText(value);
     setSendError(null);
@@ -100,6 +120,7 @@ function LiveChat({ analysisId }: { analysisId: string }) {
         </>
       ) : null}
       <div className="flex min-w-0 flex-col gap-3">
+        <SuggestedPrompts prompts={prompts} onPick={pick} />
         {unavailable ? (
           <DisabledComposer id={CHAT_COMPOSER_ID} focusable text={COPY.unavailable} />
         ) : (

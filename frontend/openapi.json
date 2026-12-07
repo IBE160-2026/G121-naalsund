@@ -501,25 +501,33 @@
       },
       "ChatExchangeOut": {
         "additionalProperties": false,
-        "description": "One question and its answer, as stored.",
+        "description": "One question and its answer, as stored, and the suggested prompts left after it (Story 6.6).",
         "properties": {
           "answer": {
             "$ref": "#/components/schemas/ChatMessageOut"
           },
           "question": {
             "$ref": "#/components/schemas/ChatMessageOut"
+          },
+          "suggested_prompts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Prompts",
+            "type": "array"
           }
         },
         "required": [
           "question",
-          "answer"
+          "answer",
+          "suggested_prompts"
         ],
         "title": "ChatExchangeOut",
         "type": "object"
       },
       "ChatHistoryOut": {
         "additionalProperties": false,
-        "description": "The chat on one analysis, oldest first.",
+        "description": "The chat on one analysis, oldest first, and the suggested prompts for its result type that the player\nhas not asked yet (Story 6.6).",
         "properties": {
           "messages": {
             "items": {
@@ -527,10 +535,18 @@
             },
             "title": "Messages",
             "type": "array"
+          },
+          "suggested_prompts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Prompts",
+            "type": "array"
           }
         },
         "required": [
-          "messages"
+          "messages",
+          "suggested_prompts"
         ],
         "title": "ChatHistoryOut",
         "type": "object"

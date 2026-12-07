@@ -645,3 +645,55 @@ def test_the_pinned_copy_has_the_same_mock_chat_and_refusals() -> None:
     committed = load_rules(RULES_PATH)
     assert pinned.coach.mock_chat == committed.coach.mock_chat
     assert pinned.coach.refusals == committed.coach.refusals
+
+
+# --- Story 6.6: suggested prompts ---------------------------------------------
+
+
+def test_suggested_prompts(table: RuleTable) -> None:
+    prompts = table.coach.suggested_prompts
+    assert prompts.verified_fault == SUGGESTED_PROMPTS[:3]
+    assert prompts.no_fault == SUGGESTED_PROMPTS[3:]
+    for prompt in prompts.verified_fault + prompts.no_fault:
+        assert prompt in table.coach.mock_answers
+
+
+def test_the_pinned_copy_has_the_same_suggested_prompts() -> None:
+    pinned = load_rules(Path(__file__).parent / "fixtures" / "rules-pinned.yaml")
+    assert pinned.coach.suggested_prompts == load_rules(RULES_PATH).coach.suggested_prompts
+
+
+def test_a_prompt_in_other_case_and_spacing_still_matches_its_mock_answer(tmp_path: Path) -> None:
+    def mutate(d: dict[str, Any]) -> None:
+        d["coach"]["suggested_prompts"]["no_fault"] = ["  what did you   CHECK in my swing?"]
+
+    load_rules(_mutated(tmp_path, mutate))
+
+
+@pytest.mark.parametrize(
+    ("mutate", "fragments"),
+    [
+        (lambda d: d["coach"].pop("suggested_prompts"), ("coach.suggested_prompts",)),
+        (lambda d: d["coach"]["suggested_prompts"].pop("no_fault"), ("coach.suggested_prompts.no_fault",)),
+        (lambda d: d["coach"]["suggested_prompts"].update(extra=[]), ("coach.suggested_prompts.extra",)),
+        (
+            lambda d: d["coach"]["suggested_prompts"]["no_fault"].append("Is my grip right?"),
+            ("coach.suggested_prompts.no_fault.1", "no entry in coach.mock_answers"),
+        ),
+        (
+            lambda d: d["coach"]["suggested_prompts"]["verified_fault"].append("What did you check in my swing?"),
+            ("coach.suggested_prompts.verified_fault", "at most 3"),
+        ),
+        (
+            lambda d: d["coach"]["suggested_prompts"].update(
+                verified_fault=["Can I do this drill in a net?", "can I do this drill in a  net?"]
+            ),
+            ("coach.suggested_prompts.verified_fault.1", "listed twice"),
+        ),
+        (lambda d: d["coach"]["suggested_prompts"].update(no_fault=["  "]), ("coach.suggested_prompts.no_fault.0",)),
+    ],
+)
+def test_suggested_prompts_are_validated(
+    tmp_path: Path, mutate: Callable[[dict[str, Any]], None], fragments: tuple[str, ...]
+) -> None:
+    _refused(_mutated(tmp_path, mutate), *fragments)

@@ -197,6 +197,15 @@ coach:
       {cause}. Practise the {drill_name}, and do the {mobility_name} to free up the movement.
     no_fault: >-
       No verified fault found in this swing. None of my three rules fired, so I have no drill to give you.
+  # Story 6.6: the suggested prompts per result type (at most 3 each, in display order). Every
+  # prompt is a `mock_answers` key, so mock mode can always answer it.
+  suggested_prompts:
+    verified_fault:
+      - "How do I know the drill is working?"
+      - "What does 'likely cause' mean?"
+      - "Can I do this drill in a net?"
+    no_fault:
+      - "What did you check in my swing?"
   mock_answers:
     "How do I know the drill is working?": >-
       Film the same swing again after a few sessions of the {drill_name} and compare the

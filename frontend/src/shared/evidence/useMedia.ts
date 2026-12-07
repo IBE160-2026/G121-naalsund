@@ -36,3 +36,11 @@ export function useEvidenceViewport(): EvidenceViewport {
   if (wide) return "wide";
   return md ? "drawer" : "phone";
 }
+
+/** The short one-shot pulse an Evidence entry plays when an answer lights it (Story 6.6). */
+export const LIT_PULSE = "motion-safe:animate-lit-pulse";
+
+/** `LIT_PULSE`, or nothing under `prefers-reduced-motion: reduce` (no pulse at all then). */
+export function useLitPulse(): string | undefined {
+  return useMedia(REDUCED_MOTION_QUERY) ? undefined : LIT_PULSE;
+}

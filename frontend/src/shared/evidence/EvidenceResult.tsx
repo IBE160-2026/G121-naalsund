@@ -7,10 +7,12 @@ import { InlineMessage } from "@/shared/ui";
 
 import { MEASUREMENT_COPY as COPY } from "./copy";
 import { Disclosure } from "./Disclosure";
-import { EvidenceEntryBox } from "./EvidenceEntryBox";
+import { EvidenceEntryBox, LIT_BOX } from "./EvidenceEntryBox";
 import { EvidencePin } from "./EvidencePin";
+import { useEvidence } from "./EvidenceProvider";
 import { MeasurementCard } from "./MeasurementCard";
 import { MeasurementValue } from "./MeasurementValue";
+import { useLitPulse } from "./useMedia";
 import { citedMeasurement, type EvidenceEntry, type EvidenceMeasurement, type EvidenceResult } from "./model";
 
 type EntriesProps = {
@@ -69,6 +71,8 @@ type MoreProps = {
  * it (and keyboard focus) in place; the selected row is lit while the card shows it.
  */
 function MoreMeasurements({ others, selected, onSelect }: MoreProps) {
+  const { litPins } = useEvidence();
+  const pulse = useLitPulse();
   if (others.length === 0) return null;
   return (
     <Disclosure
@@ -86,27 +90,32 @@ function MoreMeasurements({ others, selected, onSelect }: MoreProps) {
       )}
     >
       <ul className="flex flex-col gap-2">
-        {others.map((m) => (
-          <li key={m.key}>
-            <button
-              type="button"
-              data-slot="more-measurement"
-              data-entry={m.key}
-              aria-current={m.key === selected ? "true" : undefined}
-              onClick={() => onSelect(m.key)}
-              className={cn(
-                "flex min-h-11 w-full cursor-pointer items-start gap-3 rounded-sm border border-hairline bg-card p-3 text-left",
-                m.key === selected && "bg-evidence-tint outline-2 outline-offset-0 outline-evidence-teal",
-              )}
-            >
-              <EvidencePin n={m.n} />
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="type-label-strong text-ink">{m.label}</span>
-                <MeasurementValue display={m.display} band={m.band} size="row" className="gap-1" />
-              </span>
-            </button>
-          </li>
-        ))}
+        {others.map((m) => {
+          const lit = litPins.includes(m.key);
+          return (
+            <li key={m.key}>
+              <button
+                type="button"
+                data-slot="more-measurement"
+                data-entry={m.key}
+                data-lit={lit || undefined}
+                aria-current={m.key === selected ? "true" : undefined}
+                onClick={() => onSelect(m.key)}
+                className={cn(
+                  "flex min-h-11 w-full cursor-pointer items-start gap-3 rounded-sm border border-hairline bg-card p-3 text-left",
+                  (m.key === selected || lit) && LIT_BOX,
+                  lit && pulse,
+                )}
+              >
+                <EvidencePin n={m.n} />
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="type-label-strong text-ink">{m.label}</span>
+                  <MeasurementValue display={m.display} band={m.band} size="row" className="gap-1" />
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </Disclosure>
   );
@@ -187,11 +196,12 @@ export function EvidenceResultSection({ result, selected, onSelect, onOpenFrame 
   // The list keeps every measurement but the default cited one, whatever is selected.
   const defaultCited = citedMeasurement(result, null);
   const others = result.measurements.filter((m) => m !== defaultCited);
+  const { litPins } = useEvidence();
   return (
     <div data-slot="evidence-result" className="flex flex-col gap-6">
       <FrameGrid slot="evidence-frames" entries={result.frames} selected={selected} onSelect={onSelect} onOpenFrame={onOpenFrame} />
       <DashedLegend items={result.legend} />
-      {cited ? <MeasurementCard measurement={cited} selected={cited.key === selected} /> : null}
+      {cited ? <MeasurementCard measurement={cited} selected={cited.key === selected} lit={litPins.includes(cited.key)} /> : null}
       {others.length > 0 || result.clipChecks.total > 0 ? (
         <div className="flex flex-col gap-4">
           <MoreMeasurements others={others} selected={selected} onSelect={onSelect} />

@@ -59,9 +59,17 @@ export function CitePin({ evidenceKey, className }: { evidenceKey: string; class
 /**
  * One `[E<n>]` citation in coach text (Story 4.6): a raised teal `[n]` button (n from the ID, never
  * renumbered) named by its target. An ID with no target stays its raw text, so nothing that looks
- * like a pin leads nowhere.
+ * like a pin leads nowhere. `raised={false}` keeps it on the line (the "Based on:" footnote, Story 6.6).
  */
-export function InlineCitation({ evidenceKey, raw }: { evidenceKey: string; raw: string }) {
+export function InlineCitation({
+  evidenceKey,
+  raw,
+  raised = true,
+}: {
+  evidenceKey: string;
+  raw: string;
+  raised?: boolean;
+}) {
   const cite = useCiteTarget(evidenceKey);
   if (!cite) return <>{raw}</>;
   return (
@@ -75,7 +83,8 @@ export function InlineCitation({ evidenceKey, raw }: { evidenceKey: string; raw:
       className={cn(
         PHONE_HIT_AREA,
         // DESIGN.md citation: mono pin type in teal, raised 7px.
-        "-top-[7px] mx-px inline cursor-pointer rounded-sm px-px type-pin text-evidence-teal",
+        raised && "-top-[7px]",
+        "mx-px inline cursor-pointer rounded-sm px-px type-pin text-evidence-teal",
         cite.lit && "bg-evidence-tint",
       )}
     >

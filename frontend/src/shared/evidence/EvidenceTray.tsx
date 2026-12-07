@@ -26,6 +26,7 @@ type TrayRowProps = {
  * first, then evidence order), then the remaining frames.
  */
 function TrayRow({ model, selected, onSelect, onOpenFrame }: TrayRowProps) {
+  const { litPins } = useEvidence();
   const ref = useRef<HTMLDivElement>(null);
   useScrollSelectedIntoView(ref, selected);
   const box = (entry: EvidenceEntry) => (
@@ -54,6 +55,7 @@ function TrayRow({ model, selected, onSelect, onOpenFrame }: TrayRowProps) {
               key={m.key}
               measurement={m}
               selected={m.key === selected}
+              lit={litPins.includes(m.key)}
               size="card"
               className="w-[260px] shrink-0"
             />

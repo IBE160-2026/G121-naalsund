@@ -5,8 +5,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AnalysisView, ChatMessage } from "@/shared/api";
-import { EvidenceProvider } from "@/shared/evidence";
+import type { AnalysisView, BasedOnItem, ChatMessage } from "@/shared/api";
+import { EvidenceChip, EvidencePanel, EvidenceProvider, useEvidence } from "@/shared/evidence";
 import { SwingThread } from "@/modules/upload";
 import { RESULT_FIXTURES } from "@/test/fixtures/results";
 
@@ -37,7 +37,14 @@ const MOCK_ANSWER =
   "Film the same swing again after a few sessions of the Chair drill and compare the measurement at [E3]. If the number moves back inside the limit, the drill is working.";
 
 let seq = 0;
-function message(role: "player" | "coach", text: string, at: string): ChatMessage {
+const RULE_TABLE: BasedOnItem = { type: "fact", id: null, key: "rule_table", label: "rule table" };
+
+function message(
+  role: "player" | "coach",
+  text: string,
+  at: string,
+  basedOn: ChatMessage["based_on"] = role === "coach" ? [RULE_TABLE] : [],
+): ChatMessage {
   seq += 1;
   return {
     id: `00000000-0000-4000-8000-${String(seq).padStart(12, "0")}`,
@@ -47,7 +54,7 @@ function message(role: "player" | "coach", text: string, at: string): ChatMessag
     kind: role === "coach" ? "answer" : null,
     refusal_class: null,
     source: role === "coach" ? "mock" : null,
-    based_on: [],
+    based_on: basedOn,
   };
 }
 
@@ -79,7 +86,7 @@ beforeEach(() => {
   config = { mock_mode: true, chat_enabled: true, guide_steps: [] };
   analysisReplies = [];
   analysisFallback = () => json(RESULT);
-  historyReply = () => json({ messages: [] });
+  historyReply = () => json({ suggested_prompts: [], messages: [] });
   postReplies = [];
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/api/config") return json(config);
@@ -122,15 +129,28 @@ function Composed() {
   );
 }
 
+/** The lit pins the chat set in the shared Evidence state (Story 6.6). */
+function LitProbe() {
+  const { litPins } = useEvidence();
+  return <output data-testid="lit-pins">{litPins.join(",")}</output>;
+}
+
 let lastClient: QueryClient;
 
-function renderChat() {
+function renderChat({ evidence = false }: { evidence?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   lastClient = client;
   return render(
     <QueryClientProvider client={client}>
       <EvidenceProvider>
         <Composed />
+        <LitProbe />
+        {evidence ? (
+          <>
+            <EvidenceChip />
+            <EvidencePanel />
+          </>
+        ) : null}
       </EvidenceProvider>
     </QueryClientProvider>,
   );
@@ -224,6 +244,7 @@ describe("CoachChat on a result", () => {
           {
             question: message("player", "How do I know the drill is working?", at),
             answer: message("coach", MOCK_ANSWER, new Date(2026, 11, 7, 9, 6).toISOString()),
+            suggested_prompts: [],
           },
           201,
         ),
@@ -295,7 +316,7 @@ describe("CoachChat on a result", () => {
     const user = userEvent.setup();
     const exchange = (q: string) =>
       json(
-        { question: message("player", q, new Date().toISOString()), answer: message("coach", MOCK_ANSWER, new Date().toISOString()) },
+        { question: message("player", q, new Date().toISOString()), answer: message("coach", MOCK_ANSWER, new Date().toISOString()), suggested_prompts: [] },
         201,
       );
     const second = deferred();
@@ -318,11 +339,11 @@ describe("CoachChat on a result", () => {
     historyReply = () => envelope("internal_error", 500);
     const q = message("player", "Still there?", new Date().toISOString());
     const a = message("coach", MOCK_ANSWER, new Date().toISOString());
-    postReplies = [() => json({ question: q, answer: a }, 201)];
+    postReplies = [() => json({ question: q, answer: a, suggested_prompts: [] }, 201)];
     renderChat();
     const area = await findComposer();
     await within(chat()!).findByText("Couldn't load this. Try again.");
-    historyReply = () => json({ messages: [q, a] });
+    historyReply = () => json({ suggested_prompts: [], messages: [q, a] });
     await user.type(area, "Still there?{Enter}");
     await flush();
     expect(chat()!.querySelectorAll("[data-slot='player-message']")).toHaveLength(1);
@@ -340,13 +361,13 @@ describe("CoachChat on a result", () => {
     await flush();
     await user.type(area, "Once?{Enter}");
     // A history refetch finishes first and already holds the stored pair.
-    historyReply = () => json({ messages: [q, a] });
+    historyReply = () => json({ suggested_prompts: [], messages: [q, a] });
     await act(async () => {
       await lastClient.refetchQueries({ queryKey: ["chat", ID] });
     });
     await flush();
     expect(chat()!.querySelectorAll("[data-slot='coach-message']")).toHaveLength(1);
-    await act(async () => post.resolve(json({ question: q, answer: a }, 201)));
+    await act(async () => post.resolve(json({ question: q, answer: a, suggested_prompts: [] }, 201)));
     await flush();
     expect(chat()!.querySelectorAll("[data-slot='coach-message']")).toHaveLength(1);
     expect(chat()!.querySelectorAll("[data-slot='player-message']")).toHaveLength(1);
@@ -367,6 +388,7 @@ describe("history on reopen", () => {
     await act(async () =>
       history.resolve(
         json({
+          suggested_prompts: [],
           messages: [
             message("player", "First question", first),
             message("coach", "First answer [E3].", first),
@@ -380,7 +402,7 @@ describe("history on reopen", () => {
     expect(chat()!.querySelector("[data-slot='chat-placeholders']")).toBeNull();
     const texts = Array.from(
       chat()!.querySelectorAll("[data-slot='player-message'] .type-player-message, [data-slot='coach-message-body']"),
-    ).map((el) => el.textContent);
+    ).map((el) => el.textContent?.replace(/Based on:.*$/, ""));
     expect(texts).toEqual(["First question", "First answer [3].", "Second question", "Second answer."]);
     const lastMessage = chat()!.querySelectorAll("[data-slot='coach-message']")[1];
     expect(lastMessage.compareDocumentPosition(composer()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -396,7 +418,7 @@ describe("history on reopen", () => {
     await findComposer();
     const failed = await within(chat()!).findByText("Couldn't load this. Try again.");
     expect(failed.closest("[data-slot='load-failed']")).not.toBeNull();
-    historyReply = () => json({ messages: [message("player", "Back again", new Date().toISOString())] });
+    historyReply = () => json({ suggested_prompts: [], messages: [message("player", "Back again", new Date().toISOString())] });
     await user.click(within(chat()!).getByRole("button", { name: "Try again" }));
     expect(await within(chat()!).findByText("Back again")).toBeTruthy();
     expect(chatGets()).toHaveLength(2);
@@ -533,6 +555,9 @@ describe("cut", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(groundingNote()).toBeNull();
     expect(askChip()).toBeNull();
+    expect(document.querySelector("[data-slot='suggested-prompts']")).toBeNull();
+    expect(document.querySelector("[data-slot='based-on']")).toBeNull();
+    expect(screen.getByTestId("lit-pins").textContent).toBe("");
     expect(document.body.textContent).not.toMatch(/Ask the coach/);
   };
 
@@ -607,5 +632,341 @@ describe("Ask the coach", () => {
     expect(link.getAttribute("data-variant")).toBe("secondary");
     await user.click(link);
     expect(document.activeElement).toBe(composer());
+  });
+});
+
+// --------------------------------------------------------------------------- Story 6.6
+
+const PROMPTS = ["How do I know the drill is working?", "What does 'likely cause' mean?", "Can I do this drill in a net?"];
+const ev = (id: string, label: string): BasedOnItem => ({ type: "evidence", id, key: null, label });
+const fact = (key: string, label: string): BasedOnItem => ({ type: "fact", id: null, key, label });
+const ANSWER_BASED_ON = [ev("E3", "hip movement"), ev("E2", "impact frame"), fact("drill", "wall drill")];
+const REFUSAL_BASED_ON = [fact("observation", "unverified observation (confidence: low)"), fact("rule_table", "rule table")];
+
+const promptRow = () => document.querySelector<HTMLElement>("[data-slot='suggested-prompts']");
+const pills = () => Array.from(document.querySelectorAll<HTMLButtonElement>("[data-slot='suggested-prompt']"));
+const footnotes = () => Array.from(chat()!.querySelectorAll<HTMLElement>("[data-slot='based-on']"));
+const litPins = () => screen.getByTestId("lit-pins").textContent;
+
+function stubWidth(width: number) {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((query: string) => ({
+      matches: !query.includes("prefers-reduced-motion") && width >= Number(/(\d+)px/.exec(query)?.[1] ?? 0),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })),
+  );
+}
+
+function exchangeReply(question: string, answer: ChatMessage, prompts: string[]) {
+  return () => json({ question: message("player", question, new Date().toISOString()), answer, suggested_prompts: prompts }, 201);
+}
+
+describe("suggested prompts", () => {
+  it("from 768px: up to three card pills above the composer, in order, in a wrapping row", async () => {
+    historyReply = () => json({ suggested_prompts: PROMPTS, messages: [] });
+    renderChat();
+    const area = await findComposer();
+    await flush();
+    expect(pills().map((p) => p.textContent)).toEqual(PROMPTS);
+    const row = promptRow()!;
+    expect(row.className).toContain("flex-wrap");
+    expect(row.compareDocumentPosition(area) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const pill of pills()) {
+      expect(pill.className).toEqual(expect.stringContaining("bg-card"));
+      for (const c of ["border-hairline", "type-chip", "rounded-full", "min-h-[34px]"]) expect(pill.className).toContain(c);
+      expect(pill.getAttribute("type")).toBe("button");
+    }
+  });
+
+  it("below 768px: only the first prompt, full width with a 44px hit area", async () => {
+    stubWidth(390);
+    historyReply = () => json({ suggested_prompts: PROMPTS, messages: [] });
+    renderChat();
+    await findComposer();
+    await flush();
+    expect(pills().map((p) => p.textContent)).toEqual([PROMPTS[0]]);
+    expect(pills()[0].className).toContain("w-full");
+    expect(pills()[0].className).toContain("min-h-11");
+  });
+
+  it("an empty list shows no row", async () => {
+    renderChat();
+    await findComposer();
+    await flush();
+    expect(promptRow()).toBeNull();
+  });
+
+  it("tapping a prompt sends it through the composer's path; the row hides while pending and is replaced after the answer", async () => {
+    const user = userEvent.setup();
+    historyReply = () => json({ suggested_prompts: PROMPTS, messages: [] });
+    const pending = deferred();
+    postReplies = [pending.reply];
+    renderChat();
+    await findComposer();
+    await flush();
+    await user.click(pills()[0]);
+
+    expect(chatPosts()).toHaveLength(1);
+    expect(postedQuestion(0)).toBe(PROMPTS[0]);
+    expect(within(chat()!).getByText(PROMPTS[0], { selector: "[data-slot='player-message'] *" })).toBeTruthy();
+    expect(chat()!.querySelector("[data-slot='typing-indicator']")).not.toBeNull();
+    expect(composer().readOnly).toBe(true);
+    expect(promptRow()).toBeNull();
+
+    const answer = message("coach", MOCK_ANSWER, new Date().toISOString(), ANSWER_BASED_ON);
+    await act(async () => pending.resolve(await exchangeReply(PROMPTS[0], answer, PROMPTS.slice(1))()));
+    await flush();
+    expect(pills().map((p) => p.textContent)).toEqual(PROMPTS.slice(1));
+    expect(chatGets()).toHaveLength(1);
+  });
+
+  it("the last prompt asked leaves no row", async () => {
+    const user = userEvent.setup();
+    historyReply = () => json({ suggested_prompts: [PROMPTS[2]], messages: [] });
+    postReplies = [exchangeReply(PROMPTS[2], message("coach", "Yes.", new Date().toISOString()), [])];
+    renderChat();
+    await findComposer();
+    await flush();
+    await user.click(pills()[0]);
+    await flush();
+    expect(promptRow()).toBeNull();
+  });
+
+  it("tapping a prompt keeps a typed draft in the composer", async () => {
+    const user = userEvent.setup();
+    historyReply = () => json({ suggested_prompts: PROMPTS, messages: [] });
+    postReplies = [() => new Promise(() => {})];
+    renderChat();
+    const area = await findComposer();
+    await flush();
+    await user.type(area, "My own draft");
+    await user.click(pills()[0]);
+    expect(postedQuestion(0)).toBe(PROMPTS[0]);
+    expect(composer().value).toBe("My own draft");
+  });
+
+  it("a network error puts the prompt back in the composer, like a typed question", async () => {
+    const user = userEvent.setup();
+    historyReply = () => json({ suggested_prompts: PROMPTS, messages: [] });
+    postReplies = [() => new TypeError("Failed to fetch")];
+    renderChat();
+    await findComposer();
+    await flush();
+    await user.click(pills()[1]);
+    await within(chat()!).findByText(/Can't reach AIcoach/);
+    expect(composer().value).toBe(PROMPTS[1]);
+    expect(chat()!.querySelector("[data-slot='player-message']")).toBeNull();
+  });
+
+  it("no prompts after 503 llm_unavailable (composer disabled)", async () => {
+    const user = userEvent.setup();
+    historyReply = () => json({ suggested_prompts: PROMPTS, messages: [] });
+    postReplies = [() => envelope("llm_unavailable", 503)];
+    renderChat();
+    await findComposer();
+    await flush();
+    await user.click(pills()[0]);
+    await screen.findByText("The coach can't answer questions right now. Your result is complete.");
+    expect(promptRow()).toBeNull();
+  });
+
+  it("no prompts while the history loads or failed, before the result, or when chat is cut", async () => {
+    const history = deferred();
+    historyReply = history.reply;
+    const { unmount } = renderChat();
+    await findComposer();
+    expect(promptRow()).toBeNull();
+    await act(async () => history.resolve(envelope("internal_error", 500)));
+    await flush();
+    expect(promptRow()).toBeNull();
+    unmount();
+
+    analysisFallback = () => json(NOT_READY("running"));
+    historyReply = () => json({ suggested_prompts: PROMPTS, messages: [] });
+    const second = renderChat();
+    await screen.findByText("You can ask the coach once the result is ready.");
+    expect(promptRow()).toBeNull();
+    second.unmount();
+
+    config = { mock_mode: true, chat_enabled: false, guide_steps: [] };
+    analysisFallback = () => json(RESULT);
+    renderChat();
+    await screen.findByText("Early extension", { selector: "[data-slot='verdict'] *" });
+    await flush();
+    expect(promptRow()).toBeNull();
+    expect(chatGets()).toHaveLength(1);
+  });
+});
+
+describe("Based on: footnote", () => {
+  it("an answer: mono teal, evidence as [n] citation buttons with the server's label, facts by label", async () => {
+    const at = new Date().toISOString();
+    historyReply = () =>
+      json({
+        suggested_prompts: [],
+        messages: [message("player", "Q", at), message("coach", MOCK_ANSWER, at, [...ANSWER_BASED_ON, ev("E9", "lost item")])],
+      });
+    renderChat();
+    await findComposer();
+    await flush();
+    const [note] = footnotes();
+    expect(note.textContent).toBe("Based on: [3] hip movement · [2] impact frame · wall drill · [9] lost item");
+    expect(note.className).toContain("type-pin");
+    expect(note.className).toContain("text-evidence-teal");
+    expect(note.closest("[data-slot='coach-message']")).not.toBeNull();
+    const buttons = within(note).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["[3]", "[2]"]);
+    expect(buttons[0].getAttribute("aria-label")).toMatch(/^Evidence 3, hip movement toward the ball/);
+    expect(buttons[1].getAttribute("aria-label")).toMatch(/^Evidence 2, impact frame/);
+    // Not raised in the footnote (the answer's inline citation is).
+    expect(buttons[0].className).not.toContain("-top-[7px]");
+    const inline = within(chat()!.querySelector<HTMLElement>("[data-slot='coach-message-body']")!).getAllByRole("button")[0];
+    expect(inline.className).toContain("-top-[7px]");
+  });
+
+  it("a refusal lists what was checked", async () => {
+    const at = new Date().toISOString();
+    const refusal = { ...message("coach", "I have no drill I can stand behind. A coach can check it in person.", at, REFUSAL_BASED_ON), kind: "refusal" as const, refusal_class: "not_measured" as const };
+    historyReply = () => json({ suggested_prompts: [], messages: [message("player", "Drill for the hip movement?", at), refusal] });
+    renderChat();
+    await findComposer();
+    await flush();
+    expect(footnotes().map((n) => n.textContent)).toEqual(["Based on: unverified observation (confidence: low) · rule table"]);
+  });
+
+  it("a coach message with an empty based_on is not shown", async () => {
+    const at = new Date().toISOString();
+    historyReply = () =>
+      json({ suggested_prompts: [], messages: [message("player", "Q", at), message("coach", "No footnote here.", at, [])] });
+    renderChat();
+    await findComposer();
+    await flush();
+    expect(within(chat()!).getByText("Q")).toBeTruthy();
+    expect(chat()!.querySelector("[data-slot='coach-message']")).toBeNull();
+    expect(chat()!.textContent).not.toContain("No footnote here.");
+  });
+
+  it("activating a footnote citation opens the drawer at the item, highlighted", async () => {
+    const user = userEvent.setup();
+    const at = new Date().toISOString();
+    historyReply = () =>
+      json({ suggested_prompts: [], messages: [message("player", "Q", at), message("coach", "Look here.", at, [ev("E2", "impact frame")])] });
+    renderChat({ evidence: true });
+    await findComposer();
+    await flush();
+    await user.click(within(footnotes()[0]).getByRole("button"));
+    const drawer = await screen.findByRole("dialog");
+    const item = drawer.querySelector<HTMLElement>("[data-entry='E2']")!;
+    expect(item.getAttribute("aria-current")).toBe("true");
+    expect(litPins()).toBe("E2");
+  });
+});
+
+describe("lit pins", () => {
+  it.each([
+    ["panel", 1344],
+    ["drawer", 1000],
+    ["tray", 390],
+  ] as const)("the latest coach message's inline and based_on evidence are lit in the %s", async (where, width) => {
+    stubWidth(width);
+    const user = userEvent.setup();
+    const at = new Date().toISOString();
+    historyReply = () =>
+      json({
+        suggested_prompts: [],
+        messages: [message("player", "Q", at), message("coach", MOCK_ANSWER, at, [ev("E2", "impact frame"), ev("E3", "hip movement")])],
+      });
+    renderChat({ evidence: true });
+    await findComposer();
+    await flush();
+    // Inline [E3] first, then based_on's E2 (E3 once).
+    expect(litPins()).toBe("E3,E2");
+    let root: HTMLElement;
+    if (where === "panel") {
+      root = document.querySelector<HTMLElement>("aside[data-slot='evidence']")!;
+    } else {
+      await user.click(document.querySelector<HTMLElement>("[data-slot='evidence-chip']")!);
+      root = await screen.findByRole("dialog");
+    }
+    expect(root.querySelector("[data-entry='E2'][data-lit]")).not.toBeNull();
+    expect(root.querySelector("[data-slot='measurement-card'][data-entry='E3'][data-lit]")).not.toBeNull();
+    expect(root.querySelector("[data-entry='E1'][data-lit]")).toBeNull();
+    // Lit, not selected: nothing is aria-current.
+    expect(root.querySelector("[aria-current='true']")).toBeNull();
+  });
+
+  it("the next answer replaces them; a coach message citing nothing unlights all", async () => {
+    const user = userEvent.setup();
+    const at = new Date().toISOString();
+    historyReply = () =>
+      json({ suggested_prompts: PROMPTS, messages: [message("player", "Q", at), message("coach", "See [E3].", at, [ev("E3", "hip movement")])] });
+    postReplies = [
+      exchangeReply("Again?", message("coach", "Frame [E2].", at, [ev("E2", "impact frame")]), PROMPTS),
+      exchangeReply("Pain?", message("coach", "Generic guidance.", at, [fact("rule_table", "rule table")]), PROMPTS),
+    ];
+    renderChat();
+    await findComposer();
+    await flush();
+    expect(litPins()).toBe("E3");
+    await user.type(composer(), "Again?{Enter}");
+    await flush();
+    expect(litPins()).toBe("E2");
+    await user.type(composer(), "Pain?{Enter}");
+    await flush();
+    expect(litPins()).toBe("");
+  });
+
+  it("a newest coach message that is not shown (empty based_on) leaves nothing lit", async () => {
+    const at = new Date().toISOString();
+    historyReply = () =>
+      json({
+        suggested_prompts: [],
+        messages: [
+          message("player", "Q1", at),
+          message("coach", "See [E3].", at, [ev("E3", "hip movement")]),
+          message("player", "Q2", at),
+          message("coach", "Hidden [E2].", at, []),
+        ],
+      });
+    renderChat();
+    await findComposer();
+    await flush();
+    expect(chat()!.querySelectorAll("[data-slot='coach-message']")).toHaveLength(1);
+    expect(litPins()).toBe("");
+  });
+
+  it("lit again on reopen, and cleared when the chat goes away", async () => {
+    const at = new Date().toISOString();
+    historyReply = () =>
+      json({ suggested_prompts: [], messages: [message("player", "Q", at), message("coach", "See [E3].", at, [ev("E3", "hip movement")])] });
+    const first = renderChat();
+    await findComposer();
+    await flush();
+    expect(litPins()).toBe("E3");
+    first.unmount();
+    renderChat();
+    await findComposer();
+    await flush();
+    expect(litPins()).toBe("E3");
+  });
+
+  it("mid-session feature_disabled clears the lit pins and the footnotes", async () => {
+    const user = userEvent.setup();
+    const at = new Date().toISOString();
+    historyReply = () =>
+      json({ suggested_prompts: PROMPTS, messages: [message("player", "Q", at), message("coach", "See [E3].", at, [ev("E3", "hip movement")])] });
+    postReplies = [() => envelope("feature_disabled", 404)];
+    renderChat();
+    await findComposer();
+    await flush();
+    expect(litPins()).toBe("E3");
+    await user.click(pills()[0]);
+    await flush();
+    expect(chat()).toBeNull();
+    expect(promptRow()).toBeNull();
+    expect(litPins()).toBe("");
   });
 });

@@ -461,19 +461,24 @@ export interface components {
         };
         /**
          * ChatExchangeOut
-         * @description One question and its answer, as stored.
+         * @description One question and its answer, as stored, and the suggested prompts left after it (Story 6.6).
          */
         ChatExchangeOut: {
             answer: components["schemas"]["ChatMessageOut"];
             question: components["schemas"]["ChatMessageOut"];
+            /** Suggested Prompts */
+            suggested_prompts: string[];
         };
         /**
          * ChatHistoryOut
-         * @description The chat on one analysis, oldest first.
+         * @description The chat on one analysis, oldest first, and the suggested prompts for its result type that the player
+         *     has not asked yet (Story 6.6).
          */
         ChatHistoryOut: {
             /** Messages */
             messages: components["schemas"]["ChatMessageOut"][];
+            /** Suggested Prompts */
+            suggested_prompts: string[];
         };
         /**
          * ChatMessageOut

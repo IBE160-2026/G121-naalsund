@@ -493,3 +493,16 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Story 6.6: an Evidence entry the latest coach answer cites pulses once when it lights: its teal
+   outline closes in from 8px out to where it rests (never infinite, no shadow). Used only as
+   `motion-safe:animate-lit-pulse`, so reduced motion has no pulse at all. */
+@keyframes lit-pulse {
+  from {
+    outline-offset: 8px;
+  }
+}
+
+@utility animate-lit-pulse {
+  animation: lit-pulse 700ms ease-out 1;
+}

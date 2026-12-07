@@ -361,7 +361,11 @@ def test_chat_operations_are_in_the_contract() -> None:
     components = schema["components"]["schemas"]
     assert set(components["ChatQuestionIn"]["properties"]) == {"question"}
     assert components["ChatHistoryOut"]["properties"]["messages"]["items"]["$ref"] == "#/components/schemas/ChatMessageOut"
-    assert set(components["ChatExchangeOut"]["required"]) == {"question", "answer"}
+    assert set(components["ChatExchangeOut"]["required"]) == {"question", "answer", "suggested_prompts"}
+    assert set(components["ChatHistoryOut"]["required"]) == {"messages", "suggested_prompts"}
+    for name in ("ChatHistoryOut", "ChatExchangeOut"):
+        prompts = components[name]["properties"]["suggested_prompts"]
+        assert prompts["type"] == "array" and prompts["items"] == {"type": "string"}, name
     message = components["ChatMessageOut"]
     assert set(message["required"]) == {
         "id", "role", "text", "kind", "refusal_class", "source", "based_on", "created_at",

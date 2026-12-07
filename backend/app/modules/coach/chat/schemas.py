@@ -48,13 +48,16 @@ class ChatMessageOut(_Model):
 
 
 class ChatExchangeOut(_Model):
-    """One question and its answer, as stored."""
+    """One question and its answer, as stored, and the suggested prompts left after it (Story 6.6)."""
 
     question: ChatMessageOut
     answer: ChatMessageOut
+    suggested_prompts: list[str]
 
 
 class ChatHistoryOut(_Model):
-    """The chat on one analysis, oldest first."""
+    """The chat on one analysis, oldest first, and the suggested prompts for its result type that the player
+    has not asked yet (Story 6.6)."""
 
     messages: list[ChatMessageOut]
+    suggested_prompts: list[str]

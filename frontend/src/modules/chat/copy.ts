@@ -13,4 +13,8 @@ export const CHAT_COPY = {
   retry: "Try again",
   /** The accessible name of the chat section. */
   chatLabel: "Chat with the coach",
+  /** The footnote under every coach message (Story 6.6); its items come from the API. */
+  basedOn: "Based on:",
+  /** The accessible name of the suggested prompts row (the prompts themselves come from the API). */
+  promptsLabel: "Suggested questions",
 } as const;

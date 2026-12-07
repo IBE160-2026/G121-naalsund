@@ -71,8 +71,8 @@ export function useChatHistory(analysisId: string) {
 
 /**
  * `POST /api/analyses/{id}/chat` with one question. The stored question and answer are appended to
- * the cached history (or the history is refetched when none is cached); `feature_disabled` sets
- * the cut flag.
+ * the cached history and its suggested prompts replaced by the exchange's (or the history is
+ * refetched when none is cached); `feature_disabled` sets the cut flag.
  */
 export function useAskCoach(analysisId: string) {
   const queryClient = useQueryClient();
@@ -96,7 +96,8 @@ export function useAskCoach(analysisId: string) {
         // A refetch that finished first may already hold the stored pair: never show it twice.
         const have = new Set(base.messages.map((m) => m.id));
         const added = [exchange.question, exchange.answer].filter((m) => !have.has(m.id));
-        return { ...base, messages: [...base.messages, ...added] };
+        // The prompts left after this question (Story 6.6) replace the row.
+        return { ...base, messages: [...base.messages, ...added], suggested_prompts: exchange.suggested_prompts };
       });
     },
     onError: (error) => {

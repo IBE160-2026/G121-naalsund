@@ -21,5 +21,8 @@
   {"input": "°", "citations": [], "words": 0},
   {"input": "%", "citations": [], "words": 0},
   {"input": "Hips moved 7 % and 12 ° [E3]", "citations": ["E3"], "words": 5},
-  {"input": "word[E3]word", "citations": ["E3"], "words": 2}
+  {"input": "word[E3]word", "citations": ["E3"], "words": 2},
+  {"input": "Film the same swing again after a few sessions of the Wall drill and compare the measurement at [E3]. If the number moves back inside the limit, the drill is working. How it feels alone can fool you.", "citations": ["E3"], "words": 37},
+  {"input": "It is the most common reason for this fault, not something I measured. I measured the movement itself, shown at [E3]. A coach can check the cause in person.", "citations": ["E3"], "words": 28},
+  {"input": "Verified fault: Early extension. I measured 14% of body height [E3], seen at impact [E2]. Practise the Wall drill.", "citations": ["E3", "E2"], "words": 17}
 ]

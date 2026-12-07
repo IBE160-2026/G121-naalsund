@@ -20,7 +20,7 @@ import logging
 from typing import Any
 from uuid import UUID
 
-from aicoach_engine import AnalysisResult
+from aicoach_engine import AnalysisResult, RuleTable
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,7 +35,14 @@ from app.modules.coach.llm import CoachLLM, get_coach_llm
 from app.modules.coach.models import ChatMessage
 from app.modules.swings import service as swings_service
 
-__all__ = ["MAX_QUESTION_CHARS", "get_chat_llm", "get_history", "post_question", "resolve_based_on"]
+__all__ = [
+    "MAX_QUESTION_CHARS",
+    "get_chat_llm",
+    "get_history",
+    "post_question",
+    "resolve_based_on",
+    "suggested_prompts",
+]
 
 log = logging.getLogger("app.coach.chat")
 
@@ -79,6 +86,24 @@ def resolve_based_on(items: list[dict[str, Any]], result: AnalysisResult) -> lis
     return out
 
 
+def _normal(text: str) -> str:
+    """The mock classifier's comparison form (any case, hyphen = space, whitespace collapsed)."""
+    return " ".join(text.replace("-", " ").casefold().split())
+
+
+def suggested_prompts(result: AnalysisResult, rules: RuleTable, asked: list[str]) -> list[str]:
+    """The `rules.yaml` prompts for the result type (no-fault or verified fault), in file order, minus
+    every prompt equal (normalised) to a question the player has already asked (Story 6.6)."""
+    prompts = rules.coach.suggested_prompts
+    listed = prompts.no_fault if result.main_finding == "no_fault" else prompts.verified_fault
+    done = {_normal(text) for text in asked}
+    return [prompt for prompt in listed if _normal(prompt) not in done]
+
+
+def _asked(rows: list[ChatMessage]) -> list[str]:
+    return [row.text for row in rows if row.role == "player"]
+
+
 def _message_out(row: ChatMessage, result: AnalysisResult) -> ChatMessageOut:
     return ChatMessageOut(
         id=row.id,
@@ -107,7 +132,10 @@ async def _chat_result(session: AsyncSession, *, user_id: UUID, analysis_id: UUI
 async def get_history(session: AsyncSession, *, user_id: UUID, analysis_id: UUID) -> ChatHistoryOut:
     result = await _chat_result(session, user_id=user_id, analysis_id=analysis_id)
     rows = await repo.list_messages(session, user_id=user_id, analysis_id=analysis_id)
-    return ChatHistoryOut(messages=[_message_out(row, result) for row in rows])
+    return ChatHistoryOut(
+        messages=[_message_out(row, result) for row in rows],
+        suggested_prompts=suggested_prompts(result, get_rule_table(), _asked(rows)),
+    )
 
 
 async def post_question(
@@ -118,6 +146,7 @@ async def post_question(
         raise ApiError(422, ErrorCode.QUESTION_INVALID, MESSAGES[ErrorCode.QUESTION_INVALID])
     rows = await repo.list_messages(session, user_id=user_id, analysis_id=analysis_id)
     history = [ChatTurn(role=row.role, text=row.text) for row in rows]  # type: ignore[arg-type]
+    asked = _asked(rows)
     # End the read transaction: none is held while the model answers.
     await session.commit()
 
@@ -147,4 +176,8 @@ async def post_question(
         log.info("event=chat_stored analysis_id=%s messages=0 outcome=analysis_gone", analysis_id)
         raise not_found() from exc
     log.info("event=chat_stored analysis_id=%s messages=2", analysis_id)
-    return ChatExchangeOut(question=_message_out(player, result), answer=_message_out(coach, result))
+    return ChatExchangeOut(
+        question=_message_out(player, result),
+        answer=_message_out(coach, result),
+        suggested_prompts=suggested_prompts(result, rules, [*asked, question]),
+    )

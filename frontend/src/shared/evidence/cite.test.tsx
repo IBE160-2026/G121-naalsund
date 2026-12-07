@@ -15,6 +15,7 @@ import {
   type EvidenceModel,
   EvidencePanel,
   EvidenceProvider,
+  InlineCitation,
   useEvidence,
   useRegisterEvidence,
 } from ".";
@@ -551,5 +552,146 @@ describe("page unmount", () => {
       ),
     );
     expect(screen.getByTestId("probe").textContent).toBe("-|");
+  });
+});
+
+// --------------------------------------------------------------------------- Story 6.6: lit entries
+
+function LightOnMount({ keys }: { keys: readonly string[] }) {
+  const { model, setLitPins } = useEvidence();
+  const ready = model !== null;
+  useEffect(() => {
+    if (ready) setLitPins(keys);
+  }, [ready, keys, setLitPins]);
+  return null;
+}
+
+const LIT_KEYS = ["E2", "E3"] as const;
+
+function renderLit() {
+  return render(
+    <EvidenceProvider>
+      <Register model={MODEL} />
+      <EvidenceChip />
+      <LightOnMount keys={LIT_KEYS} />
+      <EvidencePanel />
+    </EvidenceProvider>,
+  );
+}
+
+const PULSE = "motion-safe:animate-lit-pulse";
+
+describe("lit entries in the Evidence panel, drawer and tray (Story 6.6)", () => {
+  it.each([
+    ["panel", 1344],
+    ["drawer", 1000],
+    ["tray", 390],
+  ] as const)("%s: the lit frame and measurement carry data-lit, a teal outline and one pulse; others not", async (where, w) => {
+    stubMedia(w);
+    const user = userEvent.setup();
+    renderLit();
+    let root: HTMLElement;
+    if (where === "panel") {
+      root = aside();
+    } else {
+      await user.click(document.querySelector<HTMLElement>("[data-slot='evidence-chip']")!);
+      root = await screen.findByRole("dialog");
+    }
+    const frame = root.querySelector<HTMLElement>("[data-slot='evidence-entry'][data-entry='E2']")!;
+    const card = root.querySelector<HTMLElement>("[data-slot='measurement-card'][data-entry='E3']")!;
+    // The pulse moves the teal outline: on the card itself, on the frame's image box.
+    expect(classesOf(card)).toContain(PULSE);
+    expect(frame.querySelector(`[class*="animate-lit-pulse"]`)).not.toBeNull();
+    for (const el of [frame, card]) {
+      expect(el.getAttribute("data-lit")).toBe("true");
+      // Lit is not selected.
+      expect(el.getAttribute("aria-current")).toBeNull();
+    }
+    expect(classesOf(card)).toContain("outline-evidence-teal");
+    expect(frame.querySelector("[class*='outline-evidence-teal']")).not.toBeNull();
+    const unlit = root.querySelector<HTMLElement>("[data-slot='evidence-entry'][data-entry='E1']")!;
+    expect(unlit.hasAttribute("data-lit")).toBe(false);
+    expect(classesOf(unlit)).not.toContain(PULSE);
+    expect(unlit.querySelector("[class*='outline-evidence-teal']")).toBeNull();
+  });
+
+  it("a lit row in 'n more measurements' is lit too", async () => {
+    const user = userEvent.setup();
+    render(
+      <EvidenceProvider>
+        <Register model={MODEL} />
+        <LightOnMount keys={["E4"]} />
+        <EvidencePanel />
+      </EvidenceProvider>,
+    );
+    await user.click(within(aside()).getByRole("button", { name: /more measurements/ }));
+    const row = aside().querySelector<HTMLElement>("[data-slot='more-measurement'][data-entry='E4']")!;
+    expect(row.getAttribute("data-lit")).toBe("true");
+    expect(classesOf(row)).toEqual(expect.arrayContaining(["bg-evidence-tint", "outline-evidence-teal", PULSE]));
+    const other = aside().querySelector<HTMLElement>("[data-slot='more-measurement'][data-entry='E5']")!;
+    expect(other.hasAttribute("data-lit")).toBe(false);
+  });
+
+  it.each([
+    ["panel", 1344],
+    ["tray", 390],
+  ] as const)("no pulse under prefers-reduced-motion: reduce (%s), still lit", async (where, w) => {
+    stubMedia(w, true);
+    const user = userEvent.setup();
+    renderLit();
+    let root: HTMLElement;
+    if (where === "panel") {
+      root = aside();
+    } else {
+      await user.click(document.querySelector<HTMLElement>("[data-slot='evidence-chip']")!);
+      root = await screen.findByRole("dialog");
+    }
+    const lit = Array.from(root.querySelectorAll<HTMLElement>("[data-lit]"));
+    expect(lit.length).toBeGreaterThanOrEqual(2);
+    for (const el of lit) {
+      expect(classesOf(el).some((c) => /animate|pulse/.test(c))).toBe(false);
+      expect(el.querySelector(`[class*="animate"]`)).toBeNull();
+    }
+  });
+
+  it.each([false, true])("a lit dashed-box entry (no frame, or its image failed) is lit; reduced motion %s", (reduce) => {
+    stubMedia(1344, reduce);
+    const { entries, count, subtitle, targets } = MODEL;
+    const model: EvidenceModel = { entries, count, subtitle, targets };
+    render(
+      <EvidenceProvider>
+        <Register model={model} />
+        <LightOnMount keys={LIT_KEYS} />
+        <EvidencePanel />
+      </EvidenceProvider>,
+    );
+    // E2's image fails: it falls back to the dashed box.
+    fireEvent.error(aside().querySelector("[data-entry='E2'] img")!);
+    for (const key of LIT_KEYS) {
+      const box = aside().querySelector<HTMLElement>(`[data-slot='evidence-entry'][data-entry='${key}']`)!;
+      expect(box.hasAttribute("data-frame")).toBe(false);
+      expect(box.getAttribute("data-lit")).toBe("true");
+      expect(classesOf(box)).toEqual(expect.arrayContaining(["bg-evidence-tint", "outline-evidence-teal"]));
+      if (reduce) expect(classesOf(box).some((c) => /animate|pulse/.test(c))).toBe(false);
+      else expect(classesOf(box)).toContain(PULSE);
+    }
+    const unlit = aside().querySelector<HTMLElement>("[data-slot='evidence-entry'][data-entry='E4']")!;
+    expect(unlit.hasAttribute("data-lit")).toBe(false);
+    expect(classesOf(unlit)).not.toContain("bg-evidence-tint");
+  });
+
+  it("InlineCitation raised={false} is not raised", () => {
+    render(
+      <EvidenceProvider>
+        <Register model={MODEL} />
+        <p data-testid="foot">
+          <InlineCitation evidenceKey="E3" raw="[3]" raised={false} />
+        </p>
+      </EvidenceProvider>,
+    );
+    const button = within(screen.getByTestId("foot")).getByRole("button");
+    expect(button.textContent).toBe("[3]");
+    expect(classesOf(button)).not.toContain("-top-[7px]");
+    expect(classesOf(button)).toContain("text-evidence-teal");
   });
 });

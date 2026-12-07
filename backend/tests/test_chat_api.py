@@ -32,6 +32,12 @@ from tests.test_library_list import _add, _fault, _no_fault, _rejection, _user_i
 ON_TOPIC = "Why does it feel like I'm staying down when I'm not?"
 PAIN = "My lower back hurts after the wall drill. What should I do?"
 OBSERVATION_DRILL = "Can you give me a drill for the hip movement?"
+VERIFIED_PROMPTS = [
+    "How do I know the drill is working?",
+    "What does 'likely cause' mean?",
+    "Can I do this drill in a net?",
+]
+NO_FAULT_PROMPTS = ["What did you check in my swing?"]
 
 
 @pytest.fixture(autouse=True)
@@ -90,7 +96,7 @@ async def test_ask_in_mock_mode_stores_and_returns_both_messages(player_client: 
 
     assert response.status_code == 201, response.text
     body = response.json()
-    assert set(body) == {"question", "answer"}
+    assert set(body) == {"question", "answer", "suggested_prompts"}
     question, answer = body["question"], body["answer"]
     assert question["role"] == "player" and question["text"] == ON_TOPIC
     assert (question["kind"], question["refusal_class"], question["source"], question["based_on"]) == (None, None, None, [])
@@ -159,7 +165,7 @@ async def test_a_new_result_has_no_messages(player_client: PlayerClient) -> None
     _, aid = await _add(_user_id(client), result=_no_fault())
     response = await client.get(_url(aid))
     assert response.status_code == 200
-    assert response.json() == {"messages": []}
+    assert response.json() == {"messages": [], "suggested_prompts": NO_FAULT_PROMPTS}
 
 
 async def test_a_no_fault_result_can_be_asked(player_client: PlayerClient) -> None:
@@ -384,3 +390,71 @@ async def test_deleting_the_analysis_deletes_its_chat(player_client: PlayerClien
     assert (await client.delete(f"/api/analyses/{aid}", headers=CSRF)).status_code == 204
 
     assert await _rows(aid) == 0
+
+
+# --- Suggested prompts (Story 6.6) ---------------------------------------------------------------
+
+
+async def _prompts(client: AsyncClient, analysis_id: UUID) -> list[str]:
+    response = await client.get(_url(analysis_id))
+    assert response.status_code == 200, response.text
+    prompts: list[str] = response.json()["suggested_prompts"]
+    return prompts
+
+
+async def test_suggested_prompts_follow_the_result_type(player_client: PlayerClient) -> None:
+    client = await player_client()
+    _, fault_id = await _add(_user_id(client), result=_fault())
+    _, no_fault_id = await _add(_user_id(client), result=_no_fault())
+
+    assert await _prompts(client, fault_id) == VERIFIED_PROMPTS
+    assert await _prompts(client, no_fault_id) == NO_FAULT_PROMPTS
+    rules = get_rule_table().coach.suggested_prompts
+    assert (rules.verified_fault, rules.no_fault) == (VERIFIED_PROMPTS, NO_FAULT_PROMPTS)
+
+
+async def test_an_asked_prompt_is_left_out_of_post_and_get(player_client: PlayerClient) -> None:
+    client = await player_client()
+    _, aid = await _add(_user_id(client), result=_fault())
+
+    response = await _ask(client, aid, VERIFIED_PROMPTS[1])
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["answer"]["kind"] == "answer"
+    assert body["suggested_prompts"] == [VERIFIED_PROMPTS[0], VERIFIED_PROMPTS[2]]
+    assert await _prompts(client, aid) == [VERIFIED_PROMPTS[0], VERIFIED_PROMPTS[2]]
+
+
+async def test_another_question_keeps_every_prompt(player_client: PlayerClient) -> None:
+    client = await player_client()
+    _, aid = await _add(_user_id(client), result=_fault())
+    assert (await _ask(client, aid, ON_TOPIC)).json()["suggested_prompts"] == VERIFIED_PROMPTS
+    assert await _prompts(client, aid) == VERIFIED_PROMPTS
+
+
+async def test_asking_every_prompt_leaves_none(player_client: PlayerClient) -> None:
+    client = await player_client()
+    _, aid = await _add(_user_id(client), result=_fault())
+    last: list[str] | None = None
+    for prompt in VERIFIED_PROMPTS:
+        last = (await _ask(client, aid, prompt)).json()["suggested_prompts"]
+    assert last == []
+    assert await _prompts(client, aid) == []
+
+    _, no_fault_id = await _add(_user_id(client), result=_no_fault())
+    assert (await _ask(client, no_fault_id, NO_FAULT_PROMPTS[0])).json()["suggested_prompts"] == []
+    assert await _prompts(client, no_fault_id) == []
+
+
+async def test_a_prompt_in_other_case_and_spacing_counts_as_asked(player_client: PlayerClient) -> None:
+    client = await player_client()
+    _, aid = await _add(_user_id(client), result=_no_fault())
+    response = await _ask(client, aid, "  what did you   CHECK in my swing?\n")
+    assert response.status_code == 201, response.text
+    assert response.json()["suggested_prompts"] == []
+    assert await _prompts(client, aid) == []
+
+    _, fault_id = await _add(_user_id(client), result=_fault())
+    body = (await _ask(client, fault_id, "can i do this drill in a NET?")).json()
+    assert body["suggested_prompts"] == VERIFIED_PROMPTS[:2]

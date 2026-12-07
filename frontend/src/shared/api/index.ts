@@ -17,6 +17,7 @@ export type AnalysisListOut = components["schemas"]["AnalysisListOut"];
 export type AnalysisListRow = components["schemas"]["AnalysisListRow"];
 export type AnalysisResult = components["schemas"]["AnalysisResult"];
 export type AnalysisView = components["schemas"]["AnalysisView"];
+export type BasedOnItem = components["schemas"]["BasedOnItem"];
 export type ChatExchange = components["schemas"]["ChatExchangeOut"];
 export type ChatHistory = components["schemas"]["ChatHistoryOut"];
 export type ChatMessage = components["schemas"]["ChatMessageOut"];

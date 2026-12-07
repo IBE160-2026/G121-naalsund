@@ -25,7 +25,7 @@ beforeEach(() => {
   fetchMock = vi.fn(async (url: string) => {
     if (url === "/api/config") return json({ mock_mode: true, chat_enabled: chatEnabled, guide_steps: [] });
     if (url === `/api/analyses/${ID}`) return json({ ...RESULT_FIXTURES.earlyExtension, id: ID });
-    if (url === `/api/analyses/${ID}/chat`) return json({ messages: [] });
+    if (url === `/api/analyses/${ID}/chat`) return json({ messages: [], suggested_prompts: [] });
     throw new Error(`unexpected ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);

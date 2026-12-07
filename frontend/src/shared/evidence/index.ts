@@ -43,4 +43,12 @@ export {
 } from "./model";
 export { rulerGeometry, rulerPos, type RulerGeometry } from "./ruler";
 export { ThresholdRuler } from "./ThresholdRuler";
-export { MD_QUERY, REDUCED_MOTION_QUERY, WIDE_QUERY, useEvidenceViewport, useMedia } from "./useMedia";
+export {
+  LIT_PULSE,
+  MD_QUERY,
+  REDUCED_MOTION_QUERY,
+  WIDE_QUERY,
+  useEvidenceViewport,
+  useLitPulse,
+  useMedia,
+} from "./useMedia";
