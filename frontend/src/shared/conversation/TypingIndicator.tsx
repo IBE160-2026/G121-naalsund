@@ -4,8 +4,8 @@ import { CoachMark } from "@/shared/layout";
 import { CONVERSATION_COPY as COPY } from "./copy";
 
 type TypingIndicatorProps = {
-  /** The italic line next to the dots. */
-  label?: string;
+  /** The italic line next to the dots; `null` shows the mark and the dots only (the chat, Story 6.5). */
+  label?: string | null;
   className?: string;
 };
 
@@ -26,7 +26,7 @@ export function TypingIndicator({ label = COPY.typing, className }: TypingIndica
         <span className="size-1.5 rounded-full bg-ink-2 opacity-60" />
         <span className="size-1.5 rounded-full bg-ink-2 opacity-30" />
       </span>
-      <span className="type-coach-body text-ink-2 italic">{label}</span>
+      {label !== null ? <span className="type-coach-body text-ink-2 italic">{label}</span> : null}
     </div>
   );
 }

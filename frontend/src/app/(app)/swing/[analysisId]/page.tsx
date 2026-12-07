@@ -1,9 +1,10 @@
-// `/swing/{analysisId}`: one swing's thread (Story 3.5), behind sign-in inside the app shell. A
-// malformed ID is the not-found view before any fetch (the backend would answer 422).
+// `/swing/{analysisId}`: one swing's thread (Story 3.5) with the coach chat (Story 6.5), behind
+// sign-in inside the app shell. A malformed ID is the not-found view before any fetch (the backend
+// would answer 422).
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { SwingThread } from "@/modules/upload";
+import { SwingWithChat } from "./SwingWithChat";
 
 type Params = { params: Promise<{ analysisId: string }> };
 
@@ -17,5 +18,5 @@ export const instant = false;
 export default async function SwingRoute({ params }: Params) {
   const { analysisId } = await params;
   if (!UUID.test(analysisId)) notFound();
-  return <SwingThread analysisId={analysisId.toLowerCase()} />;
+  return <SwingWithChat analysisId={analysisId.toLowerCase()} />;
 }

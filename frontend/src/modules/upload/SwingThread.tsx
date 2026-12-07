@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 
 import { ApiError, type AnalysisView, isSignedOutError } from "@/shared/api";
 import {
@@ -112,8 +112,21 @@ function headerMeta(view: AnalysisView | undefined): string | undefined {
  * `rejection` (Story 3.8) the request and echo fold into a collapsed system line and the outcome
  * follows the step log. A `failed` analysis (Story 3.9) keeps the exchange unfolded ("analysed in
  * n s" would contradict "Nothing was analysed") and ends in the failed outcome with "Try again".
+ *
+ * The coach chat (Story 6.5) comes from the route layer through `renderChat` (this slice never
+ * imports the chat slice): on a result it fills the result view's chat slot; while queued, running or
+ * failed it ends the thread; never on a rejection. `askCoachTarget` (the composer's id, set only
+ * while chat is on) adds the "Ask the coach" chip and the no-fault "Ask the coach about this".
  */
-export function SwingThread({ analysisId }: { analysisId: string }) {
+type SwingThreadProps = {
+  analysisId: string;
+  /** The coach chat for the analysis' status (the route layer composes it). */
+  renderChat?: (status: AnalysisView["status"]) => ReactNode;
+  /** The composer's id while chat is on. */
+  askCoachTarget?: string;
+};
+
+export function SwingThread({ analysisId, renderChat, askCoachTarget }: SwingThreadProps) {
   const query = useAnalysis(analysisId);
   const view = query.data;
   const announcement = useAnnouncement(view, query.isFetchedAfterMount);
@@ -182,7 +195,12 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
           <RejectionOutcome reasons={view.result?.reasons ?? []} time={clockTime(finishedAt)} />
         ) : null}
         {outcome === "result" && view.result !== null ? (
-          <ResultView result={view.result} time={clockTime(finishedAt)} />
+          <ResultView
+            result={view.result}
+            time={clockTime(finishedAt)}
+            chat={renderChat?.("result")}
+            askCoachTarget={askCoachTarget}
+          />
         ) : null}
         {view.status === "failed" ? (
           <FailedOutcome
@@ -205,6 +223,7 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
             <LoadFailed onRetry={retry} />
           )
         ) : null}
+        {active || view.status === "failed" ? renderChat?.(view.status) : null}
       </div>
     );
   } else if (outdated) {
@@ -236,7 +255,7 @@ export function SwingThread({ analysisId }: { analysisId: string }) {
         }
       />
       {view !== undefined && outcomeOf(view) === "result" && view.result !== null ? (
-        <JumpChips result={view.result} />
+        <JumpChips result={view.result} askCoachTarget={askCoachTarget} />
       ) : null}
       {body}
       <PoliteAnnouncer message={announcement} />

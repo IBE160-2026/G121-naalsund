@@ -117,14 +117,16 @@ function TopBarProbe() {
   return <p data-testid="top-bar">{header ? `${header.title}|${header.meta ?? ""}` : ""}</p>;
 }
 
-function renderThread(retry: number | false = false, cached?: AnalysisView) {
+type SlotProps = Pick<Parameters<typeof SwingThread>[0], "renderChat" | "askCoachTarget">;
+
+function renderThread(retry: number | false = false, cached?: AnalysisView, slot: SlotProps = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry, retryDelay: 0 } } });
   if (cached) client.setQueryData(queryKeys.analysis(ID), cached);
   return render(
     <QueryClientProvider client={client}>
       <ShellHeaderProvider>
         <TopBarProbe />
-        <SwingThread analysisId={ID} />
+        <SwingThread analysisId={ID} {...slot} />
       </ShellHeaderProvider>
     </QueryClientProvider>,
   );
@@ -1436,5 +1438,71 @@ describe("SwingThread in the app shell by width (Story 4.11)", () => {
     expect(container.querySelector("[data-slot='top-bar']")!.className).toContain("lg:hidden");
     expect(container.querySelector("[data-slot='rail']")!.className).toContain("lg:block");
     expect(container.querySelector("[data-slot='thread']")!.className).toContain("max-w-thread-width");
+  });
+});
+
+describe("SwingThread chat slot (Story 6.5)", () => {
+  const renderChat = vi.fn((status: AnalysisView["status"]) => <section data-slot="slot-chat" data-status={status} />);
+  const slot = () => document.querySelector<HTMLElement>("[data-slot='slot-chat']");
+  const body = () => document.querySelector<HTMLElement>("[data-slot='swing-thread']")!;
+
+  beforeEach(() => renderChat.mockClear());
+
+  it.each([
+    ["queued", QUEUED],
+    ["running", POSE_DONE],
+    ["failed", view({ status: "failed", started_at: STARTED, finished_at: FINISHED })],
+  ] as const)("%s: the chat ends the thread body", async (status, fixture) => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(fixture);
+    renderThread(false, undefined, { renderChat });
+    await tick(0);
+    expect(slot()!.getAttribute("data-status")).toBe(status);
+    expect(body().lastElementChild).toBe(slot());
+  });
+
+  it("result: the chat fills the result view's slot, last; askCoachTarget adds the chip", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(finishedResult());
+    const { container } = renderThread(false, undefined, { renderChat, askCoachTarget: "coach-composer" });
+    await tick(0);
+    const resultView = container.querySelector<HTMLElement>("[data-slot='result-view']")!;
+    expect(resultView.lastElementChild).toBe(slot());
+    expect(slot()!.getAttribute("data-status")).toBe("result");
+    expect(document.querySelectorAll("[data-slot='slot-chat']")).toHaveLength(1);
+    const ask = container.querySelector<HTMLElement>("[data-slot='jump-chip-ask']")!;
+    expect(ask.textContent).toBe("Ask the coach");
+    expect(ask.getAttribute("data-target")).toBe("coach-composer");
+  });
+
+  it("the not-ready chat moves into the result's slot when a poll turns result", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    replies = [() => json(POSE_DONE)];
+    fallback = () => json(finishedResult());
+    const { container } = renderThread(false, undefined, { renderChat });
+    await tick(0);
+    expect(slot()!.getAttribute("data-status")).toBe("running");
+    await tick();
+    expect(slot()!.getAttribute("data-status")).toBe("result");
+    expect(container.querySelector("[data-slot='result-view']")!.lastElementChild).toBe(slot());
+  });
+
+  it("rejection: no chat is asked for or rendered", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(rejection());
+    renderThread(false, undefined, { renderChat, askCoachTarget: "coach-composer" });
+    await tick(0);
+    expect(renderChat).not.toHaveBeenCalled();
+    expect(slot()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Ask the coach/);
+  });
+
+  it("no askCoachTarget: no 'Ask the coach' chip or link", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    fallback = () => json(finishedResult({ main_finding: "no_fault", faults: [{ ...EARLY_EXTENSION, outcome: "absent", band: null }] }));
+    renderThread(false, undefined, { renderChat });
+    await tick(0);
+    expect(document.body.textContent).not.toMatch(/Ask the coach/);
+    expect(slot()).not.toBeNull();
   });
 });

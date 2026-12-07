@@ -1,4 +1,5 @@
-// Story 4.10: the "Jump to" chip bar over a rendered ResultView, and the disabled composer placeholder.
+// Story 4.10: the "Jump to" chip bar over a rendered ResultView; Story 6.5: the chat slot, the
+// "Ask the coach" chip and the no-fault "Ask the coach about this".
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -312,48 +313,81 @@ describe("active chip follows the scroll", () => {
   });
 });
 
-describe("composer placeholder", () => {
+describe("chat slot (Story 6.5)", () => {
   const findView = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-slot='result-view']")!;
-  const noChatUi = (container: HTMLElement) => {
-    expect(container.querySelector("input, textarea")).toBeNull();
-    expect(within(container).queryByRole("button", { name: /send/i })).toBeNull();
-    expect(container.textContent).not.toMatch(/grounded/i);
-    expect(container.textContent).not.toMatch(/Ask the coach/);
-  };
+  const Chat = () => (
+    <section data-slot="slot-chat">
+      <textarea id="test-composer" aria-label="Composer" />
+    </section>
+  );
+  function renderWithSlot(result: AnalysisResult, askCoachTarget?: string) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <EvidenceProvider>
+          <JumpChips result={result} askCoachTarget={askCoachTarget} />
+          <ResultView result={result} time="18:03" chat={<Chat />} askCoachTarget={askCoachTarget} />
+        </EvidenceProvider>
+      </QueryClientProvider>,
+    );
+  }
 
-  it.each(["earlyExtension", "noFaultNoObservation"] as const)(
-    "%s with chat_enabled true: the disabled composer is the last element of the result",
-    async (name) => {
-      config = { mock_mode: true, chat_enabled: true, guide_steps: [] };
-      const { container } = renderResult(clone(name));
-      const composer = await vi.waitFor(() => {
-        const el = container.querySelector<HTMLElement>("[data-slot='disabled-composer']");
-        if (!el) throw new Error("no composer yet");
-        return el;
-      });
-      expect(findView(container).lastElementChild).toBe(composer);
-      expect(composer.textContent).toBe("You can ask the coach once the result is ready.");
-      expect(composer.getAttribute("aria-disabled")).toBe("true");
-      noChatUi(container);
+  it.each(["earlyExtension", "twoVerifiedFaults", "noFaultNoObservation"] as const)(
+    "%s: the chat node is the last element of the result",
+    (name) => {
+      const { container } = renderWithSlot(clone(name));
+      expect(findView(container).lastElementChild).toBe(container.querySelector("[data-slot='slot-chat']"));
     },
   );
 
-  it.each([
-    ["false", { mock_mode: true, chat_enabled: false, guide_steps: [] }],
-    ["missing", { mock_mode: true, guide_steps: [] }],
-  ] as const)("chat_enabled %s: no composer and no chat UI", async (_, value) => {
-    config = value;
-    const { container } = renderResult(clone("earlyExtension"));
-    await frame();
-    await frame();
-    expect(container.querySelector("[data-slot='disabled-composer']")).toBeNull();
-    noChatUi(container);
+  it("no chat node and no askCoachTarget: no chat UI, no chip and no link", async () => {
+    config = { mock_mode: true, chat_enabled: true, guide_steps: [] };
+    for (const name of ["earlyExtension", "noFaultNoObservation"] as const) {
+      const { container, unmount } = renderResult(clone(name));
+      await frame();
+      expect(container.querySelector("textarea, [data-slot='disabled-composer']")).toBeNull();
+      expect(container.textContent).not.toMatch(/Ask the coach/);
+      unmount();
+    }
   });
 
-  it("config not loaded yet: no composer", async () => {
-    config = "pending";
-    const { container } = renderResult(clone("earlyExtension"));
-    await frame();
-    expect(container.querySelector("[data-slot='disabled-composer']")).toBeNull();
+  it("with askCoachTarget: 'Ask the coach' is the last chip, never active, and focuses the composer", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    const { container } = renderWithSlot(clone("earlyExtension"), "test-composer");
+    expect(labels(container)).toEqual(["Verdict", "Why", "Practise", "Also checked", "Ask the coach"]);
+    const ask = chip(container, "Ask the coach");
+    expect(ask.getAttribute("aria-current")).toBeNull();
+    await act(async () => ask.click());
+    const composer = document.getElementById("test-composer")!;
+    expect(document.activeElement).toBe(composer);
+    expect(scroll).toHaveBeenLastCalledWith({ block: "center", behavior: "smooth" });
+    expect(scroll.mock.contexts.at(-1)).toBe(composer);
+    expect(activeLabel(container)).not.toBe("Ask the coach");
+    expect(ask.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("reduced motion: the chip jumps to the composer without a smooth scroll", async () => {
+    reduced = true;
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    const { container } = renderWithSlot(clone("earlyExtension"), "test-composer");
+    await act(async () => chip(container, "Ask the coach").click());
+    expect(scroll).toHaveBeenLastCalledWith({ block: "center", behavior: "auto" });
+  });
+
+  it("no-fault with askCoachTarget: a secondary 'Ask the coach about this' after the Checked line focuses the composer", async () => {
+    const { container } = renderWithSlot(clone("noFaultNoObservation"), "test-composer");
+    const button = within(container).getByRole("button", { name: "Ask the coach about this" });
+    expect(button.getAttribute("data-variant")).toBe("secondary");
+    const checked = container.querySelector("[data-slot='checked-line']")!;
+    expect(checked.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await act(async () => button.click());
+    expect(document.activeElement).toBe(document.getElementById("test-composer"));
+  });
+
+  it("a missing composer: the chip does nothing", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    const { container } = renderWithSlot(clone("earlyExtension"), "no-such-composer");
+    await act(async () => chip(container, "Ask the coach").click());
+    expect(scroll).not.toHaveBeenCalled();
   });
 });

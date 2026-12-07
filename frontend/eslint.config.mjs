@@ -20,6 +20,16 @@ const moduleImports = {
     { regex: "^@/app(/|$)", message: "A slice must not import from src/app (the composition root)." },
   ],
 };
+// The result and upload slices hold the chat slot; only the route layer fills it (Story 6.5).
+const slotHolderImports = {
+  patterns: [
+    ...moduleImports.patterns,
+    {
+      regex: "^(@/modules/|(\\.\\./)+(modules/)?)chat(/|$)",
+      message: "The result and upload slices must not import the chat slice: src/app composes it into the chat slot.",
+    },
+  ],
+};
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -66,6 +76,10 @@ const eslintConfig = defineConfig([
   {
     files: ["src/modules/**/*.{ts,tsx,js,jsx}"],
     rules: { "no-restricted-imports": ["error", moduleImports] },
+  },
+  {
+    files: ["src/modules/{result,upload}/**/*.{ts,tsx,js,jsx}"],
+    rules: { "no-restricted-imports": ["error", slotHolderImports] },
   },
   {
     files: ["src/app/**/route.{ts,js,tsx,jsx,mjs,mts}"],

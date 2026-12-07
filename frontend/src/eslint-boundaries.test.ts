@@ -49,6 +49,25 @@ describe("ESLint boundary rules", () => {
     expect(await ruleIds(index, "src/modules/account/a.ts")).toEqual([]);
   });
 
+  it.each([
+    ['import { x } from "@/modules/chat";', "src/modules/result/a.tsx"],
+    ['import { x } from "@/modules/chat";', "src/modules/upload/a.tsx"],
+    ['import { x } from "../chat";', "src/modules/result/a.tsx"],
+    ['import { x } from "../../chat/useChat";', "src/modules/upload/sub/a.tsx"],
+    ['import { x } from "../../modules/chat";', "src/modules/result/a.tsx"],
+  ])("forbids the chat slice in the slot holders: %s in %s", async (code, file) => {
+    expect(await ruleIds(`${code}\nexport { x };\n`, file)).toContain("no-restricted-imports");
+  });
+
+  it("keeps the other slot-holder rules and lets the route layer compose chat", async () => {
+    const toApp = 'import { x } from "@/app/providers";\nexport { x };\n';
+    expect(await ruleIds(toApp, "src/modules/result/a.ts")).toContain("no-restricted-imports");
+    const compose = 'import { CoachChat } from "@/modules/chat";\nimport { SwingThread } from "@/modules/upload";\nexport { CoachChat, SwingThread };\n';
+    expect(await ruleIds(compose, "src/app/(app)/swing/[analysisId]/a.tsx")).toEqual([]);
+    const own = 'import { x } from "@/modules/result";\nexport { x };\n';
+    expect(await ruleIds(own, "src/modules/upload/a.ts")).toEqual([]);
+  });
+
   it("allows a slice to import its own internals through the alias", async () => {
     const own = 'import { x } from "@/modules/account/components/Panel";\nexport { x };\n';
     expect(await ruleIds(own, "src/modules/account/page/a.ts")).toEqual([]);

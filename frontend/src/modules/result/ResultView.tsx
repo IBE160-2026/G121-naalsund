@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactElement } from "react";
+import { Fragment, type ReactElement, type ReactNode } from "react";
 
 import type { AnalysisResult } from "@/shared/api";
 
@@ -11,17 +11,27 @@ import { ExplanationRow } from "./ExplanationRow";
 import { NoFaultMessage } from "./NoFaultMessage";
 import { ObservationCard } from "./ObservationCard";
 import { PractiseNextRow } from "./PractiseNextRow";
-import { ResultComposer } from "./ResultComposer";
 import { verifiedFaults } from "./select";
 import { usePhoneLayout } from "./usePhoneLayout";
 import { VerdictSection } from "./VerdictSection";
+
+type ResultViewProps = {
+  result: AnalysisResult;
+  time: string;
+  /** The coach chat, rendered last (none while chat is off). */
+  chat?: ReactNode;
+  /** The composer's id: the no-fault message's "Ask the coach about this" focuses it. */
+  askCoachTarget?: string;
+};
 
 /**
  * A finished result in the thread. With a verified fault: one verdict section per verified fault,
  * ordered by band (high → low) (Story 4.7); the collapsed full explanation; per verified fault its
  * Why and Practise sections (Story 4.8); then "Also checked" and the unverified observation (Story
  * 4.9). With none: the no-fault coach message with its "Checked:" line, the observation, then the
- * explanation. Both end with the disabled composer when chat is enabled (Story 4.10). Possible and
+ * explanation. Both end with the `chat` slot (Story 6.5: the route layer puts the coach chat there;
+ * this slice never imports it); `askCoachTarget` is the composer's id for the "Ask the coach about
+ * this" button on the no-fault message, unset while chat is off. Possible and
  * absent faults appear only in "Also checked" / "Checked:". Everything
  * shown comes from the result.
  *
@@ -30,16 +40,16 @@ import { VerdictSection } from "./VerdictSection";
  * Why section, the observation. The DOM order is the visual order (never CSS `order`), so tab order
  * follows reading order.
  */
-export function ResultView({ result, time }: { result: AnalysisResult; time: string }) {
+export function ResultView({ result, time, chat, askCoachTarget }: ResultViewProps) {
   const faults = verifiedFaults(result);
   const phone = usePhoneLayout();
   if (faults.length === 0) {
     return (
       <div data-slot="result-view" className="flex min-w-0 flex-col gap-6">
-        <NoFaultMessage result={result} time={time} />
+        <NoFaultMessage result={result} time={time} askCoachTarget={askCoachTarget} />
         <ObservationCard observation={result.observation} />
         <ExplanationRow explanation={result.explanation} />
-        <ResultComposer />
+        {chat}
       </div>
     );
   }
@@ -63,7 +73,8 @@ export function ResultView({ result, time }: { result: AnalysisResult; time: str
         ...faults.map(why),
       ]
     : [...verdicts, explanation, ...faults.flatMap((f) => [why(f), practise(f)]), also];
-  children.push(<ObservationCard key="observation" observation={result.observation} />, <ResultComposer key="composer" />);
+  children.push(<ObservationCard key="observation" observation={result.observation} />);
+  if (chat) children.push(<Fragment key="chat">{chat}</Fragment>);
   return (
     <div data-slot="result-view" data-layout={phone ? "phone" : undefined} className="flex min-w-0 flex-col gap-6">
       {children}

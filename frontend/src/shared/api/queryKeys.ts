@@ -9,4 +9,11 @@ export const queryKeys = {
   analysis: (id: string) => ["analysis", id] as const,
   /** `GET /api/clips/{id}`: one clip's library row, for the clip detail (Story 5.4). */
   clip: (id: string) => ["clip", id] as const,
+  /** `GET /api/analyses/{id}/chat`: the chat on one result, oldest first (Story 6.5). */
+  chat: (id: string) => ["chat", id] as const,
+  /**
+   * A client-only flag, never fetched: true once any chat request answered `404 feature_disabled`
+   * mid-session, so every chat element hides like the cut (Story 6.5).
+   */
+  chatCut: ["chat-cut"] as const,
 } as const;

@@ -3,7 +3,7 @@
 // card (40px value, key-frame thumbnails), mobile type, touch targets and tab order.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render } from "@testing-library/react";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AnalysisResult, FaultItem } from "@/shared/api";
@@ -103,7 +103,10 @@ function OverlayProbe() {
   return <p data-testid="overlay">{`${overlay ?? ""}|${frameKey ?? ""}`}</p>;
 }
 
-function renderResult(result: AnalysisResult, { model = true }: { model?: boolean } = {}) {
+function renderResult(
+  result: AnalysisResult,
+  { model = true, chat }: { model?: boolean; chat?: ReactNode } = {},
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -111,7 +114,7 @@ function renderResult(result: AnalysisResult, { model = true }: { model?: boolea
         {model ? <Register result={result} /> : null}
         <OverlayProbe />
         <JumpChips result={result} />
-        <ResultView result={result} time="18:03" />
+        <ResultView result={result} time="18:03" chat={chat} />
       </EvidenceProvider>
     </QueryClientProvider>,
   );
@@ -184,16 +187,26 @@ describe("phone order (<768px)", () => {
     ]);
   });
 
-  it.each(["earlyExtension", "twoVerifiedFaults"] as const)("%s with chat enabled: the disabled composer comes last", async (name) => {
-    chatEnabled = true;
-    const { container } = renderResult(clone(name));
-    const composer = await vi.waitFor(() => {
-      const el = container.querySelector("[data-slot='disabled-composer']");
-      if (!el) throw new Error("no composer yet");
-      return el;
-    });
+  it.each(["earlyExtension", "twoVerifiedFaults"] as const)("%s: the chat slot comes last, also across 768px", async (name) => {
+    const { container } = renderResult(clone(name), { chat: <section data-slot="slot-chat" /> });
+    const chat = container.querySelector("[data-slot='slot-chat']")!;
     const phoneView = container.querySelector("[data-slot='result-view'][data-layout='phone']")!;
-    expect(phoneView.lastElementChild).toBe(composer);
+    expect(phoneView.lastElementChild).toBe(chat);
+    resize(1024);
+    const desktopView = container.querySelector("[data-slot='result-view']")!;
+    expect(desktopView.getAttribute("data-layout")).toBeNull();
+    // Keyed in the list: the same node, still last.
+    expect(desktopView.lastElementChild).toBe(chat);
+  });
+
+  it("without a chat node nothing chat-related renders, even with chat_enabled", async () => {
+    chatEnabled = true;
+    const { container } = renderResult(clone("earlyExtension"));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(container.querySelector("textarea, [data-slot='disabled-composer']")).toBeNull();
+    expect(container.textContent).not.toMatch(/Ask the coach/);
   });
 
   it("the first fault has no exercise, a later one does: the Next row leads to the later fault's Practise", async () => {

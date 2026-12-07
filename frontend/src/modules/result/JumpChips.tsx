@@ -7,6 +7,7 @@ import type { AnalysisResult } from "@/shared/api";
 import { REDUCED_MOTION_QUERY, useMedia } from "@/shared/evidence";
 
 import { RESULT_COPY as COPY } from "./copy";
+import { focusComposer } from "./askCoach";
 import { jumpTo } from "./JumpHeading";
 import { jumpTargetsOf } from "./select";
 import { usePhoneLayout } from "./usePhoneLayout";
@@ -42,9 +43,10 @@ function activeIndexFor(ids: readonly string[], edge: number): number {
  * The "Jump to" chip bar under the result header (Story 4.10): one chip per result section in
  * reading order (per fault when several; below 768px the phone reading order, Story 4.11). A chip
  * scrolls to its section and focuses its heading; the ink chip follows the window scroll. Sticky at
- * the top so it stays in reach on a long result.
+ * the top so it stays in reach on a long result. While chat is on (`askCoachTarget`, Story 6.5) a
+ * last "Ask the coach" chip focuses the composer; it is never the scroll-tracked active chip.
  */
-export function JumpChips({ result }: { result: AnalysisResult }) {
+export function JumpChips({ result, askCoachTarget }: { result: AnalysisResult; askCoachTarget?: string }) {
   const phone = usePhoneLayout();
   const targets = useMemo(() => jumpTargetsOf(result, phone ? "phone" : "desktop"), [result, phone]);
   const ids = useMemo(() => targets.map((t) => t.id), [targets]);
@@ -132,6 +134,17 @@ export function JumpChips({ result }: { result: AnalysisResult }) {
             </button>
           );
         })}
+        {askCoachTarget !== undefined ? (
+          <button
+            type="button"
+            data-slot="jump-chip-ask"
+            data-target={askCoachTarget}
+            onClick={() => focusComposer(askCoachTarget, reduced)}
+            className={cn(CHIP, "border border-hairline bg-card text-ink")}
+          >
+            {COPY.jump.askCoach}
+          </button>
+        ) : null}
       </div>
     </nav>
   );

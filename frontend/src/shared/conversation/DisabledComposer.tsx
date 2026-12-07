@@ -1,14 +1,28 @@
+import type { ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
 import { CONVERSATION_COPY as COPY } from "./copy";
 
+type DisabledComposerProps = {
+  /** The line; default "You can ask the coach once the result is ready." */
+  text?: ReactNode;
+  id?: string;
+  /** Programmatically focusable (`tabIndex=-1`): a jump target such as "Ask the coach" can land on it. */
+  focusable?: boolean;
+  className?: string;
+};
+
 /**
- * The composer before chat exists (UX-DR8, Epic 6 enables it): one line in a paper-2 pill, not an
- * input and not focusable, so nothing invites typing.
+ * The composer while the coach cannot be asked (UX-DR8): before the result exists, or when the
+ * model is down (Story 6.5 passes its own line). One line in a paper-2 pill, not an input and not
+ * focusable, so nothing invites typing.
  */
-export function DisabledComposer({ className }: { className?: string }) {
+export function DisabledComposer({ text = COPY.composerDisabled, id, focusable = false, className }: DisabledComposerProps) {
   return (
     <div
+      id={id}
+      tabIndex={focusable ? -1 : undefined}
       data-slot="disabled-composer"
       aria-disabled="true"
       className={cn(
@@ -16,7 +30,7 @@ export function DisabledComposer({ className }: { className?: string }) {
         className,
       )}
     >
-      {COPY.composerDisabled}
+      {text}
     </div>
   );
 }

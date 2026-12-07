@@ -90,6 +90,23 @@ describe("TypingIndicator", () => {
   });
 });
 
+describe("TypingIndicator without a label (the chat, Story 6.5)", () => {
+  it("shows the mark and the dots only, no text", () => {
+    const { container } = render(<TypingIndicator label={null} />);
+    expect(container.querySelector("[data-slot='typing-dots']")).not.toBeNull();
+    expect(container.textContent).toBe("");
+  });
+});
+
+describe("DisabledComposer with its own line (Story 6.5)", () => {
+  it("shows the given text and id", () => {
+    render(<DisabledComposer id="c" text="The coach can't answer questions right now." />);
+    const line = screen.getByText("The coach can't answer questions right now.");
+    expect(line.id).toBe("c");
+    expect(line.getAttribute("aria-disabled")).toBe("true");
+  });
+});
+
 describe("PoliteAnnouncer", () => {
   it("is one visually hidden polite status region with the latest message", () => {
     const { rerender } = render(<PoliteAnnouncer message="" />);
