@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 01:40
-last_updated: 12-06-2026 22:27
+last_updated: 12-07-2026 02:02
 project: AIcoach
 project_key: NOKEY
 tracking_system: file-system
@@ -87,7 +87,7 @@ development_status:
   4-11-read-my-result-on-the-phone-at-the-range-and-on-a-narrow-lap: done
   epic-4-retrospective: optional
 
-  epic-5: in-progress
+  epic-5: done
   5-1-make-every-clip-playable-after-its-analysis: done
   5-2-browse-my-swing-library: done
   5-3-see-my-recent-swings-in-the-rail: done
@@ -95,7 +95,7 @@ development_status:
   5-5-delete-a-clip-keeping-or-deleting-its-analysis: done
   5-6-delete-an-analysis-from-my-account-or-library: done
   5-7-delete-my-account-and-every-file-with-it: done
-  5-8-prove-my-swings-stay-private-and-are-kept-until-i-delete-the: in-progress
+  5-8-prove-my-swings-stay-private-and-are-kept-until-i-delete-the: done
   epic-5-retrospective: optional
 
   epic-6: backlog
