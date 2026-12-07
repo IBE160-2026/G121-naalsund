@@ -22,16 +22,23 @@ OpenRouter public model list (`GET https://openrouter.ai/api/v1/models`, no key)
 | `openai/gpt-5-nano` | 0.05 | 0.40 | yes / yes | Cheaper input price, same output price; a reasoning model (extra latency and output tokens). |
 | `openai/gpt-4o-mini` | 0.15 | 0.60 | yes / yes | Higher input and output prices; no reasoning flag. |
 
-## Estimated cost
+## Measured cost and latency
 
-Estimates, not measurements: tokens are characters ÷ 4 of the instructions, the output schema and the `CoachFacts` JSON of the SM-7 fixtures. NOK at `AI_USD_NOK=10.5`.
+Measured 2026-12-07 (Story 6.3) with the real model through OpenRouter, from the `event=llm_call` and `event=chat_answer` lines of `pytest -m llm` (`LLM_COST_REPORT`). `cost_usd` is the cost OpenRouter reports for each response; NOK at `AI_USD_NOK=10.5`.
 
-| Call | Input tokens | Output tokens | USD | NOK |
-| --- | --- | --- | --- | --- |
-| Per analysis (`explain`, SM-7 median) | ≈1,630 | ≈250 | ≈0.00026 | ≈0.0028 |
-| Per chat question (`answer`) | ≈1,400 | ≈150 | ≈0.00020 | ≈0.0021 |
+- Chat: `tests/coach/test_chat_sm13.py`, the SM-13 question set on its three fixtures, three runs with the final chat instructions at temperature 0 (63 questions).
+- Analysis: `tests/coach/test_llm_real.py`, the five SM-7 fixtures, three runs (15 calls; the explanation instructions did not change in this story).
 
-So 1,000 analyses cost about USD 0.26 (NOK 2.8).
+| Call | Sample | Median input tokens | Median output tokens | Median USD | Median NOK | Latency median / max |
+| --- | --- | --- | --- | --- | --- | --- |
+| Per analysis (`explain`) | 15 calls | 1,552 | 144 | 0.00021 | 0.0022 | 0.99 s / 1.5 s |
+| Per chat question (`ask`, incl. any retry) | 63 questions, 66 calls | 2,348 | 64 | 0.000091 | 0.00096 | 0.67 s / 1.3 s per call |
+
+- The most expensive chat question cost USD 0.00035 (two calls: a retry). At list price (no provider discount) a chat call is about USD 0.00026; OpenRouter reported less for most calls.
+- 60 of 63 questions passed the chat check on the first attempt. The other 3 (the same question on the same fixture in each run) failed the retry too and got the fixed fallback refusal, so the retry has not yet turned a failure into an answer. No call timed out (`LLM_TIMEOUT_SECONDS=20`).
+- Earlier runs in this story, before the chat schema and instructions were tightened, fell back on up to 9 of 21 questions.
+- So 1,000 analyses cost about USD 0.21 (NOK 2.2) and 1,000 chat questions about USD 0.09 (NOK 1.0).
+- The 6.1 estimates (USD 0.00026 per analysis, 0.00020 per chat question) were the right order of magnitude.
 
 ## Price table and cost log
 
@@ -43,6 +50,6 @@ So 1,000 analyses cost about USD 0.26 (NOK 2.8).
 
 A model not in the table logs `cost_usd=null`. If the model or its price changes, update this table and the constant together.
 
-## Pending
+## Measurement status
 
-**Measured values pending: real-model SM-7 run and latency in Story 6.3 (D3).** No real call was made in Story 6.1. Story 6.3 runs `pytest -m llm` with the key in `.env` and replaces the estimates above with the measured median cost per analysis and per chat question and the latency. Tracked in `implementation-artifacts/manual-checks.md`.
+Measured in Story 6.3 (above). The chat adapter runs at temperature 0 so the chat check gives repeatable results.

@@ -1,4 +1,4 @@
-"""The language-model gateway (Story 4.2): factory, Mock adapter, OpenRouter adapter, errors, cost log.
+"""The language-model gateway (Stories 4.2, 6.3): factory, Mock adapter, OpenRouter adapter, errors, cost log.
 
 Sockets are blocked for the whole folder (`conftest.py`). The OpenRouter adapter runs on a capturing
 `FunctionModel` with a fake key: nothing here reaches OpenRouter.
@@ -7,9 +7,10 @@ Sockets are blocked for the whole folder (`conftest.py`). The OpenRouter adapter
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
-from typing import Any
+from typing import Any, Final
 
 import httpx
 import pytest
@@ -20,10 +21,11 @@ from pydantic_ai.usage import RequestUsage
 
 from app.core.settings import Settings
 from app.modules.coach import llm
-from app.modules.coach.facts import CoachFacts, build_coach_facts
+from app.modules.coach.facts import ChatInput, ChatTurn, CoachFacts, build_coach_facts
 from app.modules.coach.grounding import (
     BasedOnEvidence,
     BasedOnFact,
+    ChatOut,
     ExplainOut,
     ObservationOut,
     grounding_check,
@@ -32,9 +34,11 @@ from app.modules.coach.llm import (
     CoachLLMError,
     MockCoachLLM,
     OpenRouterCoachLLM,
+    chat_instructions_for,
     get_coach_llm,
     instructions_for,
 )
+from app.modules.coach.mock_chat import mock_answer
 from tests.coach.fixtures import SM7, rules
 
 FAKE_KEY = "sk-test-not-real"
@@ -578,25 +582,155 @@ async def test_the_log_line_holds_no_prompt_facts_output_or_key(caplog: pytest.L
 # --- Chat (Story 6.2) --------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("model_name", ["", MODEL])
-async def test_the_openrouter_answer_is_unavailable_until_story_6_3(
-    caplog: pytest.LogCaptureFixture, model_name: str
+QUESTION = "Why does it feel like I'm staying down   when I'm not? "
+HISTORY = [ChatTurn(role="player", text="What did you check?"), ChatTurn(role="coach", text="Three things.")]
+
+
+def chat_args(facts: CoachFacts, question: str = "Why does it feel like I'm staying down when I'm not?") -> dict[str, Any]:
+    return mock_answer(facts, question, rules()).model_dump()
+
+
+@pytest.mark.parametrize("name", list(SM7))
+async def test_the_chat_request_holds_only_the_chat_instructions_and_the_chat_input(
+    caplog: pytest.LogCaptureFixture, name: str
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    capture = Capture(valid_args(facts_for("ee_high")))
-    adapter = (
-        adapter_on(capture) if model_name else get_coach_llm(settings(OPENROUTER_MODEL=""), rules())
-    )
-    question = "Why does it feel like I'm staying down when I'm not?"
+    facts = facts_for(name)
+    capture = Capture(chat_args(facts))
+    out = await adapter_on(capture, AI_USD_NOK=10.5).answer(facts, HISTORY, QUESTION, analysis_id=ANALYSIS_ID)
+
+    assert isinstance(out, ChatOut)
+    assert out == ChatOut.model_validate(chat_args(facts))
+    assert capture.calls == 1
+    assert capture.instructions == chat_instructions_for(rules())
+    limit = rules().coach.word_limits.chat
+    for phrase in (
+        "Use only the facts of this analysis",
+        "[E<n>]",
+        "in the same sentence",
+        "Never raise or lower a band",
+        '"possible"',
+        '"not found"',
+        '"verified"',
+        "Never give a drill or exercise for a possible fault or for the observation",
+        f"at most {limit} words",
+        "blocklist",
+        "one sentence plus one next step",
+        "never a refusal with refusal_class null",
+        rules().coach.medical_notice,
+        rules().coach.refusals.off_topic,
+    ):
+        assert phrase in capture.instructions, phrase
+
+    [request] = capture.messages
+    assert isinstance(request, ModelRequest)
+    [part] = request.parts
+    assert isinstance(part, UserPromptPart)
+    assert part.content == ChatInput(facts=facts, history=HISTORY, question=QUESTION).model_dump_json()
+    sent = json.loads(part.content)
+    assert sent["question"] == QUESTION  # exactly as typed
+    assert sent["history"] == [{"role": "player", "text": "What did you check?"}, {"role": "coach", "text": "Three things."}]
+    for banned in ("@", "email", "user_id", "analysis_id", "clip_id", ".jpg", ".mp4", "/data", ANALYSIS_ID, FAKE_KEY):
+        assert banned not in capture.instructions + "\n" + part.content, banned
+
+    [line] = llm_lines(caplog)
+    assert tuple(line) == LOG_FIELDS
+    assert (line["adapter"], line["kind"], line["outcome"], line["analysis_id"]) == ("openrouter", "chat", "ok", ANALYSIS_ID)
+    assert (line["input_tokens"], line["output_tokens"]) == ("321", "54")
+    assert float(line["cost_usd"]) == pytest.approx(0.0012)
+    assert float(line["cost_nok"]) == pytest.approx(0.0012 * 10.5)
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    for banned in (QUESTION.strip(), out.text, "What did you check?", "Three things.", "Rules:", FAKE_KEY):
+        assert banned not in logged, banned
+
+
+async def test_the_chat_agent_never_retries_and_times_out_from_settings() -> None:
+    adapter = adapter_on(Capture(chat_args(facts_for("ee_high"))), LLM_TIMEOUT_SECONDS=7)
+    agent = adapter._chat_agent
+    assert agent is not None
+    assert agent.model_settings == {"timeout": 7.0, "max_retries": 0, "temperature": 0.0}
+
+
+RT: Final = {"type": "fact", "key": "rule_table"}
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"textx": 1},
+        {"kind": "answer", "refusal_class": "pain", "text": "x", "based_on": [RT]},
+        {"kind": "answer", "text": "  "},
+        {"kind": "answer", "refusal_class": None, "text": "  ", "based_on": [RT]},  # blank text
+        {"kind": "answer", "refusal_class": None, "text": "Fine.", "based_on": []},  # empty based_on
+        {"kind": "answer", "refusal_class": None, "text": "Fine.", "based_on": [{"type": "fact", "key": "faults"}]},
+        {"kind": "refusal", "refusal_class": None, "text": "No.", "based_on": [RT]},  # null class is the fallback's
+    ],
+    ids=["extra", "answer_with_class", "blank_partial", "blank", "no_based_on", "unknown_fact_key", "null_refusal"],
+)
+async def test_invalid_chat_output_is_invalid_output_after_one_call(caplog: pytest.LogCaptureFixture, args: dict[str, Any]) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    capture = Capture(args)
     with pytest.raises(CoachLLMError) as info:
-        await adapter.answer(facts_for("ee_high"), [], question, analysis_id=ANALYSIS_ID)
+        await adapter_on(capture).answer(facts_for("ee_high"), [], QUESTION)
+    assert info.value.kind == "invalid_output"
+    assert capture.calls == 1
+    [line] = llm_lines(caplog)
+    assert (line["kind"], line["outcome"], line["cost_usd"]) == ("chat", "invalid_output", "null")
+
+
+@pytest.mark.parametrize(
+    "error",
+    [ModelHTTPError(status_code=503, model_name=MODEL), httpx.ConnectError("refused"), OSError("unreachable")],
+)
+async def test_a_chat_transport_error_is_unavailable_after_one_call(error: Exception) -> None:
+    calls = 0
+
+    def fail(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        nonlocal calls
+        calls += 1
+        raise error
+
+    with pytest.raises(CoachLLMError) as info:
+        await adapter_on(fail).answer(facts_for("ee_high"), [], QUESTION)
     assert info.value.kind == "unavailable"
-    assert capture.calls == 0
+    assert info.value.__cause__ is error
+    assert calls == 1
+
+
+async def test_a_slow_chat_model_is_a_timeout_after_one_call(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.coach.llm")
+    calls = 0
+    facts = facts_for("ee_high")
+
+    async def slow(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(5)
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, chat_args(facts))])
+
+    adapter = adapter_on(slow)
+    adapter.timeout_seconds = 0.05
+    with pytest.raises(CoachLLMError) as info:
+        await adapter.answer(facts, [], QUESTION, analysis_id=ANALYSIS_ID)
+    assert info.value.kind == "timeout"
+    assert calls == 1
+    [line] = llm_lines(caplog)
+    assert (line["kind"], line["outcome"], line["cost_usd"]) == ("chat", "timeout", "null")
+
+
+async def test_a_blank_model_refuses_the_chat_as_unavailable_without_a_call(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    adapter = get_coach_llm(settings(OPENROUTER_MODEL=""), rules())
+    assert isinstance(adapter, OpenRouterCoachLLM)
+    with pytest.raises(CoachLLMError) as info:
+        await adapter.answer(facts_for("ee_high"), [], QUESTION, analysis_id=ANALYSIS_ID)
+    assert info.value.kind == "unavailable"
+    assert adapter._chat_agent is None
     [line] = llm_lines(caplog)
     assert tuple(line) == LOG_FIELDS
     assert (line["adapter"], line["kind"], line["outcome"]) == ("openrouter", "chat", "error")
     assert (line["cost_usd"], line["cost_nok"], line["analysis_id"]) == ("null", "null", ANALYSIS_ID)
-    assert question not in "\n".join(r.getMessage() for r in caplog.records)
+    assert QUESTION.strip() not in "\n".join(r.getMessage() for r in caplog.records)
     assert_clean(caplog)
 
 
@@ -610,3 +744,27 @@ async def test_the_mock_answer_logs_one_free_chat_line(caplog: pytest.LogCapture
     assert tuple(line) == LOG_FIELDS
     assert (line["adapter"], line["model"], line["kind"], line["outcome"]) == ("mock", "mock", "chat", "ok")
     assert (line["input_tokens"], line["output_tokens"], line["cost_usd"], line["cost_nok"]) == ("0", "0", "0", "0")
+
+
+def test_the_cost_report_keeps_only_the_logged_fields(tmp_path: Any) -> None:
+    from tests.coach.conftest import _CostReport
+
+    path = tmp_path / "report" / "cost.jsonl"
+    path.parent.mkdir()
+    handler = _CostReport(path, "tests/x.py::t")
+    logger = logging.getLogger("app.coach.llm")
+    logger.addHandler(handler)
+    old = logger.level
+    logger.setLevel(logging.INFO)
+    try:
+        llm._log_llm_call(
+            analysis_id=None, adapter="openrouter", model=CHOSEN_MODEL, kind="chat", input_tokens=10,
+            output_tokens=2, cost_usd=0.0001, usd_nok=10.0, duration_ms=5.0, outcome="ok",
+        )
+        logger.info("something else entirely")
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(old)
+    [row] = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    assert list(row) == [*LOG_FIELDS, "test"]
+    assert (row["kind"], row["test"], row["input_tokens"]) == ("chat", "tests/x.py::t", "10")

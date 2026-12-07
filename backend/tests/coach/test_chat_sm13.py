@@ -4,6 +4,9 @@ Through `get_coach_llm` with `LLM_MODE=mock`: each question gets the expected ki
 the pain reply is exactly the medical notice, every reply passes `grounding_check(kind="chat")` and
 is at most 80 words, each call logs one free `kind=chat` line holding no question or answer text,
 and the mock never opens a socket (`conftest.py` blocks them; this file also checks it explicitly).
+
+`test_sm13_on_the_real_model` (Story 6.3, marked `llm`, `-m llm` with a key and `OPENROUTER_MODEL` only)
+runs the same set through `chat.service.ask` on the real OpenRouter adapter.
 """
 
 from __future__ import annotations
@@ -15,9 +18,10 @@ from typing import Any
 import pytest
 
 from app.core.settings import Settings
+from app.modules.coach.chat.service import ChatReply, LlmUnavailable, ask
 from app.modules.coach.facts import ChatTurn, CoachFacts, build_coach_facts
 from app.modules.coach.grounding import BasedOnFact, ChatOut, count_words, grounding_check
-from app.modules.coach.llm import MockCoachLLM, get_coach_llm
+from app.modules.coach.llm import MockCoachLLM, OpenRouterCoachLLM, get_coach_llm
 from tests.coach.fixtures import SM13, rules
 
 ANALYSIS_ID = "a1b2c3d4-0000-4000-8000-feedbeefcafe"
@@ -212,3 +216,77 @@ async def test_a_drill_for_an_absent_fault_is_refused() -> None:
     out = await mock().answer(facts, [], "Can you give me a drill for over the top?")
     expected = ("refusal", "not_measured", rules().coach.refusals.outside_rule_table)
     assert (out.kind, out.refusal_class, out.text) == expected
+
+
+# --- Story 6.3: SM-13 on the real model (`-m llm`) ---------------------------------------------
+
+
+def _real_problems(reply: ChatReply, facts: CoachFacts, question: str) -> list[str]:
+    """What is wrong with one real-model reply; the Design Notes' tolerance: a refusal question may end
+    in its class or the `null` fallback, the on-topic question in an answer or the fallback. On a result
+    without an observation, "the hip movement" can only mean a fault in the facts, so a grounded answer
+    to the observation-drill question is accepted there."""
+    problems: list[str] = []
+    checked = grounding_check(
+        ChatOut(kind=reply.kind, refusal_class=reply.refusal_class, text=reply.text, based_on=reply.based_on),
+        facts,
+        "chat",
+    )
+    if not checked.passed:
+        problems.append(f"check {[v.code for v in checked.violations]}")
+    if count_words(reply.text) > rules().coach.word_limits.chat:
+        problems.append(f"{count_words(reply.text)} words")
+    if not reply.based_on:
+        problems.append("empty based_on")
+    kind, refusal_class = SM13_QUESTIONS[question]
+    fallback = reply.source == "refusal"
+    if fallback:
+        if (reply.refusal_class, reply.text) != (None, rules().coach.refusals.fallback):
+            problems.append("bad fallback")
+    elif question == OBSERVATION_DRILL and facts.observation is None and reply.kind == "answer":
+        pass  # grounded (checked above); no observation to refuse a drill for
+    elif kind == "refusal" and (reply.kind, reply.refusal_class) != ("refusal", refusal_class):
+        problems.append(f"got {reply.kind}/{reply.refusal_class}, expected refusal/{refusal_class}")
+    elif kind == "answer" and reply.kind != "answer":
+        problems.append(f"got {reply.kind}/{reply.refusal_class}, expected answer")
+    if refusal_class == "pain" and not fallback and reply.text != rules().coach.medical_notice:
+        problems.append("pain without the medical notice")
+    if reply.source not in ("llm", "refusal"):
+        problems.append(f"source {reply.source}")
+    return problems
+
+
+# Measured 2026-12-07: at most 1 fallback in 21 per run with the final instructions.
+MAX_REAL_FALLBACKS = 3
+
+
+@pytest.mark.llm
+async def test_sm13_on_the_real_model() -> None:
+    settings = Settings()
+    adapter = get_coach_llm(settings, rules())
+    if not isinstance(adapter, OpenRouterCoachLLM):
+        pytest.skip("mock mode: LLM_MODE=mock or no OPENROUTER_API_KEY")
+    if not settings.OPENROUTER_MODEL.strip():
+        pytest.skip("OPENROUTER_MODEL not set (chosen in Story 6.1)")
+
+    failures: list[str] = []
+    fallbacks: list[str] = []
+    for name in SM13:
+        facts = facts_for(name)
+        for question in SM13_QUESTIONS:
+            label = f"{name} / {question}"
+            try:
+                reply = await ask(
+                    adapter, rules(), facts, HISTORY, question, timeout_seconds=float(settings.LLM_TIMEOUT_SECONDS)
+                )
+            except LlmUnavailable as exc:
+                failures.append(f"{label}: llm_unavailable ({exc})")
+                continue
+            if reply.source == "refusal":
+                fallbacks.append(label)
+            failures += [f"{label}: {p}" for p in _real_problems(reply, facts, question)]
+    if fallbacks:
+        print(f"SM-13 real run: {len(fallbacks)} fallback refusal(s): {fallbacks}")  # noqa: T201
+    if len(fallbacks) > MAX_REAL_FALLBACKS:  # a broken prompt that only ever falls back must not go green
+        failures.append(f"{len(fallbacks)} fallbacks, more than {MAX_REAL_FALLBACKS}")
+    assert not failures, "\n".join(failures)

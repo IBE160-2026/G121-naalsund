@@ -1,0 +1,311 @@
+"""The chat answer policy (Story 6.3): `chat.service.ask` on a scripted fake adapter and on the Mock.
+
+Every row of the spec's I/O matrix: pass first time, fail then pass, fail twice (the fixed fallback),
+invalid output, pain (medical notice), transport error / timeout (`LlmUnavailable`) and the Mock
+over SM-13. Offline: the fake makes no call at all, the Mock none either.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import Any
+
+import pytest
+
+from app.core.settings import Settings
+from app.modules.coach.chat.service import ChatReply, LlmUnavailable, ask
+from app.modules.coach.facts import ChatTurn, CoachFacts, build_coach_facts
+from app.modules.coach.grounding import BasedOnFact, ChatOut, grounding_check
+from app.modules.coach.llm import CoachLLMError, MockCoachLLM, get_coach_llm
+from app.modules.coach.mock_chat import mock_answer
+from tests.coach.fixtures import SM13, rules
+from tests.coach.test_chat_sm13 import HISTORY, SM13_QUESTIONS
+
+ANALYSIS_ID = "a1b2c3d4-0000-4000-8000-feedbeefcafe"
+QUESTION = "Why does it feel like I'm staying down when I'm not?"
+RULE_TABLE = BasedOnFact(type="fact", key="rule_table")
+CHAT_FIELDS = ("event", "analysis_id", "kind", "refusal_class", "source", "attempts", "outcome")
+
+
+def facts_for(name: str = "ee_high") -> CoachFacts:
+    return build_coach_facts(SM13[name](), rules())
+
+
+def passing(facts: CoachFacts) -> ChatOut:
+    out = mock_answer(facts, QUESTION, rules())
+    assert out.kind == "answer" and grounding_check(out, facts, "chat").passed
+    return out
+
+
+# Fails the check: an unknown, uncited number.
+FAILING = ChatOut(kind="answer", text="You moved 999 centimetres too far.", based_on=[RULE_TABLE])
+# A refusal with no class: only the fixed fallback may carry it.
+NULL_REFUSAL = ChatOut(kind="refusal", refusal_class=None, text="I can only talk about this swing.", based_on=[RULE_TABLE])
+PAIN = ChatOut(kind="refusal", refusal_class="pain", text="Rest it and see someone about it.", based_on=[RULE_TABLE])
+
+
+class Fake:
+    """A scripted `CoachLLM`: each `answer` takes the next queued output, or raises it if an exception."""
+
+    def __init__(self, *script: object, adapter: str = "openrouter", hang: bool = False) -> None:
+        self.adapter = adapter
+        self.script = list(script)
+        self.hang = hang
+        self.calls: list[tuple[Any, ...]] = []
+
+    async def explain(self, facts: CoachFacts, *, analysis_id: str | None = None) -> Any:
+        raise AssertionError("not used")
+
+    async def answer(
+        self, facts: CoachFacts, history: list[ChatTurn], question: str, *, analysis_id: str | None = None
+    ) -> ChatOut:
+        self.calls.append((facts, list(history), question, analysis_id))
+        if self.hang:
+            await asyncio.sleep(5)
+        item = self.script.pop(0)
+        if isinstance(item, BaseException):
+            raise item
+        assert isinstance(item, ChatOut)
+        return item
+
+
+async def run(fake: Fake, facts: CoachFacts | None = None, *, timeout: float = 5.0) -> ChatReply:
+    return await ask(
+        fake,  # type: ignore[arg-type]
+        rules(),
+        facts or facts_for(),
+        HISTORY,
+        QUESTION,
+        analysis_id=ANALYSIS_ID,
+        timeout_seconds=timeout,
+    )
+
+
+def chat_lines(caplog: pytest.LogCaptureFixture) -> list[dict[str, str]]:
+    lines = [r.getMessage() for r in caplog.records if r.name == "app.coach.chat"]
+    return [dict(pair.split("=", 1) for pair in line.split()) for line in lines]
+
+
+def assert_no_text(caplog: pytest.LogCaptureFixture, *texts: str) -> None:
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    for text in (QUESTION, *(t.text for t in HISTORY), *texts):
+        assert text not in logged, text
+
+
+# --- The I/O matrix ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("adapter", "source"), [("openrouter", "llm"), ("mock", "mock")])
+async def test_pass_first_time(caplog: pytest.LogCaptureFixture, adapter: str, source: str) -> None:
+    caplog.set_level(logging.DEBUG)
+    facts = facts_for()
+    out = passing(facts)
+    fake = Fake(out, adapter=adapter)
+    reply = await run(fake, facts)
+    assert reply == ChatReply(
+        kind="answer", refusal_class=None, text=out.text, based_on=out.based_on, source=source, attempts=1
+    )
+    assert len(fake.calls) == 1
+    [line] = chat_lines(caplog)
+    assert tuple(line) == CHAT_FIELDS
+    assert line == {
+        "event": "chat_answer",
+        "analysis_id": ANALYSIS_ID,
+        "kind": "answer",
+        "refusal_class": "null",
+        "source": source,
+        "attempts": "1",
+        "outcome": "ok",
+    }
+    assert_no_text(caplog, out.text)
+
+
+@pytest.mark.parametrize(("adapter", "source"), [("openrouter", "llm"), ("mock", "mock")])
+@pytest.mark.parametrize("first", [FAILING, NULL_REFUSAL, CoachLLMError("invalid_output")], ids=["check", "null", "invalid"])
+async def test_fail_then_pass(caplog: pytest.LogCaptureFixture, adapter: str, source: str, first: object) -> None:
+    caplog.set_level(logging.DEBUG)
+    facts = facts_for()
+    out = passing(facts)
+    fake = Fake(first, out, adapter=adapter)
+    reply = await run(fake, facts)
+    assert (reply.text, reply.source, reply.attempts) == (out.text, source, 2)
+    assert len(fake.calls) == 2
+    assert fake.calls[0] == fake.calls[1] == (facts, HISTORY, QUESTION, ANALYSIS_ID)
+    [line] = chat_lines(caplog)
+    assert (line["source"], line["attempts"], line["outcome"]) == (source, "2", "ok")
+
+
+@pytest.mark.parametrize("adapter", ["openrouter", "mock"])
+@pytest.mark.parametrize(
+    "script",
+    [
+        (FAILING, FAILING),
+        (NULL_REFUSAL, NULL_REFUSAL),
+        (CoachLLMError("invalid_output"), CoachLLMError("invalid_output")),
+        (FAILING, CoachLLMError("invalid_output")),
+    ],
+    ids=["check", "null", "invalid", "mixed"],
+)
+async def test_fail_twice_gives_the_fixed_fallback(
+    caplog: pytest.LogCaptureFixture, adapter: str, script: tuple[object, ...]
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    fake = Fake(*script, adapter=adapter)
+    reply = await run(fake)
+    assert reply == ChatReply(
+        kind="refusal",
+        refusal_class=None,
+        text=rules().coach.refusals.fallback,
+        based_on=[RULE_TABLE],
+        source="refusal",
+        attempts=2,
+    )
+    assert len(fake.calls) == 2
+    [line] = chat_lines(caplog)
+    assert line == {
+        "event": "chat_answer",
+        "analysis_id": ANALYSIS_ID,
+        "kind": "refusal",
+        "refusal_class": "null",
+        "source": "refusal",
+        "attempts": "2",
+        "outcome": "ok",
+    }
+    assert_no_text(caplog, FAILING.text, reply.text)
+
+
+@pytest.mark.parametrize("name", list(SM13))
+def test_the_fallback_passes_the_chat_check(name: str) -> None:
+    out = ChatOut(kind="refusal", text=rules().coach.refusals.fallback, based_on=[RULE_TABLE])
+    assert grounding_check(out, facts_for(name), "chat").passed
+
+
+@pytest.mark.parametrize(("adapter", "source"), [("openrouter", "llm"), ("mock", "mock")])
+async def test_pain_gets_the_medical_notice(caplog: pytest.LogCaptureFixture, adapter: str, source: str) -> None:
+    caplog.set_level(logging.DEBUG)
+    assert grounding_check(PAIN, facts_for(), "chat").passed
+    reply = await run(Fake(PAIN, adapter=adapter))
+    assert reply.text == rules().coach.medical_notice
+    assert (reply.kind, reply.refusal_class, reply.based_on) == (PAIN.kind, "pain", PAIN.based_on)
+    assert (reply.source, reply.attempts) == (source, 1)
+    [line] = chat_lines(caplog)
+    assert (line["kind"], line["refusal_class"], line["source"]) == ("refusal", "pain", source)
+    assert_no_text(caplog, PAIN.text)
+
+
+async def test_a_pain_refusal_whose_own_text_fails_the_check_still_gets_the_medical_notice() -> None:
+    bad_pain = ChatOut(kind="refusal", refusal_class="pain", text="Stretch 999 times.", based_on=[RULE_TABLE])
+    assert not grounding_check(bad_pain, facts_for(), "chat").passed
+    fake = Fake(bad_pain)
+    reply = await run(fake)
+    assert (reply.text, reply.refusal_class, reply.source, reply.attempts) == (
+        rules().coach.medical_notice,
+        "pain",
+        "llm",
+        1,
+    )
+    assert len(fake.calls) == 1
+
+
+async def test_a_classed_refusal_passes_unchanged() -> None:
+    out = ChatOut(kind="refusal", refusal_class="off_topic", text=rules().coach.refusals.off_topic, based_on=[RULE_TABLE])
+    reply = await run(Fake(out))
+    assert (reply.kind, reply.refusal_class, reply.text, reply.attempts) == ("refusal", "off_topic", out.text, 1)
+
+
+@pytest.mark.parametrize("kind", ["unavailable", "timeout"])
+@pytest.mark.parametrize("attempt", [1, 2])
+async def test_a_transport_error_or_timeout_raises_llm_unavailable(
+    caplog: pytest.LogCaptureFixture, kind: str, attempt: int
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    error = CoachLLMError(kind)  # type: ignore[arg-type]
+    script = [error] if attempt == 1 else [FAILING, error]
+    fake = Fake(*script)
+    with pytest.raises(LlmUnavailable) as info:
+        await run(fake)
+    assert info.value.__cause__ is error
+    assert len(fake.calls) == attempt
+    [line] = chat_lines(caplog)
+    assert tuple(line) == CHAT_FIELDS
+    assert line == {
+        "event": "chat_answer",
+        "analysis_id": ANALYSIS_ID,
+        "kind": "null",
+        "refusal_class": "null",
+        "source": "null",
+        "attempts": str(attempt),
+        "outcome": "llm_unavailable",
+    }
+    assert_no_text(caplog)
+
+
+async def test_a_raw_timeout_error_from_the_adapter_is_llm_unavailable() -> None:
+    error = TimeoutError()
+    with pytest.raises(LlmUnavailable) as info:
+        await run(Fake(error))
+    assert info.value.__cause__ is error
+
+
+async def test_a_hanging_adapter_is_llm_unavailable(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    fake = Fake(passing(facts_for()), hang=True)
+    with pytest.raises(LlmUnavailable) as info:
+        await run(fake, timeout=0.05)
+    assert isinstance(info.value.__cause__, TimeoutError)
+    assert len(fake.calls) == 1
+    [line] = chat_lines(caplog)
+    assert (line["attempts"], line["outcome"]) == ("1", "llm_unavailable")
+
+
+async def test_a_hang_on_the_retry_is_llm_unavailable() -> None:
+    facts = facts_for()
+
+    class SlowSecond(Fake):
+        async def answer(self, *args: Any, **kwargs: Any) -> ChatOut:
+            if self.calls:
+                self.hang = True
+            return await super().answer(*args, **kwargs)
+
+    fake = SlowSecond(FAILING, passing(facts))
+    with pytest.raises(LlmUnavailable):
+        await run(fake, facts, timeout=0.05)
+    assert len(fake.calls) == 2
+
+
+async def test_no_analysis_id_logs_null(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    facts = facts_for()
+    await ask(Fake(passing(facts)), rules(), facts, [], QUESTION, timeout_seconds=1)  # type: ignore[arg-type]
+    [line] = chat_lines(caplog)
+    assert line["analysis_id"] == "null"
+
+
+def test_the_reply_forbids_extra_fields() -> None:
+    with pytest.raises(ValueError):
+        ChatReply(kind="answer", refusal_class=None, text="x", based_on=[], source="llm", attempts=1, extra=1)  # type: ignore[call-arg]
+
+
+# --- The Mock through `ask` --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("question", list(SM13_QUESTIONS))
+@pytest.mark.parametrize("name", list(SM13))
+async def test_the_mock_through_ask_never_raises_and_passes(
+    caplog: pytest.LogCaptureFixture, name: str, question: str
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    adapter = get_coach_llm(Settings(_env_file=None, LLM_MODE="mock"), rules())
+    assert isinstance(adapter, MockCoachLLM)
+    facts = facts_for(name)
+    reply = await ask(adapter, rules(), facts, HISTORY, question, analysis_id=ANALYSIS_ID, timeout_seconds=20)
+    kind, refusal_class = SM13_QUESTIONS[question]
+    assert (reply.kind, reply.refusal_class, reply.source, reply.attempts) == (kind, refusal_class, "mock", 1)
+    if refusal_class == "pain":
+        assert reply.text == rules().coach.medical_notice
+    assert reply.based_on
+    [line] = chat_lines(caplog)
+    assert (line["source"], line["attempts"], line["outcome"]) == ("mock", "1", "ok")
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    assert question not in logged and reply.text not in logged

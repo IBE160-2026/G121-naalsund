@@ -3,9 +3,19 @@
 Loopback stays open: on Windows the asyncio event loop connects a socket pair to itself over
 127.0.0.1, which is not network access. Tests marked `llm` (the real OpenRouter adapter, `-m llm`
 only) are the one exception.
+
+Cost report (Story 6.3): for `llm`-marked tests only, when the env var `LLM_COST_REPORT` names a file,
+each `event=llm_call` line (and each `event=chat_answer` line, for the retry/fallback counts) is
+appended to it as one JSON object of the logged `key=value` fields plus the test node id. The lines
+carry no prompt, question, answer or key, so neither does the report.
 """
 
+import json
+import logging
+import os
 import socket
+from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -44,3 +54,45 @@ def no_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(socket.socket, "connect_ex", guarded(connect_ex))
     monkeypatch.setattr(socket, "create_connection", blocked)
     monkeypatch.setattr(socket, "getaddrinfo", guarded_getaddrinfo)
+
+
+REPORTED_LOGGERS = ("app.coach.llm", "app.coach.chat")
+REPORTED_EVENTS = frozenset({"llm_call", "chat_answer"})
+
+
+class _CostReport(logging.Handler):
+    def __init__(self, path: Path, test: str) -> None:
+        super().__init__(logging.INFO)
+        self.path = path
+        self.test = test
+
+    def emit(self, record: logging.LogRecord) -> None:
+        fields = dict(pair.split("=", 1) for pair in record.getMessage().split() if "=" in pair)
+        if fields.get("event") not in REPORTED_EVENTS:
+            return
+        fields["test"] = self.test
+        with self.path.open("a", encoding="utf-8") as report:
+            report.write(json.dumps(fields) + "\n")
+
+
+@pytest.fixture(autouse=True)
+def llm_cost_report(request: pytest.FixtureRequest) -> Iterator[None]:
+    target = os.environ.get("LLM_COST_REPORT", "").strip()
+    if not target or request.node.get_closest_marker("llm") is None:
+        yield
+        return
+    path = Path(target)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handler = _CostReport(path, request.node.nodeid)
+    loggers = [logging.getLogger(name) for name in REPORTED_LOGGERS]
+    levels = [logger.level for logger in loggers]
+    for logger in loggers:
+        logger.addHandler(handler)
+        if logger.getEffectiveLevel() > logging.INFO:
+            logger.setLevel(logging.INFO)
+    try:
+        yield
+    finally:
+        for logger, level in zip(loggers, levels, strict=True):
+            logger.removeHandler(handler)
+            logger.setLevel(level)
