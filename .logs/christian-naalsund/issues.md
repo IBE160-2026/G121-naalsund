@@ -146,3 +146,6 @@
 - [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — review BI-1: «why does it feel…» siterer aldri impact-frame; not_measured_with_drill mangler «ask a coach»
 - [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — review: UJ-1 og UJ-7 i PRD forutsetter verifisert early extension (umulig etter 8.4) — omformuler eller re-verifiser
 - [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — fjern stoppet compose-prosjekt aicoach-uj5 (containere + volumer)
+- [ ] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — kjør ren-maskin-sjekken på nytt på flettet main (helst annen maskin) og oppdater clean-run-recorden
+- [ ] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — «New swing» fra ferdig resultat: slippflaten deaktivert til omlasting — prøv for hånd og avgjør om det skal rettes
+- [ ] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — fjern compose-prosjekt aicoach-clean (containere, volumer, bilder) og mappa D:/aicoach-clean-20261208-2001
