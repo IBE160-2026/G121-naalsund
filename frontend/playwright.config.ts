@@ -1,14 +1,17 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// End-to-end tests run against the full stack on one origin (Caddy on :8080).
-// No tests yet: the UJ-5 smoke test arrives in Epic 8.
+// End-to-end tests run against the full stack on one origin (Caddy on :8080). There is exactly one
+// spec, the UJ-5 smoke test (e2e/uj5-smoke.spec.ts), and it runs once on a desktop browser.
 export default defineConfig({
   testDir: "e2e",
+  // Sign-up, a full analysis (up to 180 s) and a chat answer.
+  timeout: 240_000,
+  expect: { timeout: 15_000 },
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:8080",
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:8080",
+    trace: "retain-on-failure",
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1344, height: 900 } } },
-    { name: "phone", use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } } },
   ],
 });

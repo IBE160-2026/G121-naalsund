@@ -156,9 +156,15 @@ cd backend; uv run pytest -m pg; cd ..
 # frontend: ESLint and Vitest
 cd frontend; npm test; cd ..
 
-# Playwright end-to-end tests against the running app on http://localhost:8080 (install the browser once)
+# Playwright smoke test of the examiner path against the running app (install the browser once)
 cd frontend; npx playwright install chromium; npm run test:e2e; cd ..
 ```
+
+`npm run test:e2e` runs the single Playwright test, the UJ-5 smoke test
+(`frontend/e2e/uj5-smoke.spec.ts`): it signs up a new account, sends `samples/ee-01.mp4`, checks
+the full mock result (and one chat answer when chat is on), then deletes the account. It needs the
+stack running first: `docker compose up --build` in mock mode (an unchanged copy of
+`.env.example`). It uses `http://localhost:8080`; set `PLAYWRIGHT_BASE_URL` to test another URL.
 
 ## Licences
 
