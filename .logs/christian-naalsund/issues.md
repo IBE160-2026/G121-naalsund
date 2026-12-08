@@ -125,7 +125,7 @@
 - [ ] 2026-12-06 [story-5-5-slett-klipp](972-2026-12-06-15-31-28-story-5-5-slett-klipp.md) — sjekk slettearket på ekte mobil (swipe ned, fokusretur) og med 200 % tekst
 - [ ] 2026-12-06 [story-5-6-slett-analyse](971-2026-12-06-17-12-43-story-5-6-slett-analyse.md) — sjekk slette-analyse-arket på ekte mobil (sveip/scrim, fokusretur) og med 200 % tekst
 - [ ] 2026-12-06 [story-5-6-slett-analyse](971-2026-12-06-17-12-43-story-5-6-slett-analyse.md) — slett testkontoen d12-5-6-*@example.com fra dev-databasen
-- [ ] 2026-12-07 [story-6-1-velg-modell-og-logg-kostnad](970-2026-12-07-02-10-20-story-6-1-velg-modell-og-logg-kostnad.md) — mål kostnad per analyse/chat-spørsmål og latens med ekte modell i Story 6.3 (`pytest -m llm`) og oppdater beslutningsnotatet
+- [x] 2026-12-07 [story-6-1-velg-modell-og-logg-kostnad](970-2026-12-07-02-10-20-story-6-1-velg-modell-og-logg-kostnad.md) — mål kostnad per analyse/chat-spørsmål og latens med ekte modell i Story 6.3 (`pytest -m llm`) og oppdater beslutningsnotatet (løst 2026-12-08)
 - [ ] 2026-12-08 [story-7-1-analysehistorikk](969-2026-12-08-00-30-25-story-7-1-analysehistorikk.md) — sjekk historikkradene på ekte mobil over Wi-Fi (FEATURE_HISTORY=true)
 - [ ] 2026-12-08 [story-7-1-analysehistorikk](969-2026-12-08-00-30-25-story-7-1-analysehistorikk.md) — slett testkontoen d12-7-1-*@example.com fra dev-databasen
 - [ ] 2026-12-08 [story-7-3-merk-ulike-konfidensbaand](968-2026-12-08-03-43-30-story-7-3-merk-ulike-konfidensbaand.md) — sjekk med skjermleser at ulikt-bånd-advarselen leses med verdiene (aria-describedby, ikke alert)
@@ -138,3 +138,5 @@
 - [ ] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — review: bekreft FR-9-nedgraderingen av early extension og loss of posture
 - [ ] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — review: skal eksaminatorstien bruke ott-01.mp4 i stedet for ee-01.mp4 (ee-01 gir ikke lenger verifisert feil)
 - [ ] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — kjør ruff check/format på evaluation.py og test_evaluation.py (ruff manglet i miljøet)
+- [ ] 2026-12-08 [story-8-5-hastighet-og-grounding](963-2026-12-08-18-51-55-story-8-5-hastighet-og-grounding.md) — samples/README.md sier speed-15s er over the top low bånd, appen viste medium bånd: avklar og rett
+- [ ] 2026-12-08 [story-8-5-hastighet-og-grounding](963-2026-12-08-18-51-55-story-8-5-hastighet-og-grounding.md) — review: SM-7 mot ekte modell 2 av 5 (6.3: 4 av 5); vurder forklaringsinstruksjonene før resultattabellen i 8.6
