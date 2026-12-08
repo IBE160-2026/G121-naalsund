@@ -10,7 +10,14 @@ context:
   - '{project-root}/G121-naalsund/docs/_bmad-output/planning-artifacts/autonomous-build-decisions.md'
   - '{project-root}/G121-naalsund/docs/_bmad-output/implementation-artifacts/epic-8-context.md'
 warnings: ['oversized']
-deferred: []
+deferred:
+  - summary: >-
+      samples/README.md lists speed-15s.mp4 as over the top with a low band; the app upload in this story showed over the top with "confidence: medium".
+    evidence: |-
+      Recorded in docs/evaluation/speed-bench-2026-12-08.md (Notes) and the 8-5 screenshot 02; samples/README.md L30 says low. Pre-existing sample documentation from Stories 8.1/8.4, not changed by this story; settle by running aicoach-engine analyse on samples/speed-15s.mp4 and comparing the band.
+    location: >-
+      samples/README.md:30
+    severity: low
 ---
 
 <intent-contract>
@@ -84,6 +91,42 @@ deferred: []
 
 ## Review Triage Log
 
+### 2026-12-08 — Review pass
+- verdicts: 32 findings — high 0, medium 1, low 15, false 16, maybe-false 0
+- findings:
+  - `[false]` `[reject]` (verification-gap) spec status in-review contradicts the session log's "done" — the in-review status is the workflow's review state; finalize sets `done`, so log and spec agree after this pass.
+  - `[low]` `[patch]` (verification-gap) budget percentages (26 % / 20 %) use the app span, not the bench median the verdict uses — speed record now gives 23 % / 19 % by bench median and the app-span figures in brackets.
+  - `[false]` `[reject]` (intent) NFR-1 verdict taken from the bench, not the app span — the AC names the bench median as the recorded verdict and the app span as the cross-check.
+  - `[false]` `[reject]` (intent) override file also re-pointed the proxy upstreams — it restores Compose's own defaults (`backend:8000`, `frontend:3000`), i.e. the shipped examiner configuration; disclosed in the change log and record.
+  - `[false]` `[reject]` (intent) SM-7 scored on model output, not on what the player sees — SM-7/PRD measure the model's output against the check; the record explains the template fallback.
+  - `[low]` `[patch]` (intent) SM-13 "pass" means the suite's tolerance rules, not every expected outcome — grouped with the Blind Hunter SM-13 row; record now breaks it down 18 / 2 / 1.
+  - `[false]` `[reject]` (intent) key hygiene checks the key format, not the literal key — D8 prescribes exactly that regex; comparing the literal value would require handling the key (D3).
+  - `[false]` `[reject]` (intent) tokens/cost from the test harness, not the app log — the harness records the app's own `event=llm_call` lines from `app/modules/coach/llm.py`.
+  - `[false]` `[reject]` (intent) no tests added — the slice says no code changes expected; existing suites are the measurement.
+  - `[false]` `[reject]` (intent) session logs and `issues.md` outside the slice — required by the repo's CLAUDE.md; the closed 6.1 item asked for the 6.3 measurement, which 6.3 did.
+  - `[false]` `[reject]` (intent) spec status vs log inconsistency — duplicate of the first row; resolved by finalize.
+  - `[low]` `[defer]` (intent) speed-15s band medium in the app vs low in `samples/README.md` — pre-existing sample documentation; deferred with what would settle it.
+  - `[false]` `[reject]` (edge-case) log says done, spec says in-review — same as the first row.
+  - `[low]` `[patch]` (edge-case) SM-13 USD total 0.0033021 vs rows summing to 0.0033023 — footnote: totals from the unrounded cost report.
+  - `[low]` `[reject]` (edge-case) the fallback row merges 2 calls, no per-call split — the row states 2 calls; splitting needs the deleted scratch cost report (re-run), not worth it for a 2-call row.
+  - `[low]` `[patch]` (edge-case) "same machine as Stories 8.4 and 8.6" while 8.6 has not run — now "the machine used for Story 8.4".
+  - `[low]` `[patch]` (edge-case) "touches only the chat API files" understates (`models.py`, `repo.py`) — reworded to "only chat files (API, models.py, repo.py)".
+  - `[low]` `[patch]` (edge-case) `LLM_TIMEOUT_SECONDS` value not recorded — now `LLM_TIMEOUT_SECONDS=20` (not secret).
+  - `[false]` `[reject]` (blind) spec status contradicts the session log — same as the first row.
+  - `[false]` `[reject]` (blind) `deferred: []` empty despite open points — this triage fills it (band mismatch); the SM-7 2/5 is a recorded result, tracked in issues.md for the author, not a defect of this change.
+  - `[false]` `[reject]` (blind) "D8" used for two different things — `autonomous-build-decisions.md` D8 holds both the Docker no-delete rule and the `FEATURE_CHAT` 2026-12-08 decision.
+  - `[medium]` `[patch]` (blind) SM-7 fixtures hand the model verified EE/LOP that the app no longer produces after 8.4, unmentioned — record now says so and what the fixtures still test.
+  - `[low]` `[patch]` (blind) one run cannot support "run-to-run variation"; SM-7 status for the report unstated — record now says the cause is unconfirmed (provider not recorded) and SM-7 real model is "fail" for the course report.
+  - `[low]` `[patch]` (blind) SM-13 summary hides one failed-check fallback and two accepted deviations — summary now 18 expected / 2 accepted deviations / 1 fallback.
+  - `[low]` `[patch]` (blind) chat rows with similar tokens differ ~3× in cost, unexplained — footnote: cost is OpenRouter-reported; likely provider-side caching, not confirmed.
+  - `[low]` `[patch]` (blind) total does not match the rows — duplicate of the edge-case total row; same footnote.
+  - `[low]` `[reject]` (blind) raw bench/pytest/cost files deleted — the spec requires deleting scratch; bench stdout is in the record verbatim and the cost rows are tabulated; re-creating needs a re-run.
+  - `[false]` `[reject]` (blind) 6.1 item closed without updating the decision note — 6.3 updated `decision-oq2-language-model.md` with its measurement, which is what the item asked; its 4/5 remains true for 6.3.
+  - `[low]` `[patch]` (blind) i7-4770 is a desktop CPU, "target laptop" doubtful — record now states the machine is the one designated as target laptop by the decisions file and that the CPU is desktop-class.
+  - `[false]` `[reject]` (blind) percentages wrong for the measure — duplicate of the verification-gap row (patched there); no separate harm.
+  - `[false]` `[reject]` (blind) suite took 564 s vs ~20 min estimate; mock counts run separately — the estimate is not a claim of the record; the per-file counts are labelled as a separate run; no harm named.
+  - `[low]` `[reject]` (blind) app span overhead (~3 s) not itemised — the record already says one upload cannot split it finer than "a few seconds"; itemising needs new instrumentation.
+
 ## Design Notes
 
 - **Mock for the app check without touching `.env`.** Compose takes `LLM_MODE` from `.env` (`auto` + key = real). An override file outside the repo sets `LLM_MODE: mock` for the backend only; nothing in the tree changes.
@@ -108,3 +151,16 @@ deferred: []
 - Open point (not changed, no product change in this story): `samples/README.md` lists speed-15s as over the top, low band; the app showed medium band.
 
 **Manual checks pending.** None added.
+
+## Auto Run Result
+
+- **Summary:** measured NFR-1 / SM-8 on the target laptop (bench, 5 runs each, `mediapipe`, HEAD `0cdcd53341875f983ce2f81942bf668ce49564b5`): speed-10s median 27.16 s (limit 120 s, pass), speed-15s median 33.56 s (limit 180 s, pass); app cross-check in mock mode 31.54 s / 35.89 s. Grounding: mock SM-7 (85) and SM-13 (48) pass inside the full `uv run pytest` (1902 passed, 54 skipped, 0 failed); real model `google/gemini-2.5-flash-lite`, one run: SM-7 **fail, 2 of 5** fixed inputs; SM-13 pass (21 of 21 accepted, 1 fallback); 27 calls, USD 0.0043 (NOK 0.045). No product code changed.
+- **Files:**
+  - `docs/evaluation/speed-bench-2026-12-08.md` -- bench record: machine, commit, `pose_backend`, verbatim bench output, app cross-check.
+  - `docs/evaluation/grounding-sm7-sm13-2026-12-08.md` -- mock and real-model grounding record with tokens and cost per call.
+  - `docs/_bmad-output/implementation-artifacts/screenshots/8-5/` -- 2 screenshots of the mock-mode results.
+  - `.logs/christian-naalsund/…story-8-5…md`, `.logs/christian-naalsund/issues.md` -- session log (CLAUDE.md).
+- **Review:** 32 findings; 12 patched in the two records (1 medium: SM-7 fixtures vs the 8.4 demotion; 11 low incl. duplicates), 1 deferred (speed-15s band low vs medium), 16 rejected as false and 3 low rejected (reasons in the triage log). Patches applied by the orchestrating run (docs only), not the implementation subagent.
+- **Follow-up review recommended:** false (no high patched; one medium patched; docs-only wording).
+- **Verification:** bench and app upload run alone; full `uv run pytest` green; `pytest -m llm` run once; browser check (D12) with `playwright-cli -s=8-5`: both uploads reached "5 of 5" with "Mock mode", console only the expected pre-sign-up 401; test account deleted; 47 dev analyses unchanged; `git grep -cE "sk-or-v1-[0-9a-f]{64}"` no match; `.env` not in `git status`; stack stopped with `docker compose stop`; `D:\tmp-aicoach` removed.
+- **Residual risks:** SM-7 against the real model is a fail (2 of 5) for the 8.6 results table; the cause (model variation vs alias change) is unconfirmed from one run. The speed-15s band mismatch is deferred. The machine's CPU is desktop-class although it is the designated target laptop.

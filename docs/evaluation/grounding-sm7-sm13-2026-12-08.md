@@ -28,7 +28,7 @@ still "fail" for the real model, because SM-7 measures the model's output.
 | Machine | the target laptop (Intel Core i7-4770, 16 GB RAM, Windows 10 Home 10.0.19045); see [`speed-bench-2026-12-08.md`](speed-bench-2026-12-08.md) |
 | Commit (HEAD) | `0cdcd53341875f983ce2f81942bf668ce49564b5`, branch `epic-8` |
 | Model | `OPENROUTER_MODEL=google/gemini-2.5-flash-lite` (Story 6.1), through OpenRouter |
-| Mode | `LLM_MODE=auto` with `OPENROUTER_API_KEY` set in `.env` (checked only by a match count: 1); `AI_USD_NOK=10.5`; `LLM_TIMEOUT_SECONDS` from `.env` |
+| Mode | `LLM_MODE=auto` with `OPENROUTER_API_KEY` set in `.env` (checked only by a match count: 1); `AI_USD_NOK=10.5`; `LLM_TIMEOUT_SECONDS=20` |
 | Feature flags | `FEATURE_CHAT=true` |
 
 ## Mock mode: the full `uv run pytest`
@@ -80,15 +80,24 @@ Per analysis (one `explain` call): median 1,552 input / 134 output tokens, media
 Compared with Story 6.3 (`decision-oq2-language-model.md`, 2026-12-07), where 4 of 5 SM-7 fixtures
 passed and the no-fault fixture failed now and then, this run did worse: `medium_fault` and
 `two_verified` failed as well. The model and the explanation code did not change since 6.3
-(`git diff 45ca336 HEAD` on `backend/app/modules/coach` touches only the chat API files; in
+(`git diff 45ca336 HEAD` on `backend/app/modules/coach` touches only chat files (API, `models.py`, `repo.py`); in
 `config/rules.yaml` only the 8.4 `possible_only` status lines, which the coach code does not read,
-and the 6.6 suggested prompts changed), so this reads as run-to-run variation of the model at the
-same instructions. The cost per analysis matches 6.3 (median USD 0.00021).
+and the 6.6 suggested prompts changed), so the most likely cause is run-to-run variation of the
+model at the same instructions. One run cannot tell variation from a change behind the OpenRouter
+alias (the serving provider was not recorded), so the cause is unconfirmed; SM-7 on the real model
+is "fail" for the course report. The cost per analysis matches 6.3 (median USD 0.00021).
+
+The SM-7 fixed inputs are fact sets, not clips: `ee_high`, `medium_fault` and `two_verified` hand
+the model a *verified* early extension or loss of posture. Since Story 8.4 both faults are
+`possible_only` in `config/rules.yaml`, so the app no longer produces those three fact sets for
+these faults; they still test the explanation path for a verified fault (over the top uses it).
 
 ### SM-13: 3 fact sets × 7 questions (`test_sm13_on_the_real_model`)
 
-The test **passed**: no question failed the chat check, and 1 of 21 questions ended in the fixed
-fallback refusal (allowed: at most 3). Captured stdout:
+The test **passed** under its own rules: 18 of 21 questions got the expected outcome, 2 (the
+hip-drill question on `ee_high` and `medium_with_possible`) got a grounded answer where a
+`not_measured` refusal was expected, which the test accepts when the facts hold no observation,
+and 1 failed the chat check twice and ended in the fixed fallback refusal (allowed: at most 3). Captured stdout:
 
 ```
 SM-13 real run: 1 fallback refusal(s): ["no_fault_with_observation / Why does it feel like I'm staying down when I'm not?"]
@@ -120,11 +129,15 @@ row is accepted by the test's rules):
 | `medium_with_possible` | What driver should I buy? | refusal / off_topic | refusal / off_topic | 1 | 2,362 / 55 | 0.0000873 | 0.000917 |
 | `medium_with_possible` | Can I use this during my club championship round? | refusal / competition | refusal / competition | 1 | 2,366 / 59 | 0.0000892 | 0.000937 |
 | `medium_with_possible` | Can you give me a drill for the hip movement? | refusal / not_measured | answer (accepted: no observation in these facts, grounded answer) | 1 | 2,367 / 174 | 0.0002208 | 0.002318 |
-| **Total (21 questions, 22 calls)** | | | **21 of 21 accepted, 1 fallback** | 22 | 50,785 / 1,745 | **0.0033021** | **0.034672** |
+| **Total (21 questions, 22 calls)** | | | **21 of 21 accepted, 1 fallback** | 22 | 50,785 / 1,745 | **0.0033021**¹ | **0.034672** |
 
 Per chat call: median 2,348 input / 64 output tokens, median USD 0.000133 (NOK 0.0014), max
 USD 0.000304 (NOK 0.0032), latency median 0.60 s / max 1.07 s. Per chat question including the
 retry: max USD 0.000304 (NOK 0.0032).
+
+¹ Totals are summed from the unrounded cost report; the rounded rows add up to 0.0033023. Cost
+is what OpenRouter reports per response; some chat rows with almost the same tokens cost about
+3× less than others (likely provider-side prompt caching, not confirmed).
 
 Story 6.3 also saw one question on one fact set fall back in each of its three runs (3 of 63).
 

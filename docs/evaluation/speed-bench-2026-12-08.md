@@ -17,7 +17,7 @@ mode is the cross-check.
 | Item | Value |
 |---|---|
 | Date and time | 2026-12-08, bench 18:29:28–18:35:01 +01:00; app uploads 18:36:56–18:38:33 +01:00 |
-| Machine | the target laptop (the author's), the same machine as Stories 8.4 and 8.6 |
+| Machine | the author's machine designated as the target laptop for this run (`autonomous-build-decisions.md`), the machine used for Story 8.4; note that the i7-4770 is a desktop-class CPU |
 | CPU | Intel(R) Core(TM) i7-4770 CPU @ 3.40GHz, 4 cores / 8 logical processors |
 | RAM | 16 GB (17 101 123 584 bytes physical; Docker Desktop WSL 2 VM: 8 CPUs, 7.7 GiB (8 289 677 312 bytes)) |
 | OS | Microsoft Windows 10 Home, 10.0.19045 (build 19045); Docker 29.7.2, Compose v5.4.0, WSL 2 kernel 6.18.58.1 |
@@ -99,8 +99,8 @@ Screenshots: [`01-speed-10s-result-mock.png`](../_bmad-output/implementation-art
   (35.89 − 33.56). The pose step alone varies by up to 2.8 s between bench runs of the same clip,
   so one app upload per clip cannot split the overhead more finely than "a few seconds".
 - Upload, queue wait and transcode are outside both measures (NFR-1).
-- Both measures are far inside the limits: the 10 s clip uses 26 % of its 120 s budget, the 15 s
-  clip 20 % of its 180 s budget.
+- Both measures are far inside the limits: by the bench median the 10 s clip uses 23 % of its
+  120 s budget and the 15 s clip 19 % of its 180 s budget (app span: 26 % and 20 %).
 
 ## Notes
 
