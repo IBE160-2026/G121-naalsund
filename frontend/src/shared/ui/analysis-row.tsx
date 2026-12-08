@@ -66,6 +66,11 @@ type AnalysisRowProps = {
   action?: ReactNode;
   /** A line under the row inside the same card (the Account "delete once finished" hint). */
   hint?: ReactNode;
+  /**
+   * A control beside the row link, a sibling of the link inside the same card, never inside it
+   * (the `/history` "Compare" tick, Story 7.2).
+   */
+  control?: ReactNode;
 };
 
 /**
@@ -73,25 +78,36 @@ type AnalysisRowProps = {
  * the title "date · finding", the confidence band (word + bars) for a result with a band, and the
  * clip meta "clip in swing library" / "clip deleted". Every value comes from the server row; this
  * only maps `status` to copy. With `href` the whole row (min 56px tall, full width) is one link
- * with a chevron and holds no other interactive element; otherwise an optional `action` sits at
- * the end of the row.
+ * with a chevron and holds no other interactive element (an optional `control` sits beside the
+ * link, outside it); otherwise an optional `action` sits at the end of the row.
  */
-export function AnalysisRow({ row, href, action, hint }: AnalysisRowProps) {
+export function AnalysisRow({ row, href, action, hint, control }: AnalysisRowProps) {
+  const link =
+    href !== undefined ? (
+      <Link
+        href={href}
+        data-slot="analysis-link"
+        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-sm px-3 py-[5px] text-ink"
+      >
+        <RowContent row={row} />
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-ink-2" />
+      </Link>
+    ) : null;
   return (
     <div
       data-slot="analysis-row"
       data-status={row.status}
       className="flex flex-col rounded-sm border border-hairline bg-card"
     >
-      {href !== undefined ? (
-        <Link
-          href={href}
-          data-slot="analysis-link"
-          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-sm px-3 py-[5px] text-ink"
-        >
-          <RowContent row={row} />
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-ink-2" />
-        </Link>
+      {link !== null && control !== undefined ? (
+        <div data-slot="analysis-row-line" className="flex min-w-0 items-center">
+          {link}
+          <div data-slot="analysis-row-control" className="shrink-0 border-l border-hairline px-3">
+            {control}
+          </div>
+        </div>
+      ) : link !== null ? (
+        link
       ) : (
         <div className={action ? "flex min-h-14 items-center gap-3 py-[5px] pl-3" : "flex min-h-14 items-center px-3 py-[5px]"}>
           <RowContent row={row} />

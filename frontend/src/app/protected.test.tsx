@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiGet, setUnauthorizedHandler } from "@/shared/api";
 
 import AccountRoute, { instant as accountInstant, metadata as accountMetadata } from "./(app)/account/page";
+import CompareRoute, {
+  instant as compareInstant,
+  metadata as compareMetadata,
+} from "./(app)/history/compare/page";
 import HistoryRoute, { instant as historyInstant, metadata as historyMetadata } from "./(app)/history/page";
 import AppLayout, { instant as layoutInstant } from "./(app)/layout";
 import NewSwingPage from "./(app)/swing/new/page";
@@ -101,6 +105,7 @@ describe("protected (app) pages", () => {
     ["/swing/new", "?x=1", "/signin?next=%2Fswing%2Fnew%3Fx%3D1"],
     ["/account", "?x=1", "/signin?next=%2Faccount%3Fx%3D1"],
     ["/history", "", "/signin?next=%2Fhistory"],
+    ["/history/compare", "?a=x&b=y", "/signin?next=%2Fhistory%2Fcompare%3Fa%3Dx%26b%3Dy"],
   ])("signed out on %s%s: clear the cache and go to %s, placeholders meanwhile", async (path, query, target) => {
     pathname = path;
     window.history.replaceState(null, "", path + query);
@@ -247,6 +252,30 @@ describe("app routes", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Your analyses" })).toBeTruthy();
     expect(historyMetadata.title).toBe("Your analyses · AIcoach");
     expect(historyInstant).toBe(false);
+  });
+
+  it("/history/compare renders the compare page inside the shell with its title (flag on)", async () => {
+    pathname = "/history/compare";
+    window.history.replaceState(null, "", "/history/compare?a=x&b=y");
+    const side = (id: string) => ({ analysis_id: id, created_at: "2026-11-09T12:00:00Z", main_finding_label: null, clip_deleted: false });
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === "/api/me") return json(ME);
+      if (url === "/api/config") return json({ mock_mode: true, history_enabled: true, consent: { version: "v", text: "t" } });
+      if (url === "/api/clips") return json({ rows: [], count: 0, limit: 50 });
+      if (url === "/api/analyses/compare?a=x&b=y") return json({ older: side("x"), newer: side("y"), measurements: [] });
+      throw new Error(`unexpected ${url}`);
+    });
+    render(
+      <Providers>
+        <AppLayout>
+          <CompareRoute />
+        </AppLayout>
+      </Providers>,
+    );
+    expect(await screen.findByText("These two analyses have no measurement in common.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Compare analyses" })).toBeTruthy();
+    expect(compareMetadata.title).toBe("Compare analyses · AIcoach");
+    expect(compareInstant).toBe(false);
   });
 
   it("composes the Evidence area: the panel on /swing/new and the phone chip in the top bar; none on /account", async () => {

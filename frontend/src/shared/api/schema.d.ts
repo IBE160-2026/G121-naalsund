@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analyses/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Analyses
+         * @description Two of the player's `result` analyses side by side: the older first, each measurement both share.
+         */
+        get: operations["compare_analyses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analyses/{analysis_id}": {
         parameters: {
             query?: never;
@@ -567,6 +587,46 @@ export interface components {
             original_filename: string;
         };
         /**
+         * CompareMeasurement
+         * @description One measurement key both stored results have, with each side's stored item as is.
+         */
+        CompareMeasurement: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "hip_toward_ball" | "posture_angle_change" | "hand_path_over_top" | "trail_hip_sway";
+            newer: components["schemas"]["MeasurementItem"];
+            older: components["schemas"]["MeasurementItem"];
+        };
+        /**
+         * CompareOut
+         * @description The older analysis (by `created_at`, then ID) and the newer one, whatever order they were asked in.
+         */
+        CompareOut: {
+            /** Measurements */
+            measurements: components["schemas"]["CompareMeasurement"][];
+            newer: components["schemas"]["CompareSide"];
+            older: components["schemas"]["CompareSide"];
+        };
+        /** CompareSide */
+        CompareSide: {
+            /**
+             * Analysis Id
+             * Format: uuid
+             */
+            analysis_id: string;
+            /** Clip Deleted */
+            clip_deleted: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Main Finding Label */
+            main_finding_label: string | null;
+        };
+        /**
          * ConfigOut
          * @description Public runtime config. Only fields whose feature exists.
          */
@@ -603,7 +663,7 @@ export interface components {
          * @description The one list of error codes the API may emit.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing" | "email_invalid" | "password_invalid" | "consent_required" | "consent_outdated" | "email_taken" | "invalid_credentials" | "not_authenticated" | "session_invalid" | "library_full" | "unsupported_format" | "no_video_stream" | "clip_too_long" | "upload_too_large" | "result_outdated" | "retry_not_allowed" | "playback_not_ready" | "playback_unavailable" | "range_not_satisfiable" | "analysis_in_progress" | "chat_not_available" | "llm_unavailable" | "feature_disabled" | "question_invalid";
+        ErrorCode: "not_found" | "method_not_allowed" | "validation_error" | "internal_error" | "database_unavailable" | "csrf_header_missing" | "email_invalid" | "password_invalid" | "consent_required" | "consent_outdated" | "email_taken" | "invalid_credentials" | "not_authenticated" | "session_invalid" | "library_full" | "unsupported_format" | "no_video_stream" | "clip_too_long" | "upload_too_large" | "result_outdated" | "retry_not_allowed" | "playback_not_ready" | "playback_unavailable" | "range_not_satisfiable" | "analysis_in_progress" | "chat_not_available" | "llm_unavailable" | "feature_disabled" | "question_invalid" | "compare_same_analysis" | "compare_not_available";
         /**
          * ErrorResponse
          * @description The error envelope: `{"error": {"code", "message"}}`.
@@ -1118,7 +1178,75 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    compare_analyses: {
+        parameters: {
+            query: {
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareOut"];
+                };
+            };
+            /** @description Not signed in (`invalid_credentials`, `not_authenticated`, `session_invalid`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (`not_found`, `feature_disabled`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1176,7 +1304,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1185,7 +1313,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1250,7 +1378,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1259,7 +1387,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1317,7 +1445,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1326,7 +1454,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1397,7 +1525,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1406,7 +1534,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1474,7 +1602,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1541,7 +1669,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1550,7 +1678,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1610,7 +1738,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1706,7 +1834,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1715,7 +1843,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1762,7 +1890,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1834,7 +1962,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1861,7 +1989,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1919,7 +2047,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1987,7 +2115,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1996,7 +2124,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2054,7 +2182,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2063,7 +2191,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2132,7 +2260,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`) */
+            /** @description Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, `playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2150,7 +2278,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`) */
+            /** @description Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, `consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`) */
             422: {
                 headers: {
                     [name: string]: unknown;

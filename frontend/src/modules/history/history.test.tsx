@@ -1,16 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type AnalysisListRow, setUnauthorizedHandler } from "@/shared/api";
+import { type AnalysisListRow, queryKeys, setUnauthorizedHandler } from "@/shared/api";
 
 import { HistoryPage } from ".";
 
 const notFound = vi.fn();
+const push = vi.fn();
 vi.mock("next/navigation", () => ({
   notFound: () => notFound(),
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push }),
   usePathname: () => "/history",
 }));
 
@@ -56,6 +57,7 @@ const analysesCalls = () => fetchMock.mock.calls.filter(([url]) => url === "/api
 
 beforeEach(() => {
   notFound.mockReset();
+  push.mockReset();
   setUnauthorizedHandler(vi.fn());
   rows = [FIRST_FROM_API, SECOND_FROM_API];
   configReply = () => config({ history_enabled: true });
@@ -133,17 +135,16 @@ describe("HistoryPage list", () => {
     expect(metas).toEqual(["clip in swing library", "clip deleted"]);
   });
 
-  it("rows are whole-row links ≥ 44px tall (min-h-14, full width), with a chevron and no delete control", async () => {
+  it("rows are whole-row links ≥ 44px tall (min-h-14, full width), with a chevron and no control inside", async () => {
     renderPage();
     await screen.findByText("9 Nov · Early extension");
     for (const link of links()) {
       expect(link.className).toContain("min-h-14");
       expect(link.className).toContain("flex-1");
       expect(link.querySelector("svg.lucide-chevron-right")).toBeTruthy();
-      expect(link.querySelectorAll("a, button")).toHaveLength(0);
+      expect(link.querySelectorAll("a, button, input")).toHaveLength(0);
     }
     expect(within(list()).queryAllByRole("button")).toHaveLength(0);
-    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("queued / rejection / failed rows: their finding, no band, still links", async () => {
@@ -184,5 +185,85 @@ describe("HistoryPage list", () => {
     renderPage();
     expect(await screen.findByText("No analyses yet.")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
+  });
+});
+
+describe("HistoryPage compare selection (Story 7.2)", () => {
+  const button = () => screen.getByRole("button", { name: "Compare these two" }) as HTMLButtonElement;
+  const tick = (date: string) => screen.getByRole("checkbox", { name: `Compare analysis of ${date}` }) as HTMLInputElement;
+  const THIRD = row({ analysis_id: "a-6", created_at: `${YEAR}-11-15T12:00:00Z`, main_finding_label: "Over the top" });
+
+  it("a 'Compare' tick only on result rows, beside (never inside) the row link, with a ≥ 44px label target", async () => {
+    rows = [FIRST_FROM_API, QUEUED, REJECTION, FAILED, SECOND_FROM_API];
+    renderPage();
+    await screen.findByText("9 Nov · Early extension");
+    const ticks = screen.getAllByRole("checkbox");
+    expect(ticks.map((t) => t.getAttribute("aria-label"))).toEqual(["Compare analysis of 9 Nov", "Compare analysis of 12 Nov"]);
+    for (const t of ticks) {
+      const label = t.closest("label")!;
+      expect(label.textContent).toBe("Compare");
+      expect(label.className).toContain("min-h-11");
+      expect(label.className).toContain("min-w-11");
+      expect(t.closest("a")).toBeNull();
+    }
+    const cards = Array.from(document.querySelectorAll("[data-slot='analysis-row']"));
+    expect(cards.map((c) => c.querySelector("input[type='checkbox']") !== null)).toEqual([true, false, false, false, true]);
+  });
+
+  it("the button is disabled until exactly two are ticked; at two the other ticks are disabled", async () => {
+    rows = [FIRST_FROM_API, SECOND_FROM_API, THIRD];
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("9 Nov · Early extension");
+    expect(button().disabled).toBe(true);
+
+    await user.click(tick("12 Nov"));
+    expect(button().disabled).toBe(true);
+    expect(tick("9 Nov").disabled).toBe(false);
+
+    await user.click(tick("15 Nov"));
+    expect(button().disabled).toBe(false);
+    expect(tick("9 Nov").disabled).toBe(true);
+    expect(tick("12 Nov").disabled).toBe(false);
+    expect(tick("15 Nov").disabled).toBe(false);
+
+    await user.click(tick("12 Nov"));
+    expect(button().disabled).toBe(true);
+    expect(tick("9 Nov").disabled).toBe(false);
+  });
+
+  it("'Compare these two' opens /history/compare with a = first ticked, b = second ticked", async () => {
+    rows = [FIRST_FROM_API, SECOND_FROM_API, THIRD];
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("9 Nov · Early extension");
+    await user.click(tick("15 Nov"));
+    await user.click(tick("9 Nov"));
+    await user.click(button());
+    expect(push).toHaveBeenCalledWith("/history/compare?a=a-6&b=a-1");
+  });
+
+  it("a ticked analysis that leaves the list on refetch no longer counts: the button disables again", async () => {
+    rows = [FIRST_FROM_API, SECOND_FROM_API, THIRD];
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <HistoryPage />
+      </QueryClientProvider>,
+    );
+    await screen.findByText("9 Nov · Early extension");
+    await user.click(tick("9 Nov"));
+    await user.click(tick("12 Nov"));
+    expect(button().disabled).toBe(false);
+
+    rows = [SECOND_FROM_API, THIRD];
+    await act(() => client.invalidateQueries({ queryKey: queryKeys.analyses }));
+    await vi.waitFor(() => expect(screen.queryByText("9 Nov · Early extension")).toBeNull());
+    expect(button().disabled).toBe(true);
+    expect(tick("15 Nov").disabled).toBe(false);
+    await user.click(tick("15 Nov"));
+    await user.click(button());
+    expect(push).toHaveBeenCalledWith("/history/compare?a=a-2&b=a-6");
   });
 });

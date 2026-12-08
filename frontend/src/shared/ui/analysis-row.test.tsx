@@ -78,6 +78,19 @@ describe("AnalysisRow", () => {
     expect(container.querySelectorAll("button")).toHaveLength(0);
   });
 
+  it("a control sits beside the link inside the same card, never inside the link", () => {
+    const { container } = render(
+      <AnalysisRow row={row()} href="/swing/a-1" control={<input type="checkbox" aria-label="Tick" />} />,
+    );
+    const link = screen.getByRole("link");
+    const tick = screen.getByRole("checkbox", { name: "Tick" });
+    expect(link.contains(tick)).toBe(false);
+    expect(link.querySelectorAll("a, button, input")).toHaveLength(0);
+    const card = container.querySelector<HTMLElement>("[data-slot='analysis-row']")!;
+    expect(card.contains(tick)).toBe(true);
+    expect(link.nextElementSibling?.contains(tick)).toBe(true);
+  });
+
   it("without href: no link, no chevron, the action at the end and the hint under the row", () => {
     const { container } = render(
       <AnalysisRow row={row()} action={<button type="button">Act</button>} hint={<p>Hint line</p>} />,

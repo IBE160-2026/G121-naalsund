@@ -51,6 +51,8 @@ class ErrorCode(StrEnum):
     LLM_UNAVAILABLE = "llm_unavailable"
     FEATURE_DISABLED = "feature_disabled"
     QUESTION_INVALID = "question_invalid"
+    COMPARE_SAME_ANALYSIS = "compare_same_analysis"
+    COMPARE_NOT_AVAILABLE = "compare_not_available"
 
 
 class ErrorBody(BaseModel):
@@ -109,6 +111,8 @@ MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.LLM_UNAVAILABLE: "The coach can't answer questions right now. Your result is complete.",
     ErrorCode.FEATURE_DISABLED: "This feature is turned off.",
     ErrorCode.QUESTION_INVALID: "Ask a question of 1 to 500 characters.",
+    ErrorCode.COMPARE_SAME_ANALYSIS: "Choose two different analyses to compare.",
+    ErrorCode.COMPARE_NOT_AVAILABLE: "You can compare two analyses once both have a result.",
 }
 
 
@@ -207,14 +211,14 @@ ERROR_RESPONSES: dict[int, dict[str, Any]] = {
     405: _response("Method not allowed (`method_not_allowed`)"),
     409: _response(
         "Conflict (`email_taken`, `library_full`, `result_outdated`, `retry_not_allowed`, `playback_not_ready`, "
-        "`playback_unavailable`, `analysis_in_progress`, `chat_not_available`)"
+        "`playback_unavailable`, `analysis_in_progress`, `chat_not_available`, `compare_not_available`)"
     ),
     413: _response("Upload too large (`upload_too_large`)"),
     415: _response("Unsupported format (`unsupported_format`)"),
     416: _response("Range not satisfiable (`range_not_satisfiable`)"),
     422: _response(
         "Validation error (`validation_error`, `email_invalid`, `password_invalid`, `consent_required`, "
-        "`consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`)"
+        "`consent_outdated`, `no_video_stream`, `clip_too_long`, `question_invalid`, `compare_same_analysis`)"
     ),
     500: _response("Internal error (`internal_error`)"),
     503: _response("Service unavailable (`database_unavailable`, `llm_unavailable`)"),

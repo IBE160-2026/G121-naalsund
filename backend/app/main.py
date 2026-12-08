@@ -25,6 +25,7 @@ from app.modules.identity.routes import router as identity_router
 from app.modules.swings import startup as swings_startup
 from app.modules.swings.analysis import worker as analysis_worker
 from app.modules.swings.analysis.routes import router as analysis_router
+from app.modules.swings.history.routes import router as history_router
 from app.modules.swings.library import playback as swings_playback
 from app.modules.swings.library.routes import router as library_router
 from app.modules.swings.upload.routes import router as upload_router
@@ -115,6 +116,8 @@ def create_app(*, start_worker: bool = True) -> FastAPI:
     app.include_router(system_router)
     app.include_router(identity_router)
     app.include_router(upload_router)
+    # Before `analysis_router`: `/api/analyses/compare` must never reach `/api/analyses/{analysis_id}`.
+    app.include_router(history_router)
     app.include_router(analysis_router)
     app.include_router(library_router)
     app.include_router(chat_router)
