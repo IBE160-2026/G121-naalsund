@@ -236,6 +236,14 @@ class EventErrors(_Model):
     impact: int | None = None
 
 
+class ObservationRow(_Model):
+    """The clip's observation as the report prints it (always band low: unverified)."""
+
+    measurement_key: str
+    band: str
+    text: str
+
+
 class ClipRow(_Model):
     clip_file: str
     labelled: str
@@ -243,6 +251,7 @@ class ClipRow(_Model):
     faults: list[FaultOutcome]
     main_finding: str | None
     event_errors: EventErrors | None
+    observation: ObservationRow | None = None
 
 
 class ClipError(_Model):
@@ -294,10 +303,24 @@ class SM4Check(_Model):
     present: bool
 
 
+class SM4Details(_Model):
+    """What the engine produced for the early-extension fault on one clip (printed, not scored)."""
+
+    outcome: str | None  # None: the result has no early-extension item
+    band: Band | None
+    measurement: str | None  # the measurement's display text, e.g. "9% of body height"
+    measurement_band: Band | None
+    chain: list[str]  # chain link labels, cause first
+    key_frames: list[str]  # key-frame events in the result
+    drill: str | None
+    mobility: str | None
+
+
 class SM4Clip(_Model):
     clip_file: str
     checks: list[SM4Check]
     complete: bool
+    details: SM4Details | None = None  # None: no result (missing or errored clip)
 
 
 class SM4(_Model):
@@ -317,10 +340,17 @@ class SM5(_Model):
     verdict: Literal["pass", "fail", "counts only", "no clips"]
 
 
+class SM6Reason(_Model):
+    code: str
+    label: str
+    guide_step: str
+
+
 class SM6Clip(_Model):
     clip_file: str
     passed: bool
     problems: list[str]
+    reasons: list[SM6Reason] = Field(default_factory=list)
 
 
 class SM6(_Model):
@@ -405,6 +435,31 @@ def _clip_row(entry: EvalEntry, decided: Sequence[str]) -> ClipRow:
         faults=faults,
         main_finding=result.main_finding if result is not None else None,
         event_errors=_event_errors(entry),
+        observation=_observation(result),
+    )
+
+
+def _observation(result: AnalysisResult | None) -> ObservationRow | None:
+    obs = result.observation if result is not None else None
+    if obs is None:
+        return None
+    return ObservationRow(measurement_key=obs.measurement_key, band=obs.band, text=obs.text)
+
+
+def _sm4_details(result: AnalysisResult | None) -> SM4Details | None:
+    if result is None:
+        return None
+    fault = next((f for f in result.faults if f.key == SM4_FAULT), None)
+    measurement = next((m for m in result.measurements if m.key == SM4_MEASUREMENT), None)
+    return SM4Details(
+        outcome=fault.outcome if fault is not None else None,
+        band=fault.band if fault is not None else None,
+        measurement=measurement.display if measurement is not None else None,
+        measurement_band=measurement.band if measurement is not None else None,
+        chain=[link.label for link in fault.chain] if fault is not None else [],
+        key_frames=[k.event for k in result.key_frames],
+        drill=fault.drill.name if fault is not None and fault.drill is not None else None,
+        mobility=fault.mobility.name if fault is not None and fault.mobility is not None else None,
     )
 
 
@@ -493,7 +548,8 @@ def _sm4(entries: Sequence[EvalEntry], rules: RuleTable) -> SM4:
             SM4Check(name="drill", present=fault is not None and fault.drill is not None),
             SM4Check(name="mobility", present=fault is not None and fault.mobility is not None),
         ]  # fmt: skip
-        rows.append(SM4Clip(clip_file=e.label.clip_file, checks=checks, complete=all(c.present for c in checks)))
+        rows.append(SM4Clip(clip_file=e.label.clip_file, checks=checks, complete=all(c.present for c in checks),
+                            details=_sm4_details(result)))  # fmt: skip
     complete = sum(r.complete for r in rows)
     note = "explanation is filled by the app (Epic 4), not the engine"
     if not rows:
@@ -539,7 +595,8 @@ def _sm6(entries: Sequence[EvalEntry]) -> SM6:
             if any(not reason.guide_step.strip() for reason in r.reasons):
                 problems.append("a reason has no guide step")
             problems += [f"fault {f.key} is {f.outcome}" for f in r.faults if f.outcome != "absent"]
-        rows.append(SM6Clip(clip_file=e.label.clip_file, passed=not problems, problems=problems))
+        reasons = [SM6Reason(code=x.code, label=x.label, guide_step=x.guide_step) for x in r.reasons] if r else []
+        rows.append(SM6Clip(clip_file=e.label.clip_file, passed=not problems, problems=problems, reasons=reasons))
     n = len(rows)
     passed = sum(r.passed for r in rows)
     return SM6(clips=rows, result=Ratio(hits=passed, n=n), met=n >= 1 and passed == n,
@@ -641,6 +698,9 @@ def render(report: Report) -> str:
             lines.append("    events: -")
         else:
             lines.append(f"    events: address {_signed(ev.address)}, top {_signed(ev.top)}, impact {_signed(ev.impact)}")
+        if row.observation is not None:
+            o = row.observation
+            lines.append(f"    observation: {o.measurement_key} ({o.band}, unverified): {o.text}")
     lines += ["", "Missing"]
     lines += [f"- {m}" for m in report.missing] or ["- none"]
     lines += ["", "Errors"]
@@ -679,6 +739,7 @@ def render(report: Report) -> str:
     for c in s4.clips:
         checks = ", ".join(f"{k.name} {'present' if k.present else 'absent'}" for k in c.checks)
         lines.append(f"- {c.clip_file}: {checks}")
+        lines += _sm4_detail_lines(c.details)
     lines.append(f"  Note: {s4.note}.")
 
     s5 = report.sm5
@@ -689,7 +750,23 @@ def render(report: Report) -> str:
     lines += ["", f"SM-6 rejections: {s6.result.text} pass, {_met(s6.met)}" + (f" ({s6.note})" if s6.note else "")]
     for c in s6.clips:
         lines.append(f"- {c.clip_file}: " + ("pass" if c.passed else "fail: " + "; ".join(c.problems)))
+        lines += [f"    reason {x.code}: {x.label} \u2014 {x.guide_step}" for x in c.reasons]
     return "\n".join(lines) + "\n"
+
+
+def _sm4_detail_lines(d: SM4Details | None) -> list[str]:
+    if d is None:
+        return ["    no result"]
+    fault = "-" if d.outcome is None else d.outcome + (f" ({d.band})" if d.band else "")
+    measurement = "-" if d.measurement is None else f"{d.measurement} ({d.measurement_band})"
+    return [
+        f"    fault: {fault}",
+        f"    measurement {SM4_MEASUREMENT}: {measurement}",
+        f"    chain: {' -> '.join(d.chain) or 'none'}",
+        f"    key frames: {', '.join(d.key_frames) or 'none'}",
+        f"    drill: {d.drill or 'none'}",
+        f"    mobility: {d.mobility or 'none'}",
+    ]
 
 
 # --------------------------------------------------------------------------- bench

@@ -1,0 +1,109 @@
+---
+title: 'Story 8.4: Run the evaluation set and record SM-1 to SM-6'
+type: 'chore'
+created: '2026-12-08'
+status: 'in-progress'
+baseline_revision: '724235393dbf9d2a93a6dcf1a7f99ffbffb93c4d'
+review_loop_iteration: 0
+followup_review_recommended: false
+context:
+  - '{project-root}/G121-naalsund/docs/_bmad-output/planning-artifacts/autonomous-build-decisions.md'
+  - '{project-root}/G121-naalsund/docs/_bmad-output/implementation-artifacts/epic-8-context.md'
+warnings: ['oversized']
+deferred: []
+---
+
+<intent-contract>
+
+## Intent
+
+**Problem:** The held-back evaluation split (18 clips in `eval/labels.yaml`) has never been run, so the course report has no honest SM-1 to SM-6 numbers. The text report also prints only present/absent for SM-4 and pass/fail for SM-6, so it cannot show the engine's fault, measurement, chain, key frames, drill and mobility (SM-4) or the rejection reasons with filming tips (SM-6) that the summary must quote "from the report".
+
+**Approach:** First make the eval text report print those details (and each clip's observation), commit that, rebuild the backend image, then run the evaluation split **exactly once** in the backend container with thresholds frozen, save stdout verbatim plus a run record and a short summary under `docs/evaluation/`, and apply the FR-9 status fallback only if its condition is met.
+
+## Boundaries & Constraints
+
+**Always:**
+- Order is fixed: (1) report-detail code + tests, verified, committed; (2) `docker compose build backend` (cache allowed); (3) record `git rev-parse HEAD` (full hash) and the tree is clean; (4) the one run; (5) docs; (6) fallback only if its condition holds; (7) commit.
+- **The run happens once.** If it fails before any clip is analysed (image/compose/labels/env error, no clip lines on stderr), fix the cause and start it again, and record that in the run record. Once a clip has been analysed, that output is final: never re-run, never re-run single evaluation clips, never tune on it, never change a threshold, unit or measurement because of it (D5/D6, AD-24).
+- Run it from Git Bash with path conversion off, nothing else heavy running alongside (16 GB RAM):
+  `cd <repo>; MSYS_NO_PATHCONV=1 docker compose run --rm -v "<EVAL_DATA_DIR>:/eval-data:ro" -e EVAL_DATA_DIR=/eval-data backend aicoach-engine eval --split evaluation > D:/tmp-aicoach/eval-stdout.txt 2> D:/tmp-aicoach/eval-stderr.txt; echo $?`
+  where `<EVAL_DATA_DIR>` is the value of the `EVAL_DATA_DIR=` line in `.env` (read only that one line; `D:/IBE160 Prog m KI/AIcoach-eval-data`). This is the AC's PowerShell command with `${env:EVAL_DATA_DIR}` expanded; the run record names both forms.
+- `docs/evaluation/eval-evaluation-2026-12-08.txt` = the stdout bytes unchanged (copy the file; no BOM, no edits). The report header already holds the run date, `rules_hash` and `pose_backend`.
+- `docs/evaluation/eval-evaluation-2026-12-08.run.md` = run record: local date/time, full commit hash of HEAD at the run, branch, the command (both forms), backend image id (`docker compose images backend` / `docker image inspect`), exit code, SHA-256 of the report file, the stderr progress lines (clip names only; never env values), any restart before the first clip and why.
+- `docs/evaluation/summary-sm1-sm6.md` = short summary for the course report. Every figure as `x of n` with its sample size. SM-1: per verified fault detected/total, pass at ≥ 2 of 3, "not testable (n clips)" below 3; possible never counts (FR-9). SM-2: "No verified fault found" (`main_finding no_fault`) on the clean clips, pass at ≥ 2 of ≥ 3. SM-3: no decided fault verified on the clips labelled with other faults (short backswing, under plane, sway), and any observation shown as an unverified observation (`band: low`; the app labels it "Unverified — confirm with a coach"/observation card). SM-4: the clear early-extension evaluation clip (the one the report marks complete; if none is complete, the one with most checks present, stated as such) with its fault outcome, measurement value, band, chain links, key-frame events, drill and mobility names from the report, and the explanation part cited to Story 8.3 (`frontend/e2e/uj5-smoke.spec.ts`, spec-8-3 verification result). SM-5: high vs low correct rates if each has ≥ 3, else counts described. SM-6: face-on and out-of-frame clips each with outcome, reason codes/labels and `guide_step`s. Also: the events (FR-6) line, the run date, full commit hash, `rules_hash`, `pose_backend`, `EVENT_DETECTOR`, a note that `rules_hash` differs from the 2026-12-01 tuning report (`d68f31f4…`) only because coach text sections were added after Story 2.12 (`git diff fa0c215 <run commit> -- config/rules.yaml` changes no threshold, unit, measurement or status line), the over the top vs sway choice is not revisited, and a "Shortfall" section whenever any fault fails SM-1.
+- FR-9 fallback, decided only from the SM-1 lines of the run:
+  - exactly two of the three active faults fail SM-1 → set `status: possible_only` on those two in `config/rules.yaml` (only those two lines change), record `rules_hash` before and after (`uv run python -c` with `aicoach_engine.rules` loader, or `sha256sum config/rules.yaml`, the loader hashes the raw bytes), state that the reported SM figures are those of the run before the edit, update tests that assert the old outcome only where the test encodes the old status (each change named in Design/Verification), run the full `uv run pytest` (background, ~20 min, `--basetemp=D:/tmp-aicoach/pytest`) to green. If `early_extension` is one of them: run `uv run aicoach-engine analyse ../samples/ee-01.mp4` to get the new outcome, update `samples/README.md` (every sample row whose expected outcome changes) and `frontend/e2e/uj5-smoke.spec.ts` assertions to the new rendered outcome, and the smoke test must pass against the rebuilt Compose stack (this is the D12 browser check).
+  - exactly one fails, or all three fail → no status change; the shortfall is documented in the summary. (Three failing is not covered by the AC's two-fault rule; the conservative reading is no change, flagged **review** for the author in Design Notes and `manual-checks.md`.)
+  - none fail → record as pass.
+- After the run: `git diff <baseline> -- config/rules.yaml` shows nothing, or only the allowed `status:` lines. `aicoach-engine tune --split evaluation` still exits non-zero with "Tuning tools never read the evaluation split (AD-24)" (run it in the backend container or with `uv run`; it reads nothing).
+- `.env` is never printed, copied or changed (D3); read only the `EVAL_DATA_DIR=` line. Scratch only in `D:/tmp-aicoach` (delete at the end). `docker compose stop` for anything started (the run starts `db`); never `down -v`, never delete containers/images/volumes/cache (D8).
+- `docs/_bmad-output/implementation-artifacts/manual-checks.md`: add a line for any **review** item (three-fault case or a demotion the author should see).
+
+**Never:** no second run of the evaluation split or any evaluation clip; no tuning (`tune`) on it; no edit to thresholds, units, measurements, labels, `EVAL_DATA_DIR`, `docs/prd/`, UX docs; no sway swap; no change to how SM figures are scored (only what the report prints); no `.env` output in any file or log.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| SM-4 details | EE clip with verified fault | report line shows outcome, band, measurement display, chain labels, key-frame events, drill name, mobility name | missing parts print `-` / "none" |
+| SM-4 no result | EE clip missing/errored | row prints "no result", checks absent | no crash |
+| SM-6 details | rejected clip | report lists each reason `code: label — guide_step` | no reasons → "no reason" problem as today |
+| Observation | clip with observation | per-clip row prints `observation: <measurement_key> (low, unverified): <text>` | none → no line |
+| Tune refused | `tune --split evaluation` | exit ≠ 0, AD-24 message, nothing read | unchanged code |
+
+</intent-contract>
+
+## Code Map
+
+- `backend/engine/src/aicoach_engine/evaluation.py` -- `ClipRow` (~L238), `SM4Clip`/`_sm4` (~L285/L470), `SM6Clip`/`_sm6` (~L315/L525), `render` (~L600). Add detail fields to the report models (e.g. `ClipRow.observation`, `SM4Clip.details` with fault outcome/band, measurement `display`, chain labels, key-frame events, drill/mobility names; `SM6Clip.reasons` as `code`, `label`, `guide_step`) and print them. Scoring (`met`, ratios, verdicts) must not change. `score` stays pure.
+- `backend/engine/src/aicoach_engine/result.py` -- `FaultItem`, `ChainLink.label`, `Exercise.name`, `MeasurementItem.display`, `ObservationItem` (`measurement_key`, `text`, `band: "low"`), `ReasonItem` (`code`, `label`, `guide_step`), `AnalysisResult.key_frames[].event`.
+- `backend/engine/src/aicoach_engine/cli.py` -- `_eval` prints `render(report)` to stdout (UTF-8), progress per clip to stderr; `_tune` refuses `--split evaluation` before reading anything. No change expected.
+- `backend/tests/engine/test_evaluation.py`, `test_eval_models.py`, `test_cli_eval.py` -- existing scoring/render tests built from synthetic `AnalysisResult`s; extend for the new lines (matrix rows). `test_cli_tune.py` covers the refusal.
+- `eval/labels.yaml` -- evaluation split: EE ×3, LOP ×3, OTT ×3, clean ×3 (incl. `lang-demo-sving.MP4`), sway ×2, short backswing, under plane, 2 rejections (face-on, out of frame). Read only.
+- `config/rules.yaml` -- `faults.<key>.status` at L26 (early_extension), L56 (loss_of_posture), L86 (over_the_top); `sway` reserve. Thresholds unchanged since `fa0c215` (Story 2.12).
+- `eval/reports/2026-12-01-eval-tuning-after.txt` -- tuning baseline (EE 1 of 2, LOP 0 of 2, OTT 2 of 2; rules_hash d68f31f4…, mediapipe, wrist). Format reference for the summary.
+- `docker-compose.yml` -- `backend` mounts `./config` and `./eval` read only, `env_file: .env` (`EVENT_DETECTOR=wrist`, `POSE_BACKEND` empty → default), `depends_on: db`. Current image `g121-naalsund-backend` predates Story 8.1, so rebuild first.
+- `samples/README.md` L22 (ee-01 verified low), L25 (ott-01), L27 (speed-15s), L34 (lop-01); `frontend/e2e/uj5-smoke.spec.ts` L55–56 -- touched only under the EE-demotion branch.
+- `backend/tests/engine/test_samples_models.py` -- asserts ee-01 verified early extension (`models` marker); would change only under EE demotion.
+
+## Tasks & Acceptance
+
+**Execution:**
+- `backend/engine/src/aicoach_engine/evaluation.py` -- report detail fields and render lines (SM-4 details, SM-6 reasons, per-clip observation) -- the summary quotes the report (SM-4, SM-6, SM-3).
+- `backend/tests/engine/test_evaluation.py` (and `test_eval_models.py` if models are asserted there) -- tests for each matrix row; existing expectations unchanged.
+- Commit 1 ("Story 8.4: print SM-4 details, SM-6 reasons and observations in the eval report"), then rebuild the backend image and do the one run per Boundaries.
+- `docs/evaluation/eval-evaluation-2026-12-08.txt`, `docs/evaluation/eval-evaluation-2026-12-08.run.md`, `docs/evaluation/summary-sm1-sm6.md` -- new.
+- `config/rules.yaml`, tests, `samples/README.md`, `frontend/e2e/uj5-smoke.spec.ts` -- only under the FR-9 two-fault branch.
+- `docs/_bmad-output/implementation-artifacts/manual-checks.md` -- review/D2 lines.
+- This spec -- fill `## Verification Result` (commands, exit codes, SM figures, fallback branch taken, commits).
+
+**Acceptance Criteria:**
+- Given the committed code and rebuilt image, when the evaluation split is run once in the backend container, then `docs/evaluation/eval-evaluation-2026-12-08.txt` holds the verbatim report with SM-1 to SM-6 counts, `rules_hash` and `pose_backend`, and the run record holds the run date and the full commit hash.
+- Given the summary, when it is read, then every SM figure has its sample size; SM-1 shows detected/total per fault with pass/fail or "not testable (n clips)"; possible faults are not counted; SM-2, SM-3, SM-5 and SM-6 are stated as in Boundaries; SM-4 lists the engine parts for the clear EE clip and cites Story 8.3 for the explanation.
+- Given the run is done, when `git diff <baseline_revision> -- config/rules.yaml` is taken, then it is empty or holds only the allowed `status: possible_only` lines, and `tune --split evaluation` is still refused.
+- Given the SM-1 result, when the fallback rule is applied, then the branch taken matches Boundaries and is documented (and, under the two-fault branch, `uv run pytest` passes and, if EE was demoted, the smoke test passes again).
+
+## Spec Change Log
+
+## Review Triage Log
+
+## Design Notes
+
+- **Why touch code in an eval story.** The AC wants the summary to record SM-4's measurement, chain, key frame, drill and mobility and SM-6's reasons with filming tips "from the report". The report printed only present/absent; re-running clips to get the details would break "run once". So the render is enriched first, committed, and the commit that produced the report is the one recorded.
+- **Exact command in Git Bash.** PowerShell 5.1 `>` writes UTF-16; Git Bash keeps the UTF-8 bytes. `MSYS_NO_PATHCONV=1` stops Git Bash from rewriting `/eval-data` into a Windows path.
+- **Three faults failing.** PRD §4.4 only names the two-fault case; the AC licenses a `status` edit only there. Demoting all three would leave the MVP with no verified fault and break the examiner path; the conservative reading is no edit plus a documented shortfall marked **review**.
+- **D12.** Eval/docs story: no browser check unless the EE demotion branch changes `ee-01`'s outcome; then the UJ-5 smoke test against the rebuilt Compose stack is the browser check (plus one playwright-cli screenshot to `screenshots/8-4/`).
+
+## Verification
+
+**Commands:**
+- `cd backend; uv run pytest tests/engine/test_evaluation.py tests/engine/test_eval_models.py tests/engine/test_cli_eval.py tests/engine/test_cli_tune.py tests/engine/test_labels.py -q --basetemp=D:/tmp-aicoach/pytest` -- expected: pass (before the run).
+- `cd backend; uv run ruff check engine/src tests/engine` and `uv run ruff format --check` on the changed files (if ruff is available in the env) -- expected: clean.
+- The one run (Boundaries) -- expected: exit code recorded; stdout non-empty and starts with "AIcoach evaluation report: split evaluation".
+- `git diff <baseline_revision> -- config/rules.yaml` -- expected: empty, or only allowed `status:` lines.
+- `MSYS_NO_PATHCONV=1 docker compose run --rm backend aicoach-engine tune --split evaluation; echo $?` -- expected: non-zero, AD-24 message.
+- `git grep -nE "sk-or-v1-[0-9a-f]{64}"` -- expected: no match (never print one).
+- Two-fault branch only: full `uv run pytest` green; EE demotion: `npm run test:e2e` green against the rebuilt stack.
+
+## Verification Result

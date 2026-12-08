@@ -24,7 +24,7 @@ from aicoach_engine.evaluation import (
     render,
     score,
 )
-from aicoach_engine.result import AnalysisResult
+from aicoach_engine.result import AnalysisResult, ObservationItem
 from aicoach_engine.rules import RuleTable, load_rules
 
 from .conftest import PINNED_RULES_PATH, REPO_ROOT
@@ -525,3 +525,78 @@ def test_bench_verdict(
     got_limit, verdict, got_passed = bench_verdict(duration_ms, median_s)
     assert (got_limit, got_passed) == (limit, passed)
     assert verdict.startswith(text)
+
+
+# --------------------------------------------------------------------------- report details (Story 8.4)
+
+
+def test_sm4_details_are_printed(rules: RuleTable) -> None:
+    full = make_result({"early_extension": ("verified", "medium")})
+    possible = make_result({"early_extension": ("possible", "low")})
+    report = run_score(
+        rules,
+        entry(label("tuning/a.MOV", ["early_extension"]), full),
+        entry(label("tuning/b.MOV", ["early_extension"]), possible),
+        entry(label("tuning/c.MOV", ["early_extension"]), status="missing"),
+    )
+    a, b, c = report.sm4.clips
+    assert a.details is not None and b.details is not None
+    assert (a.details.outcome, a.details.band, a.details.measurement) == ("verified", "medium", "1% of body height")
+    assert a.details.chain == ["cause", "mechanism", "fault"]
+    assert a.details.key_frames == ["address", "top", "impact"]
+    assert (a.details.drill, a.details.mobility) == ("Drill", "Drill")
+    assert (b.details.chain, b.details.drill, b.details.mobility) == ([], None, None)
+    assert c.details is None
+    assert [k.present for k in c.checks] == [False] * 7  # scoring unchanged: no result, every check absent
+    text = render(report)
+    for needle in (
+        "    fault: verified (medium)", "    measurement hip_toward_ball: 1% of body height (high)",
+        "    chain: cause -> mechanism -> fault", "    key frames: address, top, impact", "    drill: Drill",
+        "    mobility: Drill", "    fault: possible (low)", "    chain: none", "    drill: none", "    mobility: none",
+        "- tuning/c.MOV: fault verified absent", "    no result",
+    ):  # fmt: skip
+        assert needle in text, needle
+    assert (report.sm4.result.text, report.sm4.met) == ("1 of 3", True)
+
+
+def test_sm4_details_without_fault_item_print_dashes(rules: RuleTable) -> None:
+    bare = make_result().model_copy(update={"faults": [], "measurements": []})
+    report = run_score(rules, entry(label("tuning/a.MOV", ["early_extension"]), bare))
+    d = report.sm4.clips[0].details
+    assert d is not None and (d.outcome, d.measurement, d.chain) == (None, None, [])
+    text = render(report)
+    assert "    fault: -" in text and "    measurement hip_toward_ball: -" in text
+
+
+def test_sm6_reasons_are_printed(rules: RuleTable) -> None:
+    good = make_result(reasons=[("not_dtl", "view"), ("body_out_of_frame", "framing")])
+    no_reason = make_result(reasons=[])
+    report = run_score(
+        rules,
+        entry(label("x/a.MOV", expect="rejection"), good),
+        entry(label("x/b.MOV", expect="rejection"), no_reason),
+        entry(label("x/c.MOV", expect="rejection"), status="missing"),
+    )
+    a, b, c = report.sm6.clips
+    assert [(r.code, r.label, r.guide_step) for r in a.reasons] == [("not_dtl", "x", "view"),
+                                                                    ("body_out_of_frame", "x", "framing")]  # fmt: skip
+    assert b.reasons == [] and b.problems == ["no reason"]
+    assert c.reasons == [] and c.problems == ["no result"]
+    text = render(report)
+    assert "- x/a.MOV: pass\n    reason not_dtl: x — view\n    reason body_out_of_frame: x — framing\n" in text
+    assert "- x/b.MOV: fail: no reason\n" in text
+    assert (report.sm6.result.text, report.sm6.met) == ("1 of 3", False)
+
+
+def test_observation_line(rules: RuleTable) -> None:
+    obs = ObservationItem(measurement_key="hip_toward_ball", template_text="t", text="Hips moved a little.", band="low")
+    with_obs = make_result().model_copy(update={"observation": obs})
+    report = run_score(rules, entry(label("tuning/sb.MOV", ["short_backswing"]), with_obs),
+                       entry(label("tuning/c.MOV"), make_result()))  # fmt: skip
+    first, second = report.clips
+    assert first.observation is not None and first.observation.text == "Hips moved a little."
+    assert second.observation is None
+    text = render(report)
+    assert "    observation: hip_toward_ball (low, unverified): Hips moved a little." in text
+    assert text.count("observation:") == 1
+    assert report.sm3.clips[0].passed is True  # a low observation is not a forced fit (scoring unchanged)
