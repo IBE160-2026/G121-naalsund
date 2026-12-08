@@ -26,7 +26,7 @@ from aicoach_engine import RuleTable
 from app.modules.coach.facts import CoachFacts, FactFault
 from app.modules.coach.grounding import BasedOnEvidence, BasedOnFact, ChatOut, ChatRefusalClass
 
-__all__ = ["mock_answer"]
+__all__ = ["mock_answer", "not_measured_text"]
 
 NO_FAULT = "no_fault"
 
@@ -58,6 +58,17 @@ def _main_verified(facts: CoachFacts) -> FactFault | None:
     if not verified or facts.main_finding == NO_FAULT:
         return None
     return next((f for f in verified if f.key == facts.main_finding), verified[0])
+
+
+def not_measured_text(facts: CoachFacts, rules: RuleTable) -> str:
+    """The `not_measured` refusal text: with the main verified fault's drill as the next step when there
+    is one (`not_measured_with_drill`), else the plain `not_measured` text. Shared by the Mock and the
+    chat service, so both adapters give the same refusal (UJ-7, BI-1)."""
+    refusals = rules.coach.refusals
+    main = _main_verified(facts)
+    if main is not None and main.drill is not None:
+        return refusals.not_measured_with_drill.format(drill_name=main.drill.name)
+    return refusals.not_measured
 
 
 def _evidence_id(facts: CoachFacts, fault: FactFault) -> str | None:
@@ -160,10 +171,7 @@ def mock_answer(facts: CoachFacts, question: str, rules: RuleTable) -> ChatOut:
         extra = (OBSERVATION,) if facts.observation is not None else ()
         return _refusal("not_measured", refusals.outside_rule_table, *extra)
     if _has(question, keywords.not_measured):
-        main = _main_verified(facts)
-        if main is not None and main.drill is not None:
-            return _refusal("not_measured", refusals.not_measured_with_drill.format(drill_name=main.drill.name))
-        return _refusal("not_measured", refusals.not_measured)
+        return _refusal("not_measured", not_measured_text(facts, rules))
 
     analysis_words = [*keywords.on_topic, *(f.label for f in facts.faults), *(m.label for m in facts.measurements)]
     if _has(question, analysis_words):

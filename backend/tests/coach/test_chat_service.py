@@ -309,3 +309,38 @@ async def test_the_mock_through_ask_never_raises_and_passes(
     assert (line["source"], line["attempts"], line["outcome"]) == ("mock", "1", "ok")
     logged = "\n".join(r.getMessage() for r in caplog.records)
     assert question not in logged and reply.text not in logged
+
+
+# BI-1 (user journey check, UJ-7): the real model is only given the plain `not_measured` text, so a
+# grip question on a verified result must still name the drill, as the Mock does.
+NOT_MEASURED = ChatOut(
+    kind="refusal", refusal_class="not_measured", text=rules().coach.refusals.not_measured, based_on=[RULE_TABLE]
+)
+
+
+@pytest.mark.parametrize(("adapter", "source"), [("openrouter", "llm"), ("mock", "mock")])
+async def test_not_measured_on_a_verified_result_names_the_drill(adapter: str, source: str) -> None:
+    facts = facts_for("ee_high")
+    drill = next(f.drill for f in facts.faults if f.outcome == "verified" and f.drill is not None)
+    reply = await run(Fake(NOT_MEASURED, adapter=adapter), facts)
+    assert reply.text == rules().coach.refusals.not_measured_with_drill.format(drill_name=drill.name)
+    assert (reply.kind, reply.refusal_class, reply.source, reply.attempts) == ("refusal", "not_measured", source, 1)
+
+
+async def test_not_measured_without_a_verified_fault_keeps_the_plain_text() -> None:
+    reply = await run(Fake(NOT_MEASURED), facts_for("no_fault_with_observation"))
+    assert (reply.text, reply.refusal_class) == (rules().coach.refusals.not_measured, "not_measured")
+
+
+async def test_the_outside_rule_table_refusal_is_left_alone() -> None:
+    out = NOT_MEASURED.model_copy(update={"text": rules().coach.refusals.outside_rule_table})
+    reply = await run(Fake(out), facts_for("ee_high"))
+    assert reply.text == rules().coach.refusals.outside_rule_table
+
+
+@pytest.mark.parametrize("name", list(SM13))
+async def test_the_real_model_and_the_mock_give_the_same_grip_refusal(name: str) -> None:
+    facts = facts_for(name)
+    mock = mock_answer(facts, "Should I change my grip as well?", rules())
+    reply = await run(Fake(NOT_MEASURED), facts)
+    assert (reply.text, reply.refusal_class) == (mock.text, mock.refusal_class)
