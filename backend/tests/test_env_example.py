@@ -93,7 +93,7 @@ def test_required_value(key: str, expected: str) -> None:
     assert _values()[key] == expected, f"{key} must be {expected!r} in .env.example"
 
 
-def test_no_real_openrouter_key_anywhere() -> None:
+def test_env_example_has_no_openrouter_key() -> None:
     text = ENV_EXAMPLE.read_text(encoding="utf-8")
     assert len(KEY_PATTERN.findall(text)) == 0, ".env.example holds a real OpenRouter key"
 
