@@ -2,7 +2,7 @@
 title: 'Story 8.3: Automate the examiner path as the one Playwright smoke test'
 type: 'feature'
 created: '2026-12-08'
-status: 'in-progress'
+status: 'done'
 baseline_revision: '0f3cfdb0a9628dad61f5d3bca2fa771cac367afa'
 review_loop_iteration: 0
 followup_review_recommended: false
@@ -106,3 +106,21 @@ deferred: []
 **Browser check (D12, story key `8-3-automate-examiner-path-playwright-smoke-test`):** commit the code first; `docker compose stop` (dev stack, if running); `git clone` the repo into `D:/tmp-aicoach/clean-8-3`, check out `epic-8`; `cp .env.example .env`; `docker compose -p aicoach-83 up --build -d`; wait for `http://localhost:8080/api/health`; `/api/config` `mock_mode: true`, `chat_enabled: true`. Run `cd frontend; npm run test:e2e` from the main repo → pass (record duration). Then append `FEATURE_CHAT=false` to the clone's `.env`, `docker compose -p aicoach-83 up -d`, confirm `chat_enabled: false`, run again → pass. Fail-fast rows: (a) rejection — make a 2 s non-swing clip with ffmpeg in `D:/tmp-aicoach` (e.g. `-f lavfi -i color=c=gray:s=720x1280:d=2`) and run with `UJ5_CLIP=<it>` → the test fails within seconds of the outcome with `Cannot analyse` in its error; (b) failure — run normally and, once the step log shows progress, `docker compose -p aicoach-83 restart backend` so the startup catch-up marks the analysis failed → the test fails with `Not analysed` well before 180 s. In both, the account is deleted afterwards. Check no `uj5-smoke-` users remain (psql in the `aicoach-83` db container). Screenshot via `playwright-cli -s=8-3` of a result (or the Playwright trace screenshot) to `docs/_bmad-output/implementation-artifacts/screenshots/8-3-automate-examiner-path-playwright-smoke-test/`. Cleanup: close sessions, `docker compose -p aicoach-83 stop`, delete `D:/tmp-aicoach`.
 
 **Manual checks (D2):** remove the stopped `aicoach-83` compose project (containers + volumes) when no longer needed.
+
+## Verification Result
+
+Run 2026-12-08 on `epic-8` (code commit `6105cf7` plus the locator fixes below), stack from a fresh clone in `D:/tmp-aicoach/clean-8-3` with `cp .env.example .env` and `docker compose -p aicoach-83 up --build -d`; `/api/config` `mock_mode: true`.
+
+- `npm test` (eslint + vitest): pass (1371 tests). `npx tsc --noEmit`: no errors. `uv run pytest tests/test_readme.py tests/test_repo_hygiene.py`: 48 passed. Key regex `git grep`: no match.
+- **Chat on** (`chat_enabled: true`): `npm run test:e2e` → 1 test, passed in 16.8 s (17.7 s total), including the "Based on:" answer to the first suggested question.
+- **Chat off** (`FEATURE_CHAT=false` appended to the clone's `.env`, `up -d`, `chat_enabled: false`): 1 test, passed in 19.9 s; no composer, no "Ask the coach".
+- **Rejection** (`UJ5_CLIP` = 2 s gray 720×1280 clip from ffmpeg): failed after 5.4 s with `Error: Analysis ended as "Cannot analyse"`.
+- **Failure** (`docker compose -p aicoach-83 restart backend` once the analysis was `running`, 5 s in): failed after 11.8 s with `Error: Analysis ended as "Not analysed"`.
+- After the four runs, `select count(*) from users where email like 'uj5-smoke-%'` in the `aicoach-83` db → 0 (every run deleted its account, pass or fail).
+- First runs found two locator problems in the test (no app change): `getByLabel("Swing clip")` also matched the consent checkbox (its text contains "swing clip") → `exact: true`; "In your swing library" exists twice (the phone header copy is hidden on desktop) → every result assertion uses the first *visible* match.
+- Browser check (D12): `playwright-cli -s=8-3` signed up `d12-8-3-*`, sent `samples/ee-01.mp4` (chat off) and showed the full result: [result-chat-off-desktop.png](screenshots/8-3-automate-examiner-path-playwright-smoke-test/result-chat-off-desktop.png). Only console error: the expected 401 from `/api/me` before sign-in. The account was deleted afterwards (204).
+- Cleanup: sessions closed, `docker compose -p aicoach-83 stop`, `D:/tmp-aicoach` deleted.
+
+## Manual checks pending
+
+- Remove the stopped `aicoach-83` compose project (containers + volumes) when no longer needed (in `manual-checks.md`).

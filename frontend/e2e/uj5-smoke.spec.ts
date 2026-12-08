@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 
 // The one end-to-end test (AR-32): the examiner path UJ-5 through Caddy on :8080 against a stack
 // started from an unchanged `.env.example` (mock mode). Sign up → New swing → drop ee-01.mp4 →
@@ -14,6 +14,9 @@ const NOTICE = "Generic guidance, not medical advice — see a physiotherapist i
 const FAILURE = "Something went wrong on my side, not with your clip. Nothing was analysed.";
 
 type Config = { chat_enabled: boolean; consent: { text: string; version: string } };
+
+/** The first visible match (the phone header repeats some lines, hidden on desktop). */
+const shown = (locator: Locator) => locator.filter({ visible: true }).first();
 
 test("UJ-5: sign up, send ee-01.mp4 and get the full mock result", async ({ page }) => {
   let signedUp = false;
@@ -30,28 +33,28 @@ test("UJ-5: sign up, send ee-01.mp4 and get the full mock result", async ({ page
     signedUp = true;
 
     // Drop the clip: on desktop it is sent at once (D1.1).
-    await page.getByLabel("Swing clip").setInputFiles(CLIP);
+    await page.getByLabel("Swing clip", { exact: true }).setInputFiles(CLIP);
 
     // Wait for "5 of 5" in the step log, failing at once on a rejection or a failed analysis.
     const done = page.locator('[data-slot="step-progress"]').getByText("5 of 5", { exact: true });
     const rejected = page.getByText("Cannot analyse", { exact: true });
     const failed = page.getByText(FAILURE, { exact: true });
-    await expect(done.or(rejected).or(failed).first()).toBeVisible({ timeout: ANALYSIS_TIMEOUT_MS });
-    if (await rejected.first().isVisible()) throw new Error('Analysis ended as "Cannot analyse"');
-    if (await failed.first().isVisible()) throw new Error('Analysis ended as "Not analysed"');
+    await expect(shown(done.or(rejected).or(failed))).toBeVisible({ timeout: ANALYSIS_TIMEOUT_MS });
+    if (await shown(rejected).isVisible()) throw new Error('Analysis ended as "Cannot analyse"');
+    if (await shown(failed).isVisible()) throw new Error('Analysis ended as "Not analysed"');
 
     // The result surface (no band level or measurement number is assumed).
-    await expect(page.getByText("Verified fault", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Early extension").first()).toBeVisible();
-    await expect(page.getByText(/confidence: (high|medium|low)/).first()).toBeVisible();
-    await expect(page.getByAltText(/\d+(\.\d+)? s/).first()).toBeVisible();
-    await expect(page.getByText("Likely cause", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText(/^Drill · for /).first()).toBeVisible();
-    await expect(page.getByText(/^Mobility · for /).first()).toBeVisible();
-    await expect(page.getByText(NOTICE, { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Read my full explanation").first()).toBeVisible();
-    await expect(page.getByText("In your swing library").first()).toBeVisible();
-    await expect(page.getByText("Mock mode", { exact: true }).first()).toBeVisible();
+    await expect(shown(page.getByText("Verified fault", { exact: true }))).toBeVisible();
+    await expect(shown(page.getByText("Early extension"))).toBeVisible();
+    await expect(shown(page.getByText(/confidence: (high|medium|low)/))).toBeVisible();
+    await expect(shown(page.getByAltText(/\d+(\.\d+)? s/))).toBeVisible();
+    await expect(shown(page.getByText("Likely cause", { exact: true }))).toBeVisible();
+    await expect(shown(page.getByText(/^Drill · for /))).toBeVisible();
+    await expect(shown(page.getByText(/^Mobility · for /))).toBeVisible();
+    await expect(shown(page.getByText(NOTICE, { exact: true }))).toBeVisible();
+    await expect(shown(page.getByText("Read my full explanation"))).toBeVisible();
+    await expect(shown(page.getByText("In your swing library"))).toBeVisible();
+    await expect(shown(page.getByText("Mock mode", { exact: true }))).toBeVisible();
 
     // Chat: the first suggested question gets a coach answer with a "Based on:" footnote; with
     // chat off there is no composer and no "Ask the coach" chip.
