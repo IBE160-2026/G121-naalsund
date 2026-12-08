@@ -32,7 +32,7 @@ sway choice (D6) is not revisited.
 | SM-2 clean clips | 2 of 3 "No verified fault found" | pass (needs 2 of 3) |
 | SM-3 no forced fit | 3 of 4 clips with no decided fault verified | **fail** |
 | SM-4 complete early-extension result | 1 of 3 complete (IMG_3360) | pass (needs 1) |
-| SM-5 band calibration | high 0 of 0, medium 3 of 5, low 1 of 1 correct | not testable (fewer than 3 high and 3 low) |
+| SM-5 band calibration | high 0 of 0, medium 3 of 5, low 1 of 1 correct | counts only (fewer than 3 high and 3 low) |
 | SM-6 rejections | 2 of 2 rejected with reasons and filming tips | pass |
 | Events (FR-6) | 9 of 16 clips with impact within ±1 and top within ±2 frames | described |
 
@@ -89,7 +89,11 @@ show it. It is covered by Story 8.3: the UJ-5 smoke test `frontend/e2e/uj5-smoke
 checked, against a stack started from an unchanged `.env.example`, the template explanation
 ("Read my full explanation"), the "Mock mode" label, the chain's "Likely cause", the drill and the
 mobility exercise with its medical notice, and passed with chat on and with chat off (spec-8-3
-Verification Result, 2026-12-08, on `samples/ee-01.mp4` with the rule table before the FR-9 edit).
+Verification Result, 2026-12-08, on `samples/ee-01.mp4` with the rule table before the FR-9 edit,
+test file as of commit `0bfcf2f5c138e67e35882d1a9816c8ea84df1c19`). That evidence is historical: after
+the FR-9 edit below, early extension is reported at most as "possible", so no early-extension clip
+can show a verified fault with chain, drill and mobility any more, and the current smoke test checks
+the "possible" outcome instead. The SM-4 figure above is that of the run before the edit.
 
 ### SM-5: confidence bands
 

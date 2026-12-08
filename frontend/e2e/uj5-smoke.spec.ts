@@ -4,7 +4,7 @@ import { expect, type Locator, test } from "@playwright/test";
 
 // The one end-to-end test (AR-32): the examiner path UJ-5 through Caddy on :8080 against a stack
 // started from an unchanged `.env.example` (mock mode). Sign up → New swing → drop ee-01.mp4 →
-// the full mock result. Chat is exercised only when GET /api/config says it is on.
+// the mock result. Chat is exercised only when GET /api/config says it is on.
 // Since Story 8.4 early extension is `possible_only` (FR-9: it failed SM-1 on the evaluation set),
 // so ee-01.mp4 renders "No verified fault found" with early extension listed as possible.
 
@@ -19,7 +19,7 @@ type Config = { chat_enabled: boolean; consent: { text: string; version: string 
 /** The first visible match (the phone header repeats some lines, hidden on desktop). */
 const shown = (locator: Locator) => locator.filter({ visible: true }).first();
 
-test("UJ-5: sign up, send ee-01.mp4 and get the full mock result", async ({ page }) => {
+test("UJ-5: sign up, send ee-01.mp4 and get the mock result", async ({ page }) => {
   let signedUp = false;
   try {
     // Open the landing page and reach sign-up through its "Create account" link.

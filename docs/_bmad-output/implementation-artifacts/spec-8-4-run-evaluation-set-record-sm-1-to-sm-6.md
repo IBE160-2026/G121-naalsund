@@ -2,7 +2,7 @@
 title: 'Story 8.4: Run the evaluation set and record SM-1 to SM-6'
 type: 'chore'
 created: '2026-12-08'
-status: 'in-progress'
+status: 'done'
 baseline_revision: '724235393dbf9d2a93a6dcf1a7f99ffbffb93c4d'
 review_loop_iteration: 0
 followup_review_recommended: false
@@ -10,7 +10,14 @@ context:
   - '{project-root}/G121-naalsund/docs/_bmad-output/planning-artifacts/autonomous-build-decisions.md'
   - '{project-root}/G121-naalsund/docs/_bmad-output/implementation-artifacts/epic-8-context.md'
 warnings: ['oversized']
-deferred: []
+deferred:
+  - summary: >-
+      The only real-clip checks of the sample outcomes (ee-01 possible, ott-01 verified) run only with the models marker and MODELS_DIR, so a plain uv run pytest skips them.
+    evidence: |-
+      backend/tests/conftest.py gates the models marker on MODELS_DIR holding the pose model; the repo has no CI; pre-existing setup, only the expected outcome is new.
+    location: >-
+      backend/tests/engine/test_samples_models.py
+    severity: low
 ---
 
 <intent-contract>
@@ -88,6 +95,44 @@ deferred: []
 
 ## Review Triage Log
 
+### 2026-12-08 — Review pass
+- verdicts: 33 findings — high 0, medium 4, low 22, false 7, maybe-false 0
+- findings:
+  - `[low]` `[patch]` Blind: summary does not say SM-4 can no longer pass under the shipped rules — added a sentence in `summary-sm1-sm6.md` (SM-4): the evidence is historical and the figure is that of the run before the edit.
+  - `[false]` `[reject]` Blind: Shortfall claims loss of posture was measured below the fault threshold without report evidence — the report shows all three LOP clips as `possible`, which by `rules.outcome` means past the potential threshold and not past the fault threshold.
+  - `[medium]` `[patch]` Blind: e2e no longer checks the verified-fault view (chain, drill, mobility, notice) — grouped with the VG gap: new `models` test `test_ott_sample_is_a_verified_over_the_top` (verified, 3-link chain, drill, mobility); e2e on ott-01 waits for the author's review item on the examiner clip.
+  - `[low]` `[patch]` Blind: smoke test title/comment still say "full mock result" — now "the mock result".
+  - `[low]` `[patch]` Blind: SM-4 explanation evidence cites a test whose assertions this diff removed — summary now names the test file commit `0bfcf2f5c138e67e35882d1a9816c8ea84df1c19` and calls the evidence historical.
+  - `[false]` `[reject]` Blind: `fault.pop("status")` stops catching status changes on over_the_top/sway — `test_fault_statuses_directions_units` (`test_rules.py:82`) asserts all four statuses explicitly.
+  - `[low]` `[reject]` Blind: SM-4 test fixture gives drill and mobility the same name — shared `_exercise()` fixture; a swap is unlikely and the fix means new fixture parameters.
+  - `[false]` `[reject]` Blind: `_sm4_detail_lines` can print `(None)` for the measurement band — `MeasurementItem.band` is a required `Band` (`result.py:153`), so a measurement always has a band.
+  - `[low]` `[reject]` Blind: report models typed loosely (`ObservationRow.band: str`, `SM6Reason` copies `ReasonItem`), no new `test_eval_models` asserts — print-only models, covered by the render tests; retyping adds churn without a named failure.
+  - `[low]` `[reject]` Blind: `.env` value (`EVAL_DATA_DIR` path) in committed docs — a non-secret local path the spec names on purpose for reproducibility; D3 protects the API key, which appears nowhere.
+  - `[false]` `[reject]` Blind: sample table claims the new rules for clips not re-run — `possible_only` can only lower a verified outcome; the other rows were `no_fault`, `possible` or `over_the_top` (still active), so none changes.
+  - `[low]` `[reject]` Blind: CRF 16 note on ee-01 is stale — still true as a record of why it was encoded that way.
+  - `[low]` `[reject]` Blind: spec change/triage logs empty, status unclear — fix would edit this build's spec.
+  - `[low]` `[patch]` Blind: SM-5 status "not testable" vs report "counts only" — summary table now says "counts only".
+  - `[low]` `[reject]` Blind: manual-checks cleanup lines overlap; "tmp folder already deleted" — one line per story is the file's format; the folder is deleted at the end of this run.
+  - `[low]` `[reject]` Blind: README sentence readability / internal story numbers — cosmetic; the story reference helps the author trace the change.
+  - `[medium]` `[patch]` VG: no test pins `samples/ott-01.mp4` as a verified fault although the READMEs now send examiners there — `test_ott_sample_is_a_verified_over_the_top` added; `MODELS_DIR=D:/tmp-aicoach/models pytest -m models tests/engine/test_samples_models.py`: 2 passed.
+  - `[low]` `[defer]` VG other: the sample model tests are skipped by a plain `uv run pytest` (models gate, no CI) — pre-existing setup; recorded in `deferred`.
+  - `[false]` `[reject]` Edge: pinned-fixture status pop hides status changes — same refutation as above (`test_rules.py:82`).
+  - `[low]` `[reject]` Edge: `UJ5_CLIP` override with a verified clip fails the new assertions — the override exists only for the fail-fast check (rejected clip); README does not document it for other clips.
+  - `[low]` `[reject]` Edge: ee-01 could drop to absent on a borderline estimate — the engine is deterministic for a fixed clip and image; ee-01 measures about 0.097 against a potential threshold of about 0.047.
+  - `[low]` `[reject]` Edge: chain printed in stored order, not sorted by role — the engine builds the chain cause → mechanism → fault; sorting adds code for an unseen order.
+  - `[low]` `[reject]` Edge: blank `guide_step` prints a dangling dash — that clip already fails SM-6 with "a reason has no guide step"; cosmetic.
+  - `[low]` `[reject]` Edge: newline in observation/reason text breaks a report line — rule-table texts are single-line; guard adds code for an unseen case.
+  - `[medium]` `[patch]` Edge: deleted e2e assertions leave the verified-fault surface untested — grouped with the VG gap (ott-01 models test).
+  - `[medium]` `[patch]` Edge: deleted verified assertion in `test_samples_models.py` leaves no verified-sample guard — grouped with the VG gap (ott-01 models test).
+  - `[false]` `[reject]` Edge (claim): reviewers may think status parity is still checked — it is, by `test_rules.py:82`.
+  - `[low]` `[reject]` Intent: nothing automated ties the saved report to a real run — a one-time run cannot be re-tested by design ("run once"); SHA-256, `cmp` and the run record document it; tune refusal is tested in `test_cli_tune.py`.
+  - `[low]` `[reject]` Intent: changes outside the slice (`evaluation.py`, root README) — needed for the AC's "from the report" details and to keep the examiner README true; recorded in Design Notes.
+  - `[low]` `[patch]` Intent: SM-4 citation points to assertions now removed — same patch as the Blind row (historical note + commit).
+  - `[false]` `[reject]` Intent: SM-6 shows `guide_step` keys, not tip text — the AC asks for `reasons` with `guide_step`, which is what is shown.
+  - `[low]` `[patch]` Intent: SM-5 labelled "not testable" — same patch as the Blind row.
+  - `[low]` `[reject]` Intent: SM-4 "clear" clip read as the complete one — the labels do not mark a clear clip; the complete one is the only defensible pick and is stated in the summary.
+  - `[low]` `[reject]` Intent: demotion conflicts with the Epic 8 expectation that ee-01 is verified — the 8.4 AC itself prescribes updating the sample README and smoke test to the new outcome; the examiner-clip question is a **review** item in `manual-checks.md`.
+
 ## Design Notes
 
 - **Why touch code in an eval story.** The AC wants the summary to record SM-4's measurement, chain, key frame, drill and mobility and SM-6's reasons with filming tips "from the report". The report printed only present/absent; re-running clips to get the details would break "run once". So the render is enriched first, committed, and the commit that produced the report is the one recorded.
@@ -136,3 +181,31 @@ Run 2026-12-08 on `epic-8`.
 - `git grep -nE "sk-or-v1-[0-9a-f]{64}"` → no match.
 - Cleanup: `docker compose stop` (dev project, after the run and the tune check), `docker compose -p aicoach-83 stop`, playwright session closed, `D:/tmp-aicoach` deleted. Nothing deleted in Docker.
 - **Review** items in `manual-checks.md`: the demotion itself, and whether the examiner path should switch to `ott-01.mp4` now that `ee-01.mp4` no longer gives a verified fault (the Epic 8 AC "ee-01 analyses as early extension, verified" no longer holds; the spec only licensed updating the assertions to the new outcome).
+
+## Auto Run Result
+
+Status: done
+
+**Summary.** The eval text report now prints SM-4 details, SM-6 reasons and per-clip observations (scoring unchanged). The held-back evaluation split was run once (18 clips, exit 0) at commit `44c305ff0f6128e1c7f9cf63e7b52aa29b100533`; report, run record and summary are in `docs/evaluation/`. SM-1: early extension 1 of 3 (fail), loss of posture 0 of 3 (fail), over the top 3 of 3 (pass); SM-2 2 of 3 pass; SM-3 3 of 4 fail; SM-4 1 of 3 complete (pass); SM-5 counts only; SM-6 2 of 2 pass. Two faults failed, so the FR-9 fallback set both to `possible_only` (rules_hash 78cc8311… → 5c35c43e…); ee-01 now gives "No verified fault found" with early extension possible, and the sample README, root README and smoke test follow that outcome.
+
+**Files changed.**
+- `backend/engine/src/aicoach_engine/evaluation.py` — report detail fields and render lines.
+- `backend/tests/engine/test_evaluation.py` — 4 tests for the new report lines.
+- `backend/tests/engine/test_rules.py` — expected statuses after FR-9; pinned-fixture comparison ignores status.
+- `backend/tests/engine/test_samples_models.py` — ee-01 now possible; new ott-01 verified test.
+- `config/rules.yaml` — `status: possible_only` for early extension and loss of posture (2 lines).
+- `docs/evaluation/eval-evaluation-2026-12-08.txt` / `.run.md` / `summary-sm1-sm6.md` — verbatim report, run record, summary.
+- `.gitattributes` — keep the verbatim report byte-exact.
+- `samples/README.md`, `README.md`, `frontend/e2e/uj5-smoke.spec.ts` — follow the ee-01 demotion.
+- `docs/_bmad-output/implementation-artifacts/manual-checks.md` — 2 review items + cleanup line.
+- `docs/_bmad-output/implementation-artifacts/screenshots/8-4/ee-01-possible-only-desktop.png` — D12 evidence.
+
+**Review.** 33 findings: 0 high, 4 medium, 22 low, 7 false. Patched: 1 medium entry (ott-01 verified models test; 4 medium rows grouped) and the low rows for the summary's SM-4 historical note + commit, the SM-5 label and the smoke-test title. Deferred: 1 (models-gated sample tests skipped by plain pytest). All other findings rejected with reasons in the triage log.
+
+**Follow-up review:** false (one medium entry patched, no high).
+
+**Verification.** Focused engine/readme tests 268 passed, 3 skipped; full backend suite 1902 passed, 53 skipped (before the review patches, which touch only a models-gated test, the summary and a test title); `pytest -m models tests/engine/test_samples_models.py` 2 passed; `tsc --noEmit` and `eslint e2e` clean; `tune --split evaluation` refused (exit 2); no API key pattern in the tree; D12: playwright-cli check of ee-01 on the rebuilt stack plus `npm run test:e2e` passed with chat on and chat off.
+
+**Residual risks.** Over the top is the only fault the app can verify; SM-3 shows it also fires on an under-plane swing and on the long clean clip. Whether the examiner path should use `ott-01.mp4` is a review item for the author. Ruff was not run (not installed).
+
+**Manual checks pending.** See `manual-checks.md`: review the FR-9 demotion; decide the examiner clip (ee-01 vs ott-01); remove the `aicoach-83` compose project when no longer needed.
