@@ -5,7 +5,7 @@ Run: 2026-12-01 → 2026-12-08, orchestrated from `goal-prompt.md` under `planni
 ## Stories
 
 - **Done: 63 of 63.** Epic 1 (1.1–1.8), Epic 2 (2.1–2.12), Epic 3 (3.1–3.9), Epic 4 (4.1–4.11), Epic 5 (5.1–5.8), Epic 6 (6.1–6.6), Epic 7 (7.1–7.3), Epic 8 (8.1–8.6). Every spec has `status: done`; all eight epics are `done` in `sprint-status.yaml`. Retrospectives were skipped (D9).
-- **Blocked: none.** The "Blocked" section of `manual-checks.md` is empty.
+- **Blocked stories: none.** The "Blocked" section of `manual-checks.md` holds one entry: the UJ-7 journey, blocked by BI-1.
 - **Pending manual checks:** about 140 lines in `manual-checks.md` → *Pending* (D2). They group into:
   - real-phone checks over Wi-Fi (filming guide, upload, result, sheets, chat, history), 200 % text and screen-reader checks;
   - watching each bundled sample clip for bystanders (8.1);
@@ -24,11 +24,11 @@ Run: 2026-12-01 → 2026-12-08, orchestrated from `goal-prompt.md` under `planni
 | UJ-4 | pass |
 | UJ-5 | pass (fresh clone, `.env` from `.env.example`, README only; smoke test green) |
 | UJ-6 | pass (`FEATURE_HISTORY=true`) |
-| UJ-7 | **fail, partly fixed** — BI-1 |
+| UJ-7 | **blocked — BI-1** (partly fixed: drill next step; "feel" citation open after two attempts, needs author) |
 
 ## Blocked issues (`blocked-issues.md`)
 
-- **BI-1** — UJ-7: the real-model coach gave no drill as next step and cites no key frame on a "feel" question. **Status: resolved-with-caveat.** The drill next step is fixed (`7fa07c9`, 5 tests). Citing the measurement and impact frame is open: two prompt wordings both broke the SM-13 real-model check and were reverted. **Needs author.**
+- **BI-1** — UJ-7: the real-model coach gave no drill as next step and cites no key frame on a "feel" question. **Status: unresolved (partly fixed); UJ-7 recorded as blocked.** The drill next step is fixed (`7fa07c9`, 5 tests). Citing the measurement and impact frame is open: two prompt wordings both broke the SM-13 real-model check and were reverted. **Needs author.**
 
 ## Evaluation results (from `docs/evaluation/`)
 

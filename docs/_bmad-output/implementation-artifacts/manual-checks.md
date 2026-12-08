@@ -161,3 +161,5 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 8.6 — "New swing" from a finished result — in the 8.6 browser check, pressing **New swing** in the menu straight from a finished result showed the drop area with "choose a file" disabled and the previous upload still in the thread; loading `/swing/new` again enabled it. An examiner who follows the README's "drop `samples/ott-01.mp4` the same way" after ee-01 can meet this. Try it by hand (desktop and phone) and decide whether it needs a fix; the first upload after sign-up is not affected.
 
 ## Blocked
+
+- UJ-7 (user journey check) — blocked by [BI-1](blocked-issues.md#bi-1--user-journey-check-uj-7-the-real-model-coach-never-points-to-the-drill-and-cites-nothing-on-a-feel-question): the coach's answer to "why does it feel…" cites no measurement or impact frame with the real model (the drill next step is fixed). Two fix attempts are used; prompt work or a stronger model (OQ2) is the author's decision.

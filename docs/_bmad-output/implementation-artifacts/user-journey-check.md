@@ -46,7 +46,7 @@ Chromium, session `uj`) against the running app.
 | UJ-4 | **pass** | |
 | UJ-5 | **pass** | fresh clone, `.env` from `.env.example`, README only; smoke test green |
 | UJ-6 | **pass** | `FEATURE_HISTORY=true` for the compare step |
-| UJ-7 | **fail** (partly fixed) | mock: refusal and drill right, impact frame never cited; real model: grip refusal fixed ([BI-1](blocked-issues.md#bi-1--user-journey-check-uj-7-the-real-model-coach-never-points-to-the-drill-and-cites-nothing-on-a-feel-question)), the "feel" answer cites no key frame after 2 attempts |
+| UJ-7 | **blocked** ([BI-1](blocked-issues.md#bi-1--user-journey-check-uj-7-the-real-model-coach-never-points-to-the-drill-and-cites-nothing-on-a-feel-question); partly fixed, both fix attempts used, needs author) | mock: refusal and drill right, impact frame never cited; real model: grip refusal fixed ([BI-1](blocked-issues.md#bi-1--user-journey-check-uj-7-the-real-model-coach-never-points-to-the-drill-and-cites-nothing-on-a-feel-question)), the "feel" answer cites no key frame after 2 attempts |
 
 No journey depends on a blocked story (no story is blocked), so none is recorded as blocked.
 
@@ -256,7 +256,7 @@ key frame. No-fault result: grip → "… Ask a coach." (correct, no drill exist
 list only (based on "drill · mobility exercise" although no drill exists there, which the check
 accepts).
 
-**Verdict: fail (partly fixed).** Fixed: the grip question now ends on the drill in both modes.
+**Verdict: blocked — BI-1 (partly fixed; two fix attempts used; the rest needs the author).** Fixed: the grip question now ends on the drill in both modes.
 Open, for the author (BI-1, **needs author**): (1) neither mode cites the **impact frame** in the
 "feel" answer (the result card itself has "Feel cue · check it in the impact frame [2]"); (2) the
 real model's "feel" answer cites the measurement only sometimes, and on a no-fault result does not
