@@ -5,12 +5,13 @@ import { expect, type Locator, test } from "@playwright/test";
 // The one end-to-end test (AR-32): the examiner path UJ-5 through Caddy on :8080 against a stack
 // started from an unchanged `.env.example` (mock mode). Sign up → New swing → drop ee-01.mp4 →
 // the full mock result. Chat is exercised only when GET /api/config says it is on.
+// Since Story 8.4 early extension is `possible_only` (FR-9: it failed SM-1 on the evaluation set),
+// so ee-01.mp4 renders "No verified fault found" with early extension listed as possible.
 
 const CLIP = process.env.UJ5_CLIP ?? path.resolve(__dirname, "../../samples/ee-01.mp4");
 const ANALYSIS_TIMEOUT_MS = 180_000;
 const CSRF = { "X-Requested-With": "aicoach" };
 
-const NOTICE = "Generic guidance, not medical advice — see a physiotherapist if you feel pain.";
 const FAILURE = "Something went wrong on my side, not with your clip. Nothing was analysed.";
 
 type Config = { chat_enabled: boolean; consent: { text: string; version: string } };
@@ -51,15 +52,13 @@ test("UJ-5: sign up, send ee-01.mp4 and get the full mock result", async ({ page
     if (await shown(rejected).isVisible()) throw new Error('Analysis ended as "Cannot analyse"');
     if (await shown(failed).isVisible()) throw new Error('Analysis ended as "Not analysed"');
 
-    // The result surface (no band level or measurement number is assumed).
-    await expect(shown(page.getByText("Verified fault", { exact: true }))).toBeVisible();
-    await expect(shown(page.getByText("Early extension", { exact: true }))).toBeVisible();
+    // The result surface (no band level or measurement number is assumed): no verified fault, early
+    // extension checked and reported as possible only, with its measurement band and key frames.
+    await expect(shown(page.getByText("No verified fault found", { exact: true }))).toBeVisible();
+    await expect(page.getByText("Verified fault", { exact: true })).toHaveCount(0);
+    await expect(shown(page.getByText(/Checked: .*early extension \(possible\)/))).toBeVisible();
     await expect(shown(page.getByText(/confidence: (high|medium|low)/))).toBeVisible();
     await expect(shown(page.getByAltText(/\d+(\.\d+)? s/))).toBeVisible();
-    await expect(shown(page.getByText("Likely cause", { exact: true }))).toBeVisible();
-    await expect(shown(page.getByText(/^Drill · for /))).toBeVisible();
-    await expect(shown(page.getByText(/^Mobility · for /))).toBeVisible();
-    await expect(shown(page.getByText(NOTICE, { exact: true }))).toBeVisible();
     await expect(shown(page.getByText("Read my full explanation"))).toBeVisible();
     await expect(shown(page.getByText("In your swing library"))).toBeVisible();
     await expect(shown(page.getByText("Mock mode", { exact: true }))).toBeVisible();
