@@ -130,3 +130,5 @@
 - [ ] 2026-12-08 [story-7-1-analysehistorikk](969-2026-12-08-00-30-25-story-7-1-analysehistorikk.md) — slett testkontoen d12-7-1-*@example.com fra dev-databasen
 - [ ] 2026-12-08 [story-7-3-merk-ulike-konfidensbaand](968-2026-12-08-03-43-30-story-7-3-merk-ulike-konfidensbaand.md) — sjekk med skjermleser at ulikt-bånd-advarselen leses med verdiene (aria-describedby, ikke alert)
 - [ ] 2026-12-08 [story-7-3-merk-ulike-konfidensbaand](968-2026-12-08-03-43-30-story-7-3-merk-ulike-konfidensbaand.md) — slett testkontoen d12-7-3-*@example.com fra dev-databasen
+- [ ] 2026-12-08 [story-8-1-eksempelklipp](967-2026-12-08-13-03-46-story-8-1-eksempelklipp.md) — se gjennom hvert klipp i samples/ og bekreft at bare forfatteren er synlig
+- [ ] 2026-12-08 [story-8-1-eksempelklipp](967-2026-12-08-13-03-46-story-8-1-eksempelklipp.md) — slett testkontoen d12-8-1-*@example.com fra Compose-databasen
