@@ -134,3 +134,4 @@
 - [ ] 2026-12-08 [story-8-1-eksempelklipp](967-2026-12-08-13-03-46-story-8-1-eksempelklipp.md) — slett testkontoen d12-8-1-*@example.com fra Compose-databasen
 - [ ] 2026-12-08 [story-8-2-readme-eksaminator](966-2026-12-08-14-00-23-story-8-2-readme-eksaminator.md) — mobil på samme Wi-Fi når innloggingssiden via README "Open it from a phone"
 - [ ] 2026-12-08 [story-8-2-readme-eksaminator](966-2026-12-08-14-00-23-story-8-2-readme-eksaminator.md) — fjern stoppet compose-prosjekt aicoach-82 (containere + volumer)
+- [ ] 2026-12-08 [story-8-3-playwright-royktest](965-2026-12-08-14-22-04-story-8-3-playwright-royktest.md) — fjern stoppet compose-prosjekt aicoach-83 (containere + volumer)
