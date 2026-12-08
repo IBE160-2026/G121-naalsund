@@ -93,3 +93,65 @@ deferred: []
 
 - Phone on the same Wi-Fi opens `http://<laptop-ip>:8080` and reaches the sign-in page (D2, `manual-checks.md`).
 - Remove the stopped `aicoach-82` compose project (containers + volumes) when no longer needed.
+
+## Review Triage Log
+
+### 2026-12-08 — Review pass
+- verdicts: 35 findings — high 0, medium 4, low 22, false 9, maybe-false 0
+- findings:
+  - `[low]` `[reject]` Intent: the run-it AC was met by a stand-in (local clone, `-p aicoach-82 … -d`, playwright-cli) instead of the author after `down -v` — D8 forbids `down -v`; a fresh project has the same empty volumes; the README steps themselves were run unchanged apart from the project name (Design Notes).
+  - `[low]` `[patch]` Intent: `uv run pytest` (and `-m pg`) sat only in "Tests", while the AC puts them in "Engine and evaluation" — added `uv run pytest` with the `-m pg` note to the engine quick loop (as setup-guide §7).
+  - `[low]` `[reject]` Intent: `test_readme.py` checks presence of text, not every AC string or its section — the README is prose; the walkthrough and review cover the content; a string per sentence would make the test brittle.
+  - `[false]` `[reject]` Intent: the phone criterion is unchecked — it needs a person and a phone; recorded under D2 in `manual-checks.md` (D2: never blocks).
+  - `[medium]` `[patch]` Blind + Edge: the eval commands use `${env:EVAL_DATA_DIR}`, but the README implies `.env`; the mount is then empty — added `$env:EVAL_DATA_DIR = "D:\path\to\eval-data"` with a comment before the eval commands.
+  - `[low]` `[patch]` Blind + Edge: "(or a restart)" — `docker compose restart` does not re-read `.env` — now "`docker compose up --build` (or `docker compose up -d`; `docker compose restart` does not re-read `.env`)".
+  - `[medium]` `[patch]` Blind: the Develop upstream values in `.env` make the full stack answer 502 afterwards — one sentence added: set them back to `backend:8000` / `frontend:3000` before `docker compose up --build`.
+  - `[low]` `[patch]` Blind + Edge: port 8080 busy / `HTTP_PORT` not mentioned — one line in step 3: set `HTTP_PORT=8081` in `.env` and use that port.
+  - `[low]` `[reject]` Blind + Edge: phone and engine steps are Windows-only — the AC and setup-guide §6.3 specify the Windows steps (target laptop is Windows); `cp` is given because the AC names it.
+  - `[low]` `[reject]` Blind: no clean-up (`down` / `down -v`) instructions — not asked by the AC; stop is documented; deleting data is a conscious choice the README should not suggest.
+  - `[low]` `[reject]` Blind: `-m pg` has no example URL — same text as before this story; the conftest docstring explains it; developer-only.
+  - `[low]` `[reject]` Blind: `"GPL"` matches inside "AGPL"; needles not scoped to sections — weak but harmless; scoping adds test complexity for prose.
+  - `[low]` `[patch]` Blind + Edge: `FENCE` misses indented fences — regex now allows leading whitespace (`^[ \t]*(```|~~~).*?^[ \t]*\1`); 48 passed.
+  - `[low]` `[reject]` Blind: backtick paths and the no-LFS claim are not checked for existence — `samples/ee-01.mp4` tracked is already asserted by `test_repo_hygiene.py`; no `.gitattributes` exists.
+  - `[low]` `[reject]` Blind: the two docs trees (`.docs/` vs `docs/`) are not explained — one link, it resolves (test); an explanation adds nothing for the examiner.
+  - `[false]` `[reject]` Blind: mixed Norwegian/English — the course header and members are kept on purpose (spec Boundaries); the README body is English (NFR-6).
+  - `[false]` `[reject]` Blind: "`D:/tmp-aicoach` already deleted" is untrue — it was recreated only for this review and is deleted again before the run ends.
+  - `[false]` `[reject]` Blind: the phone check should include sign-in and upload — the AC asks only for reaching the sign-in page; D2 manual.
+  - `[medium]` `[patch]` Verification-gap other: README named `PLAYWRIGHT_BASE_URL`, but `frontend/playwright.config.ts:8` reads `E2E_BASE_URL` — the sentence is removed (Story 8.3 sets the variable when it adds the smoke test).
+  - `[medium]` `[patch]` Verification-gap other: README called `npm run test:e2e` "the examiner-path smoke test", which does not exist yet, and omitted `npx playwright install chromium` — now "Playwright end-to-end tests … (install the browser once)" with `npx playwright install chromium`.
+  - `[low]` `[patch]` Edge: the Tests block repeats `cd backend` / `cd frontend` and fails when pasted in one session — each line now ends with `cd ..` and the block says "Run each line from the repository root".
+  - `[false]` `[reject]` Edge: duplicate of the `EVAL_DATA_DIR` row above — patched there.
+  - `[false]` `[reject]` Edge: duplicate of the restart row above — patched there.
+  - `[false]` `[reject]` Edge: duplicate of the non-Windows row above — rejected there.
+  - `[false]` `[reject]` Edge: duplicate of the `HTTP_PORT` row above — patched there.
+  - `[false]` `[reject]` Edge: duplicate of the `FENCE` row above — patched there.
+  - `[low]` `[reject]` Edge: `LINK` regex skips titled, spaced or reference links — the README uses none; adding them would only grow the parser.
+  - `[low]` `[reject]` Edge: uppercase scheme or `//host` treated as a repo path — would fail loudly, not pass silently; none in the README.
+  - `[low]` `[reject]` Edge: a `/`-rooted link resolves against the drive root — none in the README; it would fail loudly.
+  - `[low]` `[reject]` Edge: case-only path mismatch passes on NTFS — every link was written from `git ls-files` paths; a case check needs git parsing for an unseen case.
+  - `[low]` `[reject]` Edge: an untracked link target passes locally — all targets are tracked (`git ls-files` checked in review); unlikely in practice.
+  - `[low]` `[reject]` Edge: slugs of headings with links/HTML — the setup-guide headings are plain text.
+  - `[low]` `[reject]` Edge: setext headings / `<a id>` anchors not collected — none in the target files.
+  - `[low]` `[reject]` Edge: examiner section as last section raises `ValueError` — the heading-order test fails first with a clear message; still a loud failure.
+  - `[low]` `[reject]` Edge (claim): "resolves the way GitHub does" is stronger than the check — local existence + slug match covers the two links the AC names; the residual cases are the rejected rows above.
+
+## Auto Run Result
+
+Status: done
+Blocking condition: none
+
+**Summary.** `README.md` is rewritten for the examiner: "Run AIcoach (examiner, mock mode)" first (Docker Desktop + Git, no LFS, no keys/paid accounts/LLM network; the seven steps with `samples/ee-01.mp4`; what the result shows), then "Open it from a phone", "Develop", "Engine and evaluation", "Options", "Tests", "Licences", "Next phase" and the members. Relative links to setup-guide §6.1/§6.3 (and §2, `samples/README.md`, `MANIFEST.yaml`, technology.md) resolve. A new `backend/tests/test_readme.py` guards the section order, the key commands and that every relative link and anchor resolves. The first section was followed on a fresh clone in its own Compose project (mock mode) and gave a full result in the browser.
+
+**Files changed**
+- `README.md` -- examiner README in the epic-context order.
+- `backend/tests/test_readme.py` -- heading order, required text, seven steps, relative links + GitHub anchors.
+- `docs/_bmad-output/implementation-artifacts/manual-checks.md` -- D2 lines (phone, `aicoach-82` project, D12 account).
+- `docs/_bmad-output/implementation-artifacts/screenshots/8-2-write-readme-examiner-run/` -- D12 evidence.
+
+**Review findings.** 35 findings (medium 4, low 22, false 9). Patched: 10 rows — `EVAL_DATA_DIR` shell variable (medium), Develop upstreams → 502 (medium), wrong `PLAYWRIGHT_BASE_URL` (medium), non-existent smoke test + missing `npx playwright install chromium` (medium), `uv run pytest` in the engine section, restart wording, `HTTP_PORT` note, Tests block `cd ..`, indented-fence regex (low). Deferred: none. Rejected: 25, each with its reason in the Review Triage Log.
+
+**Follow-up review recommended:** false. Patched 0 high, 4 medium, several low; all patches are README wording plus one test regex, re-verified by `test_readme.py` (48 passed with hygiene tests); no unverified risk can be named.
+
+**Verification.** `uv run pytest tests/test_readme.py tests/test_repo_hygiene.py` 48 passed (before and after the patches); `uvx ruff check` + `ruff format --check` clean; key regex `git grep`: no match. Browser walkthrough (D12): see Verification Result above — full mock result for `ee-01.mp4` through Caddy on 8080.
+
+**Residual risks.** The README review patches (after the walkthrough) are wording only and were not re-walked in the browser; the first section's steps are unchanged apart from the `HTTP_PORT` hint. Manual checks pending (D2): phone on the same Wi-Fi reaches the sign-in page; remove the stopped `aicoach-82` project and the D12 account.

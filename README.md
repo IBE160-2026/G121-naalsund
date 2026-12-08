@@ -31,7 +31,8 @@ comes from fixed templates.
    ```
    The first build takes several minutes (it downloads the base images, the Python and Node
    dependencies and the pose model). The app is ready when `http://localhost:8080/api/health`
-   returns `{"status": "ok"}`.
+   returns `{"status": "ok"}`. If port 8080 is taken on your laptop, set `HTTP_PORT=8081` in `.env`
+   and use that port instead.
 4. Open `http://localhost:8080` in a browser.
 5. Choose **Create account**, enter an email and a password, and tick the box that agrees to keep
    your clips in your swing library. Then press **Create account**.
@@ -98,6 +99,10 @@ cd frontend; npm install; npm run dev
 
 Always browse through `http://localhost:8080`, not port 3000, so that the single origin and the cookie work.
 
+Before you run the full stack again (`docker compose up --build`), set `BACKEND_UPSTREAM` and
+`FRONTEND_UPSTREAM` in `.env` back to `backend:8000` and `frontend:3000` (or remove the two lines),
+or the proxy keeps pointing at the host and the app answers 502.
+
 ## Engine and evaluation
 
 The analysis engine runs without the web app:
@@ -106,6 +111,11 @@ The analysis engine runs without the web app:
 # Quick loop on the host (dev)
 cd backend
 uv run aicoach-engine analyse ..\samples\ee-01.mp4 --out D:\tmp\ee-01   # prints the AnalysisResult JSON
+uv run pytest                                                          # add -m pg for the Postgres-only tests (see Tests)
+cd ..
+
+# The eval commands read the folder from the shell, not from .env: set it in this PowerShell session first
+$env:EVAL_DATA_DIR = "D:\path\to\eval-data"
 
 # Numbers that count: in the backend container, so they match the demo
 docker compose run --rm -v "${env:EVAL_DATA_DIR}:/eval-data:ro" -e EVAL_DATA_DIR=/eval-data backend aicoach-engine eval --split tuning
@@ -121,7 +131,8 @@ only; the evaluation split is run once, with the thresholds frozen.
 
 ## Options
 
-All options are set in `.env` and take effect after `docker compose up --build` (or a restart).
+All options are set in `.env` and take effect after `docker compose up --build` (or `docker compose up -d`;
+`docker compose restart` does not re-read `.env`).
 
 - **Real language model:** put an OpenRouter key in `.env` as `OPENROUTER_API_KEY=…`. With the
   default `LLM_MODE=auto`, a key switches the explanations and chat to the real model
@@ -134,20 +145,20 @@ All options are set in `.env` and take effect after `docker compose up --build` 
 
 ## Tests
 
+Run each line from the repository root.
+
 ```powershell
 # backend (mock mode, no key needed)
-cd backend; uv run pytest
+cd backend; uv run pytest; cd ..
 # Postgres-only tests: add -m pg, with TEST_DATABASE_URL pointing at a scratch database on the Compose db
-cd backend; uv run pytest -m pg
+cd backend; uv run pytest -m pg; cd ..
 
 # frontend: ESLint and Vitest
-cd frontend; npm test
+cd frontend; npm test; cd ..
 
-# the examiner-path smoke test (Playwright) against the running app on http://localhost:8080
-cd frontend; npm run test:e2e
+# Playwright end-to-end tests against the running app on http://localhost:8080 (install the browser once)
+cd frontend; npx playwright install chromium; npm run test:e2e; cd ..
 ```
-
-`npm run test:e2e` uses `PLAYWRIGHT_BASE_URL` when it is set, and `http://localhost:8080` otherwise.
 
 ## Licences
 
