@@ -21,16 +21,24 @@ const shown = (locator: Locator) => locator.filter({ visible: true }).first();
 test("UJ-5: sign up, send ee-01.mp4 and get the full mock result", async ({ page }) => {
   let signedUp = false;
   try {
+    // Open the landing page and reach sign-up through its "Create account" link.
+    await page.goto("/");
+    await shown(page.getByRole("link", { name: "Create account", exact: true })).click();
+    await expect(page).toHaveURL(/\/signup$/);
+
     // Sign up with a unique email and the consent box ticked by its label.
-    await page.goto("/signup");
     const config: Config = await (await page.request.get("/api/config")).json();
     const email = `uj5-smoke-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill("uj5-smoke-password");
     await page.getByLabel(config.consent.text, { exact: true }).check();
+    // The account exists once the API accepts it, even if the redirect then fails.
+    const signup = page.waitForResponse(
+      (response) => response.url().endsWith("/api/auth/signup") && response.request().method() === "POST",
+    );
     await page.getByRole("button", { name: "Create account" }).click();
+    signedUp = (await signup).ok();
     await expect(page).toHaveURL(/\/swing\/new$/);
-    signedUp = true;
 
     // Drop the clip: on desktop it is sent at once (D1.1).
     await page.getByLabel("Swing clip", { exact: true }).setInputFiles(CLIP);
@@ -45,7 +53,7 @@ test("UJ-5: sign up, send ee-01.mp4 and get the full mock result", async ({ page
 
     // The result surface (no band level or measurement number is assumed).
     await expect(shown(page.getByText("Verified fault", { exact: true }))).toBeVisible();
-    await expect(shown(page.getByText("Early extension"))).toBeVisible();
+    await expect(shown(page.getByText("Early extension", { exact: true }))).toBeVisible();
     await expect(shown(page.getByText(/confidence: (high|medium|low)/))).toBeVisible();
     await expect(shown(page.getByAltText(/\d+(\.\d+)? s/))).toBeVisible();
     await expect(shown(page.getByText("Likely cause", { exact: true }))).toBeVisible();
@@ -71,7 +79,8 @@ test("UJ-5: sign up, send ee-01.mp4 and get the full mock result", async ({ page
     // Delete the test account, pass or fail, once it exists.
     if (signedUp) {
       const response = await page.request.delete("/api/me", { headers: CSRF });
-      expect(response.status()).toBe(204);
+      // Soft, so a failed cleanup is reported without hiding the error that ended the test.
+      expect.soft(response.status()).toBe(204);
     }
   }
 });
