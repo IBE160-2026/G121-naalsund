@@ -1,3 +1,4 @@
 config/rules.yaml text eol=lf
 frontend/openapi.json text eol=lf
 frontend/src/shared/api/schema.d.ts text eol=lf
+docs/evaluation/eval-*.txt -text

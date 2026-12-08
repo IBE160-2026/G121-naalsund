@@ -1,7 +1,9 @@
 # Sample clips
 
-Swing clips for trying AIcoach without filming anything. Drop `ee-01.mp4` on **New swing** for a full
-result with a verified fault.
+Swing clips for trying AIcoach without filming anything. Drop `ee-01.mp4` on **New swing** for a
+complete mock-mode result. Since Story 8.4 it shows early extension as a **possible** fault, not a
+verified one; drop `ott-01.mp4` to see a verified fault with its fault chain, drill and mobility
+exercise.
 
 ## Author and consent
 
@@ -14,12 +16,13 @@ third-party clip is bundled.
 ## Clips
 
 Duration, fps and main finding are the engine's own output (`aicoach-engine analyse`, MediaPipe
-Full, rule table as frozen after Story 2.12). Mock mode changes only the explanation text, not the
-finding.
+Full, rule table as frozen after Story 2.12, with early extension and loss of posture set to
+`possible_only` after the evaluation run in Story 8.4). Mock mode changes only the explanation
+text, not the finding.
 
 | File | Source | Duration | fps | Expected main finding | Size | SHA-256 |
 |---|---|---|---|---|---|---|
-| `ee-01.mp4` | tuning set, early extension | 2.08 s | 120 | `early_extension` (verified, low band) | 5.5 MB (5 776 113 B) | `354cc47f5ca8224a63512c8e8412796e53cc3023c3b88ee0ac4b833fece3d0d2` |
+| `ee-01.mp4` | tuning set, early extension | 2.08 s | 120 | `no_fault` (early extension possible, low band) | 5.5 MB (5 776 113 B) | `354cc47f5ca8224a63512c8e8412796e53cc3023c3b88ee0ac4b833fece3d0d2` |
 | `clean-01.mp4` | tuning set, clean swing | 1.70 s | 120 | `no_fault` | 1.8 MB (1 856 829 B) | `50f3cef4b6b3fbd2ce97b406912d126f5db56a73cacb0a3a54f1b4e309477383` |
 | `lop-01.mp4` | tuning set, loss of posture | 1.68 s | 120 | `no_fault` (loss of posture possible) | 1.9 MB (1 950 672 B) | `a1aee26bd12885720809269b88c0f7d1a205d5115d138a4b5d90e6864ad1b94d` |
 | `ott-01.mp4` | tuning set, over the top | 2.34 s | 120 | `over_the_top` (verified, medium band) | 2.6 MB (2 722 636 B) | `00dc9c83f89923f58bc7f4a12cd0c4722b54b4b58a7681027ac065c4f3f3ba94` |
@@ -39,6 +42,10 @@ Notes:
   before it. `speed-15s.mp4` is the whole long demo, practice swing included; the engine still
   finds one swing in it. Its "over the top" finding is the engine's reading of this long clip, not
   a label.
+- `ee-01.mp4` was a verified early extension (low band) until Story 8.4. Early extension then
+  failed SM-1 on the evaluation set (1 of 3), so FR-9 set it to `possible_only`: the engine still
+  measures it, but reports it at most as "possible" (see
+  [docs/evaluation/summary-sm1-sm6.md](../docs/evaluation/summary-sm1-sm6.md)).
 - `ee-01.mp4` is encoded at higher quality (CRF 16) because its hip measurement sits close to the
   fault threshold (about 0.097 against 0.094 of body height).
 

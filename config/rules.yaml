@@ -23,7 +23,7 @@ faults:
   early_extension:
     label: Early extension
     lead: "Your hips are moving toward the ball through impact. That's early extension"
-    status: active
+    status: possible_only
     measurement:
       key: hip_toward_ball
       label: Hip movement toward the ball
@@ -53,7 +53,7 @@ faults:
   loss_of_posture:
     label: Loss of posture
     lead: "Your head and chest rise out of your posture in the downswing. That's loss of posture"
-    status: active
+    status: possible_only
     measurement:
       key: posture_angle_change
       label: Posture change in the downswing

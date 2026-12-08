@@ -78,7 +78,8 @@ ROUNDING = {"body_height_ratio": 0.001, "degrees": 0.1}  # how tuned values are 
 
 def test_fault_statuses_directions_units(table: RuleTable) -> None:
     f = table.faults
-    assert [x.status for x in f.values()] == ["active", "active", "active", "reserve"]
+    # Story 8.4: early extension and loss of posture failed SM-1 on the evaluation set (FR-9 fallback).
+    assert [x.status for x in f.values()] == ["possible_only", "possible_only", "active", "reserve"]
     for key, (mkey, unit, direction) in MEASUREMENTS.items():
         assert f[key].measurement.key == mkey
         assert f[key].measurement.unit == unit
@@ -93,7 +94,7 @@ def test_committed_thresholds_are_consistent(table: RuleTable) -> None:
             assert 0 < t.potential < t.fault, key
         else:
             assert t.fault < t.potential, key
-        if fault.status == "active":  # potential = half the fault value, same rounding
+        if fault.status in ("active", "possible_only"):  # potential = half the fault value, same rounding
             assert abs(t.potential - t.fault / 2) <= ROUNDING[unit] / 2 + 1e-9, key
 
 
@@ -116,6 +117,7 @@ def test_pinned_fixture_holds_the_patent_starting_values() -> None:
     for data in (pinned, committed):  # the fixture differs from the committed file in values only
         for fault in data["faults"].values():
             fault.pop("thresholds")
+            fault.pop("status")  # Story 8.4 set two faults to possible_only in config/rules.yaml only
         data["confidence"].pop("cutoffs")
         # Story 4.1 (AD-19) changed the no-fault copy in config/rules.yaml only; the pinned fixture is
         # not edited, so compare that template by presence, not text.
