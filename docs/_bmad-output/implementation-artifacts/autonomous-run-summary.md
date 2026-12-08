@@ -5,7 +5,7 @@ Run: 2026-12-01 → 2026-12-08, orchestrated from `goal-prompt.md` under `planni
 ## Stories
 
 - **Done: 63 of 63.** Epic 1 (1.1–1.8), Epic 2 (2.1–2.12), Epic 3 (3.1–3.9), Epic 4 (4.1–4.11), Epic 5 (5.1–5.8), Epic 6 (6.1–6.6), Epic 7 (7.1–7.3), Epic 8 (8.1–8.6). Every spec has `status: done`; all eight epics are `done` in `sprint-status.yaml`. Retrospectives were skipped (D9).
-- **Blocked stories: none.** The "Blocked" section of `manual-checks.md` holds one entry: the UJ-7 journey, blocked by BI-1.
+- **Blocked stories: none.** The "Blocked" section of `manual-checks.md` is empty: the UJ-7 journey, blocked by BI-1 at first, passes since BI-1 was resolved (decision 3).
 - **Pending manual checks:** about 140 lines in `manual-checks.md` → *Pending* (D2). They group into:
   - real-phone checks over Wi-Fi (filming guide, upload, result, sheets, chat, history), 200 % text and screen-reader checks;
   - watching each bundled sample clip for bystanders (8.1);
@@ -24,11 +24,11 @@ Run: 2026-12-01 → 2026-12-08, orchestrated from `goal-prompt.md` under `planni
 | UJ-4 | pass |
 | UJ-5 | pass (fresh clone, `.env` from `.env.example`, README only; smoke test green) |
 | UJ-6 | pass (`FEATURE_HISTORY=true`) |
-| UJ-7 | **blocked — BI-1** (partly fixed: drill next step; "feel" citation open after two attempts, needs author) |
+| UJ-7 | pass, judged against current FR-9 behaviour and the approved refusal copy (was blocked by BI-1, resolved: drill next step and "feel" citation of measurement and impact frame, mock and real model) |
 
 ## Blocked issues (`blocked-issues.md`)
 
-- **BI-1** — UJ-7: the real-model coach gave no drill as next step and cites no key frame on a "feel" question. **Status: unresolved (partly fixed); UJ-7 recorded as blocked.** The drill next step is fixed (`7fa07c9`, 5 tests). Citing the measurement and impact frame is open: two prompt wordings both broke the SM-13 real-model check and were reverted. **Needs author.**
+- **BI-1** — UJ-7: the real-model coach gave no drill as next step and cites no key frame on a "feel" question. **Status: resolved.** The drill next step is fixed (`7fa07c9`, 5 tests). Two prompt wordings for citing the measurement and impact frame both broke the SM-13 real-model check and were reverted; a third attempt fixed it after the model instead (`94a1e46`, 16 tests, **review**): on a verified result a "why / feel" answer's `based_on` always starts with the deciding measurement and the impact frame, in mock and real mode. SM-13 real 3 of 3 passed; UJ-7 re-walked and passes.
 
 ## Evaluation results (from `docs/evaluation/`)
 
@@ -42,7 +42,7 @@ Run: 2026-12-01 → 2026-12-08, orchestrated from `goal-prompt.md` under `planni
 
 1. **FR-9 demotion** (8.4): accept that early extension and loss of posture are reported only as "possible" for the hand-in.
 2. **Examiner path** (8.4): `ee-01` now gives "No verified fault found"; the README points to `ott-01` for a verified fault. Confirm, or change the path.
-3. **BI-1 / UJ-7** (user journey check): prompt work or a stronger model (OQ2) to cite measurement and impact frame on "why / feel" questions.
+3. **BI-1 / UJ-7** (user journey check): resolved by decision 3 (review it); open wording notes only — the approved grip refusal lacks "ask a coach about grip", and the real model's answer can run to four sentences.
 4. **PRD wording** of UJ-1 and UJ-7 (both set on an early-extension result, which is no longer verified since 8.4). D10 kept the PRD untouched.
 5. **SM-7 on the real model** (6.3, 8.5): whether to tighten the explanation instructions (the player sees the template text when the real explanation fails grounding).
 6. **Lenient real-model chat test** (6.3): approve that it accepts the fallback refusal for any question.

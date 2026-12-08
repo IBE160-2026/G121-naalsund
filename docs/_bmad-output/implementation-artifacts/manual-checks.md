@@ -151,7 +151,7 @@ One line per check that needs a person (D2). Format: story — what to check —
 - UJ check — UJ-1 on a real phone on the same Wi-Fi — open `http://<laptop-ip>:8080`, sign in, open the filming guide, film one swing at 120 fps, send it from the phone browser's file picker / camera roll, watch the progress and read the result, the Evidence tray, the key frames and the chat at phone size (the check used a 390 × 844 browser viewport only).
 - UJ check — a real low-band verified fault shows "I can't be sure from this clip" and the filming-guide link — film a clip with the hips partly hidden at impact and send it (the check saw this only on a modified response, `screenshots/uj-1/08-…-routed.png`).
 - UJ check — play two clips from the swing library on a phone (the check played them on the laptop with `video.play()`).
-- UJ check — **review** [BI-1](blocked-issues.md) — the coach's "why does it feel…" answer cites no key frame (mock and real model), the real model cites the measurement only sometimes, and the approved `not_measured_with_drill` copy lacks "ask a coach"; decide on prompt work, a stronger model (OQ2) or rewording UJ-7 (`user-journey-check.md`, UJ-7).
+- UJ check — **review** [BI-1](blocked-issues.md) decision 3 (resolved) — on a verified result the "Based on" footnote of an answer to a "why / feel" question now always lists the deciding measurement and the impact frame first (mock and real model; keyword list `coach.mock_chat.keywords.why_feel`). Still open as wording notes: the approved `not_measured_with_drill` copy lacks "ask a coach about grip", and the real model's answer can run to four sentences (`user-journey-check.md`, UJ-7).
 - UJ check — **review** UJ-1 and UJ-7 are written for a verified early extension, which since 8.4 (`possible_only`) cannot happen — reword the PRD journeys or re-verify early extension (`user-journey-check.md`, UJ-1).
 - UJ check — `samples/README.md` says `speed-15s.mp4` gives over the top at the low band; the app gave medium on 2026-12-08 — re-run the engine on it and correct the table.
 - UJ check — Remove the UJ-5 compose project when no longer needed — the stopped containers and volumes of compose project `aicoach-uj5` (`docker compose -p aicoach-uj5 down -v`, run from any folder with this repo's `docker-compose.yml`); its database holds no user accounts. The clone folder `D:/tmp-aicoach` is already deleted.
@@ -162,4 +162,4 @@ One line per check that needs a person (D2). Format: story — what to check —
 
 ## Blocked
 
-- UJ-7 (user journey check) — blocked by [BI-1](blocked-issues.md#bi-1--user-journey-check-uj-7-the-real-model-coach-never-points-to-the-drill-and-cites-nothing-on-a-feel-question): the coach's answer to "why does it feel…" cites no measurement or impact frame with the real model (the drill next step is fixed). Two fix attempts are used; prompt work or a stronger model (OQ2) is the author's decision.
+None.

@@ -46,11 +46,11 @@ Chromium, session `uj`) against the running app.
 | UJ-4 | **pass** | |
 | UJ-5 | **pass** | fresh clone, `.env` from `.env.example`, README only; smoke test green |
 | UJ-6 | **pass** | `FEATURE_HISTORY=true` for the compare step |
-| UJ-7 | **blocked** ([BI-1](blocked-issues.md#bi-1--user-journey-check-uj-7-the-real-model-coach-never-points-to-the-drill-and-cites-nothing-on-a-feel-question); partly fixed, both fix attempts used, needs author) | mock: refusal and drill right, impact frame never cited; real model: grip refusal fixed ([BI-1](blocked-issues.md#bi-1--user-journey-check-uj-7-the-real-model-coach-never-points-to-the-drill-and-cites-nothing-on-a-feel-question)), the "feel" answer cites no key frame after 2 attempts |
+| UJ-7 | **pass** (against current FR-9 behaviour and the approved refusal copy; was blocked by [BI-1](blocked-issues.md#bi-1--user-journey-check-uj-7-the-real-model-coach-never-points-to-the-drill-and-cites-nothing-on-a-feel-question), resolved) | on the verified over-the-top result the "feel" answer cites the hand-path measurement [5] and the impact frame [2] in mock and real mode (BI-1 decision 3); the grip refusal names the Pump drill; needs-author notes below |
 
 No journey depends on a blocked story (no story is blocked), so none is recorded as blocked.
 
-Fix commit: `7fa07c9` (BI-1).
+Fix commits: `7fa07c9` and `94a1e46` (BI-1).
 
 ## UJ-1 — Rory finds out why he keeps hitting it thin (phone width)
 
@@ -269,6 +269,51 @@ Screenshots (`screenshots/uj-7/`): `01-mock-chat-ee-result-desktop.png`,
 `04-real-model-chat-ee-result-desktop.png`, `05-real-model-chat-ott-after-fix-desktop.png`,
 `06-real-model-chat-ee-after-fix-desktop.png`.
 
+### Re-walk after BI-1 decision 3 (2026-12-08)
+
+Third resolution attempt (requested by the author): a fix after the model, no prompt change. On a
+verified result an answer to a "why / feel" question now rests on the main fault's deciding
+measurement and the impact key frame (`based_on`, shown as the "Based on" footnote), in mock and
+real mode (`94a1e46`, BI-1 decision 3). Real-model SM-13 3 of 3 passed with it. Same set-up as above
+(full compose stack on :8080 with the rebuilt backend image, override files outside the repo in
+`D:/tmp-aicoach`, `FEATURE_CHAT=true`; key checked with a match count only), new account
+`uj7-rory@example.com`, desktop 1344 × 900, fresh analyses of `samples/ott-01.mp4` (verified over
+the top, medium) and `samples/ee-01.mp4` (no verified fault) in each mode.
+
+- **Climax, mock.** "Why does it feel like I'm swinging from the inside when I'm not?" →
+  "Verified fault: Over the top, with medium confidence. I measured 10% of body height [5]. Practise
+  the Pump drill, 3 × 5." **Based on: [5] hand path above the backswing path · [2] impact frame ·
+  Pump drill.** Clicking `[2]` makes "Evidence 2, impact frame, 1.55 s" current in the Evidence panel. ✔
+- **Climax, real model.** Same question → "The feeling of swinging from the inside is misleading
+  because your hands move out above the backswing path [5]. This is called "Over the top" and is a
+  medium band fault. The likely cause is that your upper body starts the downswing [7]. To fix this,
+  practice the Pump drill and Open books mobility exercise." **Based on: [5] hand path above the
+  backswing path · [2] impact frame · Pump drill · Open books · [7] top frame.** `[2]` selects the
+  impact frame. ✔ (four sentences, not the PRD's two or three — see needs author.)
+- **Resolution.** "Should I change my grip as well?" → "I didn't measure that in this clip, so I
+  can't tell you. Keep practising the Pump drill." in both modes. ✔
+- **Edge case (no verified fault).** On the `ee-01` result the feel question gets the outcome list
+  ("Early extension: possible. Loss of posture: possible. Over the top: not found.") with the three
+  measurements and the rule table under "Based on" — no impact frame or fault evidence is forced in
+  — and the grip question gets "… Ask a coach." (no drill to point to), in both modes. ✔
+- Console: no errors on the result pages (one expected signed-out `401` on `/api/me` before sign-up).
+
+**Verdict: pass** (against current FR-9 behaviour and the approved refusal copy; BI-1 resolved).
+Still for the author (**needs author**, review notes, not blockers): the PRD's UJ-7 is set on an
+early-extension result, which since 8.4 is never verified (walked on over the top instead); the
+approved `not_measured_with_drill` copy says "Keep practising the …" but not "ask a coach about
+grip"; the real model's answer can run to four sentences.
+
+Screenshots (`screenshots/uj-7/`): `07-mock-feel-answer-cites-measurement-and-impact-frame-desktop.png`,
+`08-mock-impact-frame-citation-to-evidence-desktop.png`, `09-mock-edge-no-fault-feel-and-grip-desktop.png`,
+`10-real-model-feel-answer-cites-measurement-and-impact-frame-desktop.png`,
+`11-real-model-edge-no-fault-feel-and-grip-desktop.png`.
+
+Cleaned up: browser session `uj7` closed; account `uj7-rory@example.com` deleted through **Delete
+account** (0 left); `docker compose stop` (backend first); the 28 older dev clips the start-up
+catch-up set to `failed` set back to `pending`; `D:/tmp-aicoach` deleted. No container, volume or
+image deleted; the rebuilt `g121-naalsund-backend` image replaced the tag.
+
 ## Manual checks (D2)
 
 Added to `manual-checks.md`:
@@ -281,7 +326,8 @@ Added to `manual-checks.md`:
   modified response (`-routed` screenshot); film a clip with the hips partly hidden at impact.
 - UJ-6 — play two clips from the swing library on the phone (the browser check played them with
   `video.play()` on the laptop).
-- UJ-7 — read the real-model answers and decide on BI-1 (needs author).
+- UJ-7 — review BI-1 decision 3 (the "Based on" footnote of a verified "why / feel" answer now
+  always lists the measurement and the impact frame) and the remaining UJ-7 wording notes (needs author).
 - UJ-5 — remove compose project `aicoach-uj5` when no longer needed.
 
 ## Stopped and cleaned up
