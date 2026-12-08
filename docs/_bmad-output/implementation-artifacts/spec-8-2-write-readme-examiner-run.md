@@ -1,0 +1,79 @@
+---
+title: 'Story 8.2: Write the README so the examiner can run AIcoach'
+type: 'chore'
+created: '2026-12-08'
+status: 'in-progress'
+baseline_revision: 'e799d106e0f2d74d4ba0e300e04a2fbee632d441'
+review_loop_iteration: 0
+followup_review_recommended: false
+context:
+  - '{project-root}/G121-naalsund/docs/_bmad-output/planning-artifacts/autonomous-build-decisions.md'
+  - '{project-root}/G121-naalsund/docs/_bmad-output/implementation-artifacts/epic-8-context.md'
+warnings: []
+deferred: []
+---
+
+<intent-contract>
+
+## Intent
+
+**Problem:** The repo `README.md` has a short "Run" / "Dev" / "Phone" text, but not the examiner section the AC asks for (exact seven steps, `samples/ee-01.mp4`, what the result shows), nor the "Engine and evaluation", "Options", tests, licences and next-phase parts. The examiner must be able to go from a fresh clone to a full mock result using only the README (SM-10, NFR-4).
+
+**Approach:** Rewrite `README.md` in the epic-context order (Run → Open it from a phone → Develop → Engine and evaluation → Options → Tests → Licences → Next phase), keep the Norwegian course intro and members, add a small pytest that guards the section order, the required commands and that every relative link (and its setup-guide anchor) resolves, then follow the first section word for word on a fresh clone in its own Compose project and drive the result in a browser.
+
+## Boundaries & Constraints
+
+**Always:**
+- First `##` section is exactly "Run AIcoach (examiner, mock mode)": prerequisites Docker Desktop (Engine 29.x, Compose) and Git; **no Git LFS** (8.1 chose plain Git, 17.8 MB); states no API keys, paid accounts or network access to a language model are needed; the seven numbered steps exactly as in the AC (clone with the `origin` URL `https://github.com/IBE160-2026/G121-naalsund.git` then `cd G121-naalsund`; `copy .env.example .env` / `cp .env.example .env`, no edits; `docker compose up --build`; `http://localhost:8080`; account + library consent box; "New swing"; drop `samples/ee-01.mp4`); what the examiner sees (verified fault "Early extension" with measurement and confidence band, key frames, fault chain "Likely cause", template explanation with a feel cue, one drill + one mobility exercise with the medical notice, "Mock mode" label). Mention the first build takes several minutes.
+- Relative links: `docs/_bmad-output/planning-artifacts/architecture/architecture-AIcoach-2026-11-25/setup-guide.md#61-demo--examiner-uj-5-the-readme-path` and `...#63-phone-on-the-same-wi-fi-nfr-2` (GitHub slugs of the existing headings); next-phase pointer to `.docs/planning-artifacts/architecture/technology.md` §5–§8.
+- Phone, Develop and Engine commands verbatim from setup-guide §6.2, §6.3, §7 and the AC (`ipconfig` → "Wireless LAN adapter Wi-Fi", the `New-NetFirewallRule … -Profile Private`, Wi-Fi Private, `http://<laptop-ip>:8080`, hotspot workaround, `DEV_LAN_ORIGIN` only for `npm run dev`; `EVAL_DATA_DIR` outside Git and must be backed up).
+- Options: `OPENROUTER_API_KEY` in `.env` switches to the real model with `LLM_MODE=auto` (`LLM_MODE=mock` forces mock); never commit `.env`; `FEATURE_CHAT=false` → no chat; `FEATURE_HISTORY` defaults to `false`.
+- Licences from `backend/models/MANIFEST.yaml` (MediaPipe Pose Landmarker Full, Apache-2.0); YOLO-pose not used; SwingNet (CC BY-NC) off by default (`EVENT_DETECTOR=wrist`) and must be removed before a paid launch; FFmpeg/x264 GPL, used as a separate CLI in the image; RTMPose weights, if used, need a licence review.
+- Scratch on `D:/tmp-aicoach` (deleted afterwards). `.env` never printed, copied or changed (D3); the walkthrough uses a copy of `.env.example`.
+
+**Never:** no change to `.env.example`, `docker-compose.yml`, app code or setup-guide unless the walkthrough proves the README path broken (then the minimal fix, logged in the Spec Change Log); no `docker compose down -v` or deleting containers/images/volumes (D8); no edits to `docs/prd/`, UX, brief, research (D10).
+
+</intent-contract>
+
+## Code Map
+
+- `README.md` -- current file (60 lines): Norwegian intro + members, "Run", "Dev", "Phone on the same Wi-Fi"; reuse its wording.
+- `docs/_bmad-output/planning-artifacts/architecture/architecture-AIcoach-2026-11-25/setup-guide.md` -- §2 tool versions (uv 0.13+, Node 26 LTS, FFmpeg), §6.1–§6.3, §7 (engine/eval commands verbatim), §9 next-phase line. Read-only.
+- `.env.example` -- `LLM_MODE=auto`, `FEATURE_CHAT=true`, `FEATURE_HISTORY=false`, `EVENT_DETECTOR=wrist`, `POSE_BACKEND=mediapipe`.
+- `backend/models/MANIFEST.yaml` -- one model: `pose_landmarker_full.task`, Apache-2.0.
+- `backend/engine/src/aicoach_engine/cli.py` -- `analyse`, `eval`, `bench`, `tune` subcommands exist.
+- `backend/pyproject.toml:38` -- pytest markers `pg` (needs `TEST_DATABASE_URL`), `models`, `eval`, `llm`.
+- `frontend/package.json` -- `npm test` (eslint + vitest), `npm run test:e2e` (Playwright, Story 8.3).
+- `samples/README.md` -- clip table; `ee-01.mp4` = verified early extension, low band.
+- `backend/tests/test_repo_hygiene.py` -- pattern for repo-level tests (`REPO_ROOT = parents[2]`).
+
+## Tasks & Acceptance
+
+**Execution:**
+- `README.md` -- rewrite per Boundaries, sections in order: intro (Norwegian, kept), `## Run AIcoach (examiner, mock mode)`, `## Open it from a phone`, `## Develop`, `## Engine and evaluation`, `## Options`, `## Tests`, `## Licences`, `## Next phase`, `## Medlemmer` -- FR-15, NFR-4, SM-10, AR-5, AR-36, NFR-2.
+- `backend/tests/test_readme.py` -- assert the `##` headings appear in that order with "Run AIcoach (examiner, mock mode)" first; required strings present (`cp .env.example .env`, `copy .env.example .env`, `docker compose up --build`, `http://localhost:8080`, `samples/ee-01.mp4`, `New-NetFirewallRule`, `DEV_LAN_ORIGIN`, `aicoach-engine bench /app/samples/ee-01.mp4 --runs 5`, `--split evaluation`, `OPENROUTER_API_KEY`, `FEATURE_CHAT`, `FEATURE_HISTORY`, `Apache-2.0`, `CC BY-NC`, `GPL`); every relative markdown link target exists, and every `#anchor` into a `.md` file matches a GitHub slug of one of that file's headings -- AR-36.
+- `docs/_bmad-output/implementation-artifacts/manual-checks.md` -- D2 lines.
+
+**Acceptance Criteria:**
+- Given the README, when its first `##` section is read, then it has the prerequisites, the no-keys statement, the seven steps and the expected result list as in Boundaries.
+- Given the README on GitHub, when the two setup-guide links are followed, then they open §6.1 and §6.3 (test: target file exists and anchors match heading slugs).
+- Given the README, when "Open it from a phone", "Develop", "Engine and evaluation" and "Options" are read, then they hold the commands and statements of the AC.
+- Given a fresh clone of the committed README in `D:/tmp-aicoach/clean-8-2` and only the first section (with `docker compose -p aicoach-82 …` as the only deviation, D8), when its steps are followed, then `http://localhost:8080` gives a complete mock result for `samples/ee-01.mp4`; any missing knowledge is fixed in the README.
+
+## Design Notes
+
+- **"After `docker compose down -v`" vs D8.** D8 forbids deleting volumes. A fresh compose project (`-p aicoach-82`) on a fresh clone has its own empty `pgdata`/`data` volumes, which is the same state as after `down -v` without deleting anything; the author's dev stack is stopped first (`docker compose stop`) so 8080 is free. Afterwards `docker compose -p aicoach-82 stop`; its stopped containers/volumes are listed in `manual-checks.md` for the author to remove. Images are reused from cache (no `--no-cache`; the no-cache clean-machine run is Story 8.6).
+- The README walkthrough is verified with an unedited copy of `.env.example` (empty key → mock), so no override file is needed.
+- Phone reaching the sign-in page needs a person and a phone → D2.
+
+## Verification
+
+**Commands:**
+- `cd backend; uv run pytest tests/test_readme.py tests/test_repo_hygiene.py -q --basetemp=D:/tmp-aicoach/pytest` -- expected: pass.
+- `uvx ruff check backend/tests/test_readme.py` -- expected: clean.
+- `git grep -nE "sk-or-v1-[0-9a-f]{64}"` -- expected: no match (never print one).
+- Full backend suite not needed (docs + one new test file); the targeted run covers the change.
+
+**Browser check (D12, story key `8-2-write-readme-examiner-run`):** commit first; `docker compose stop` (dev stack); `git clone <repo path> D:/tmp-aicoach/clean-8-2`, check out `epic-8`; there `copy .env.example .env`; `docker compose -p aicoach-82 up --build -d`; wait for `http://localhost:8080/api/health`; confirm `GET /api/config` `mock_mode: true`. `playwright-cli -s=8-2` at 1344×900: open `http://localhost:8080`, sign up `d12-8-2-…@example.com` with the consent box, "New swing", upload `samples/ee-01.mp4` (from the clone), wait ≤ 180 s; confirm "Verified fault", "Early extension", "confidence:", a key frame, "Likely cause", a drill and a mobility exercise with the medical notice, "Mock mode"; screenshot to `docs/_bmad-output/implementation-artifacts/screenshots/8-2-write-readme-examiner-run/`; console without app errors. Cleanup: `playwright-cli -s=8-2 close`, `docker compose -p aicoach-82 stop`, delete `D:/tmp-aicoach`.
+
+**Manual checks (D2):** phone on the same Wi-Fi opens `http://<laptop-ip>:8080` and reaches the sign-in page; remove the stopped `aicoach-82` compose project (containers + volumes) when no longer needed.
