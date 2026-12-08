@@ -140,3 +140,9 @@
 - [ ] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — kjør ruff check/format på evaluation.py og test_evaluation.py (ruff manglet i miljøet)
 - [ ] 2026-12-08 [story-8-5-hastighet-og-grounding](963-2026-12-08-18-51-55-story-8-5-hastighet-og-grounding.md) — samples/README.md sier speed-15s er over the top low bånd, appen viste medium bånd: avklar og rett
 - [ ] 2026-12-08 [story-8-5-hastighet-og-grounding](963-2026-12-08-18-51-55-story-8-5-hastighet-og-grounding.md) — review: SM-7 mot ekte modell 2 av 5 (6.3: 4 av 5); vurder forklaringsinstruksjonene før resultattabellen i 8.6
+- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — UJ-1 på ekte mobil på samme Wi-Fi (filme, sende fra mobilnettleser, lese resultat og chat)
+- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — ekte lavt-bånd-verifisert feil med «film bedre»-lenken (bare sett på modifisert respons)
+- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — spill to klipp fra svingbiblioteket på mobil
+- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — review BI-1: «why does it feel…» siterer aldri impact-frame; not_measured_with_drill mangler «ask a coach»
+- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — review: UJ-1 og UJ-7 i PRD forutsetter verifisert early extension (umulig etter 8.4) — omformuler eller re-verifiser
+- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — fjern stoppet compose-prosjekt aicoach-uj5 (containere + volumer)
