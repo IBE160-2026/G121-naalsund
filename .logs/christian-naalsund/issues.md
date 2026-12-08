@@ -135,3 +135,6 @@
 - [ ] 2026-12-08 [story-8-2-readme-eksaminator](966-2026-12-08-14-00-23-story-8-2-readme-eksaminator.md) — mobil på samme Wi-Fi når innloggingssiden via README "Open it from a phone"
 - [ ] 2026-12-08 [story-8-2-readme-eksaminator](966-2026-12-08-14-00-23-story-8-2-readme-eksaminator.md) — fjern stoppet compose-prosjekt aicoach-82 (containere + volumer)
 - [ ] 2026-12-08 [story-8-3-playwright-royktest](965-2026-12-08-14-22-04-story-8-3-playwright-royktest.md) — fjern stoppet compose-prosjekt aicoach-83 (containere + volumer)
+- [ ] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — review: bekreft FR-9-nedgraderingen av early extension og loss of posture
+- [ ] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — review: skal eksaminatorstien bruke ott-01.mp4 i stedet for ee-01.mp4 (ee-01 gir ikke lenger verifisert feil)
+- [ ] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — kjør ruff check/format på evaluation.py og test_evaluation.py (ruff manglet i miljøet)
