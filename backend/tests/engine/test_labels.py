@@ -298,7 +298,8 @@ def test_no_clips_in_git() -> None:
         check=True,
     ).stdout.decode("utf-8", errors="replace")
     clips = [name for name in listed.split("\0") if name.lower().endswith(VIDEO_SUFFIXES)]
-    assert clips == []
+    # Only the author's bundled sample clips are committed (Story 8.1); no labelled or eval clip is.
+    assert [name for name in clips if not name.startswith("samples/")] == []
 
 
 # --- negative cases: each helper reports the problem ------------------------

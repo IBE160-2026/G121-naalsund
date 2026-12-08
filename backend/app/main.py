@@ -29,6 +29,7 @@ from app.modules.swings.history.routes import router as history_router
 from app.modules.swings.library import playback as swings_playback
 from app.modules.swings.library.routes import router as library_router
 from app.modules.swings.upload.routes import router as upload_router
+from app.modules.system import samples as system_samples
 from app.modules.system.routes import router as system_router
 
 log = logging.getLogger("app")
@@ -62,6 +63,8 @@ def make_lifespan(*, start_worker: bool) -> Callable[[FastAPI], AbstractAsyncCon
         # Then the rule table (AR-7): already loaded when the system schemas were imported (a bad
         # rules.yaml stops the app at import); kept here as an explicit startup step.
         rules = get_rule_table()
+        # With `APP_ENV=demo`, log the bundled sample clips (Story 8.1); reads no DB, never raises.
+        system_samples.log_bundled_samples(get_settings(), system_samples.SAMPLES_DIR)
         # The coach's grounded explanation writer replaces the template-only writer (Story 4.3); it
         # never raises because a key or model is missing (then it falls back to the template).
         coach_explanation.register_coach_explanation_writer(get_settings(), rules)

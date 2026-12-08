@@ -57,3 +57,41 @@ def test_the_test_data_dir_is_a_temp_folder_outside_the_repo(
     data_dir = Path(get_settings().DATA_DIR).resolve()
     assert not data_dir.is_relative_to(REPO_ROOT)
     assert data_dir.is_relative_to(tmp_path_factory.getbasetemp().resolve())
+
+
+def test_the_demo_sample_is_tracked_and_data_clips_are_ignored(work_tree: Path) -> None:
+    # Story 8.1: the examiner's clip is committed as a plain file; a clip under `data/` never is.
+    assert _git("ls-files", "--error-unmatch", "samples/ee-01.mp4").returncode == 0
+    assert _git("check-ignore", "-q", "--no-index", "samples/ee-01.mp4").returncode == 1
+    assert _git("check-ignore", "-q", "data/x.mp4").returncode == 0
+
+
+SAMPLE_FORBIDDEN_TAGS = ("location", "iso6709", "creation_time", "make", "model")
+
+
+def test_committed_samples_are_short_silent_and_untagged(work_tree: Path) -> None:
+    # Story 8.1 (NFR-8): every bundled sample is under 15 s, has no audio and no location/device tag.
+    if shutil.which("ffprobe") is None:
+        pytest.skip("ffprobe is not on PATH")
+    import json
+
+    listed = _git("-c", "core.quotepath=off", "ls-files", "-z", "samples")
+    assert listed.returncode == 0, listed.stderr
+    clips = [p for p in listed.stdout.split("\0") if p.lower().endswith(CLIP_SUFFIXES)]
+    assert clips, "no sample clip is committed"
+    for clip in clips:
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(REPO_ROOT / clip)],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        assert probe.returncode == 0, (clip, probe.stderr)
+        info = json.loads(probe.stdout)
+        streams = info["streams"]
+        assert [s["codec_type"] for s in streams] == ["video"], clip
+        assert float(info["format"]["duration"]) < 15.0, clip
+        tags = {**info["format"].get("tags", {}), **streams[0].get("tags", {})}
+        for key in tags:
+            assert not any(word in key.lower() for word in SAMPLE_FORBIDDEN_TAGS), (clip, key)
