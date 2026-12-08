@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 01:40
-last_updated: 12-08-2026 14:51
+last_updated: 12-08-2026 18:24
 project: AIcoach
 project_key: NOKEY
 tracking_system: file-system
@@ -117,7 +117,7 @@ development_status:
   8-1-bundle-the-author-s-sample-clips: done
   8-2-write-the-readme-so-the-examiner-can-run-aicoach: done
   8-3-automate-the-examiner-path-as-the-one-playwright-smoke-test: done
-  8-4-run-the-evaluation-set-and-record-sm-1-to-sm-6: in-progress
-  8-5-measure-speed-on-the-target-laptop-and-check-grounding-again: backlog
+  8-4-run-the-evaluation-set-and-record-sm-1-to-sm-6: done
+  8-5-measure-speed-on-the-target-laptop-and-check-grounding-again: in-progress
   8-6-hand-in-clean-machine-run-and-the-checklist: backlog
   epic-8-retrospective: optional
