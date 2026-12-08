@@ -11,7 +11,10 @@
    `based_on` unchanged), so a player who reports pain always gets the notice, never the fallback,
    whatever the model wrote. A `not_measured` refusal whose text is exactly `coach.refusals.not_measured`
    gets the Mock's `not_measured_text` instead (the main verified fault's drill as the next step when
-   there is one, UJ-7 / BI-1); the outside-rule-table text of the same class is left alone. A passing reply is returned with `source` `mock` (Mock adapter) or `llm`.
+   there is one, UJ-7 / BI-1); the outside-rule-table text of the same class is left alone. An answer
+   to a "why / feel" question on a verified result gets the main fault's deciding measurement and the
+   impact key frame first in `based_on` (`mock_chat.with_why_evidence`, the Mock's own helper, BI-1);
+   the text is never changed. A passing reply is returned with `source` `mock` (Mock adapter) or `llm`.
 4. Two failed attempts give the fixed refusal: `coach.refusals.fallback`, `refusal_class` `None`,
    `based_on` the rule table, `source` `refusal`.
 5. A transport error or timeout (`CoachLLMError` `unavailable`/`timeout`, or this function's own
@@ -36,7 +39,7 @@ from pydantic import BaseModel, ConfigDict
 from app.modules.coach.facts import ChatTurn, CoachFacts
 from app.modules.coach.grounding import BasedOn, BasedOnFact, ChatOut, ChatRefusalClass, grounding_check
 from app.modules.coach.llm import CoachLLM, CoachLLMError
-from app.modules.coach.mock_chat import not_measured_text
+from app.modules.coach.mock_chat import not_measured_text, with_why_evidence
 
 __all__ = ["MAX_ATTEMPTS", "TIMEOUT_GRACE_SECONDS", "ChatReply", "ChatSource", "LlmUnavailable", "ask"]
 
@@ -125,6 +128,8 @@ async def ask(
             and out.text == rules.coach.refusals.not_measured
         ):
             out = out.model_copy(update={"text": not_measured_text(facts, rules)})
+        elif isinstance(out, ChatOut):
+            out = with_why_evidence(out, facts, question, rules)
         if not _passes(out, facts, analysis_id):
             continue
         reply = ChatReply(

@@ -16,7 +16,7 @@ import pytest
 from app.core.settings import Settings
 from app.modules.coach.chat.service import ChatReply, LlmUnavailable, ask
 from app.modules.coach.facts import ChatTurn, CoachFacts, build_coach_facts
-from app.modules.coach.grounding import BasedOnFact, ChatOut, grounding_check
+from app.modules.coach.grounding import BasedOnEvidence, BasedOnFact, ChatOut, grounding_check
 from app.modules.coach.llm import CoachLLMError, MockCoachLLM, get_coach_llm
 from app.modules.coach.mock_chat import mock_answer
 from tests.coach.fixtures import SM13, rules
@@ -344,3 +344,95 @@ async def test_the_real_model_and_the_mock_give_the_same_grip_refusal(name: str)
     mock = mock_answer(facts, "Should I change my grip as well?", rules())
     reply = await run(Fake(NOT_MEASURED), facts)
     assert (reply.text, reply.refusal_class) == (mock.text, mock.refusal_class)
+
+
+# BI-1, second fix (UJ-7 climax): an answer to a "why / feel" question on a verified result rests on
+# the main fault's deciding measurement and the impact key frame, whatever the adapter cited.
+DRILL_FACT = BasedOnFact(type="fact", key="drill")
+
+
+def _evidence(*ids: str) -> list[BasedOnEvidence]:
+    return [BasedOnEvidence(type="evidence", id=eid) for eid in ids]
+
+
+def _main_measurement_id(facts: CoachFacts) -> str:
+    main = next(f for f in facts.faults if f.key == facts.main_finding)
+    [eid] = [m.evidence_id for m in facts.measurements if m.key == main.deciding_measurement]
+    assert eid is not None
+    return eid
+
+
+@pytest.mark.parametrize(("adapter", "source"), [("openrouter", "llm"), ("mock", "mock")])
+@pytest.mark.parametrize("name", ["ee_high", "medium_with_possible"])
+async def test_a_feel_answer_on_a_verified_result_cites_the_measurement_and_the_impact_frame(
+    name: str, adapter: str, source: str
+) -> None:
+    facts = facts_for(name)
+    model = ChatOut(kind="answer", text="Your body starts the downswing too early.", based_on=[DRILL_FACT, RULE_TABLE])
+    reply = await run(Fake(model, adapter=adapter), facts)
+    measurement = _main_measurement_id(facts)
+    assert reply.based_on == [*_evidence(measurement, "E2"), DRILL_FACT, RULE_TABLE]
+    assert (reply.kind, reply.text, reply.source, reply.attempts) == ("answer", model.text, source, 1)
+
+
+async def test_evidence_the_model_already_cited_is_not_listed_twice() -> None:
+    facts = facts_for("ee_high")
+    cited = [*_evidence("E5", "E3"), DRILL_FACT]
+    model = ChatOut(kind="answer", text="You moved your hips toward the ball.", based_on=cited)
+    reply = await run(Fake(model), facts)
+    assert reply.based_on == [*_evidence("E3", "E2", "E5"), DRILL_FACT]
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["Why do my hips move?", "How come I lose it?", "It feels odd at impact.", "What did it feel like?"],
+)
+async def test_every_why_feel_phrase_triggers_it(question: str) -> None:
+    facts = facts_for("ee_high")
+    model = ChatOut(kind="answer", text="Your hips moved toward the ball.", based_on=[DRILL_FACT])
+    reply = await ask(Fake(model), rules(), facts, [], question, timeout_seconds=5)  # type: ignore[arg-type]
+    assert reply.based_on[:2] == _evidence("E3", "E2")
+
+
+async def test_another_question_keeps_the_models_based_on() -> None:
+    facts = facts_for("ee_high")
+    model = ChatOut(kind="answer", text="Three times a week is plenty.", based_on=[DRILL_FACT])
+    question = "How often should I practice?"
+    reply = await ask(Fake(model), rules(), facts, [], question, timeout_seconds=5)  # type: ignore[arg-type]
+    assert reply.based_on == [DRILL_FACT]
+
+
+async def test_a_no_fault_result_keeps_the_models_based_on() -> None:
+    model = ChatOut(kind="answer", text="No verified fault found in this swing.", based_on=[RULE_TABLE])
+    reply = await run(Fake(model), facts_for("no_fault_with_observation"))
+    assert reply.based_on == [RULE_TABLE]
+
+
+async def test_a_refusal_to_a_feel_question_keeps_its_based_on() -> None:
+    refusal = ChatOut(
+        kind="refusal", refusal_class="off_topic", text=rules().coach.refusals.off_topic, based_on=[RULE_TABLE]
+    )
+    reply = await run(Fake(refusal), facts_for("ee_high"))
+    assert (reply.refusal_class, reply.based_on) == ("off_topic", [RULE_TABLE])
+
+
+async def test_without_an_impact_frame_only_the_measurement_is_added() -> None:
+    facts = facts_for("ee_high")
+    facts = facts.model_copy(update={"evidence": [e for e in facts.evidence if e.event != "impact"]})
+    model = ChatOut(kind="answer", text="Your hips moved toward the ball.", based_on=[DRILL_FACT])
+    reply = await run(Fake(model), facts)
+    assert reply.based_on == [*_evidence("E3"), DRILL_FACT]
+
+
+@pytest.mark.parametrize("name", list(SM13))
+async def test_the_real_model_and_the_mock_rest_a_feel_answer_on_the_same_evidence(name: str) -> None:
+    facts = facts_for(name)
+    mock = mock_answer(facts, QUESTION, rules())
+    model = ChatOut(kind="answer", text="Your body starts the downswing.", based_on=[RULE_TABLE])
+    reply = await run(Fake(model), facts)
+    mock_ids = [b.id for b in mock.based_on if isinstance(b, BasedOnEvidence)]
+    real_ids = [b.id for b in reply.based_on if isinstance(b, BasedOnEvidence)]
+    if facts.main_finding == "no_fault":
+        assert real_ids == []
+    else:
+        assert real_ids == mock_ids[:2] == [_main_measurement_id(facts), "E2"]

@@ -244,6 +244,9 @@ coach:
       not_measured: [grip, ball flight, club face, clubface, swing speed, club speed, clubhead speed, distance, putting, putt, tempo, wrist, wrists, ball position, slice, hook]
       drill_request: [drill, drills, exercise, exercises, practise, practice]
       unverified_topic: [hip movement, sway, slide, trail hip, observation]
+      # BI-1 (UJ-7): a "why / how does it feel" question; on a verified result the answer's based_on
+      # then always carries the main fault's deciding measurement and the impact key frame.
+      why_feel: [why, how come, feel, feels, feeling, felt]
       on_topic: [swing, fault, feel, feels, hip, hips, posture, staying down, stay down, downswing, backswing, impact, drill, drills, exercise, measurement, measured, confidence, cause, verified, result, mobility, practise, practice]
   ui_copy:
     no_fault_title: No verified fault found

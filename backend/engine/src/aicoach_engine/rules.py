@@ -225,6 +225,9 @@ class ChatKeywords(_Model):
     drill_request: NonEmptyTexts
     unverified_topic: NonEmptyTexts
     on_topic: NonEmptyTexts
+    # BI-1 (UJ-7): a "why / feel" question, answered on a verified result with the deciding
+    # measurement and the impact key frame in `based_on` (`mock_chat.with_why_evidence`).
+    why_feel: NonEmptyTexts
 
 
 class MockChat(_Model):

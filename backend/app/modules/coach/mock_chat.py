@@ -10,6 +10,9 @@
    request naming an unverified topic, a possible or absent fault or the observation first: the
    outside-rule-table refusal), then an on-topic answer when the question uses analysis vocabulary,
    else `off_topic`.
+3. An answer to a "why / feel" question on a verified result gets the main fault's deciding
+   measurement and the impact key frame first in `based_on` (`with_why_evidence`, BI-1); the chat
+   service applies the same helper to the real model's answers.
 
 Every text comes from `rules.yaml`; every output passes `grounding_check(kind="chat")` on the SM-13
 fixtures (tested). The question is never logged.
@@ -26,7 +29,7 @@ from aicoach_engine import RuleTable
 from app.modules.coach.facts import CoachFacts, FactFault
 from app.modules.coach.grounding import BasedOnEvidence, BasedOnFact, ChatOut, ChatRefusalClass
 
-__all__ = ["mock_answer", "not_measured_text"]
+__all__ = ["mock_answer", "not_measured_text", "with_why_evidence"]
 
 NO_FAULT = "no_fault"
 
@@ -73,6 +76,23 @@ def not_measured_text(facts: CoachFacts, rules: RuleTable) -> str:
 
 def _evidence_id(facts: CoachFacts, fault: FactFault) -> str | None:
     return next((m.evidence_id for m in facts.measurements if m.key == fault.deciding_measurement), None)
+
+
+def with_why_evidence(out: ChatOut, facts: CoachFacts, question: str, rules: RuleTable) -> ChatOut:
+    """An answer to a "why / feel" question (`keywords.why_feel`) on a result with a main verified fault,
+    with that fault's deciding measurement and the impact key frame first in `based_on` (each only when
+    it exists in the facts, never twice; the rest kept in order). Anything else is returned unchanged.
+    Shared by the Mock and the chat service, so both adapters cite the same evidence (UJ-7, BI-1)."""
+    main = _main_verified(facts)
+    if out.kind != "answer" or main is None or not _has(question, rules.coach.mock_chat.keywords.why_feel):
+        return out
+    impact = next((e.id for e in facts.evidence if e.kind == "key_frame" and e.event == "impact"), None)
+    ids = [eid for eid in (_evidence_id(facts, main), impact) if eid is not None]
+    if not ids:
+        return out
+    first: list[BasedOnEvidence | BasedOnFact] = [BasedOnEvidence(type="evidence", id=eid) for eid in ids]
+    rest = [b for b in out.based_on if not (isinstance(b, BasedOnEvidence) and b.id in ids)]
+    return out.model_copy(update={"based_on": [*first, *rest]})
 
 
 def _refusal(refusal_class: ChatRefusalClass, text: str, *extra: BasedOnFact) -> ChatOut:
@@ -156,7 +176,7 @@ def mock_answer(facts: CoachFacts, question: str, rules: RuleTable) -> ChatOut:
     """The mock reply to `question` about `facts` (see the module docstring for the order)."""
     suggested = _suggested(facts, question, rules)
     if suggested is not None:
-        return suggested
+        return with_why_evidence(suggested, facts, question, rules)
 
     coach = rules.coach
     keywords = coach.mock_chat.keywords
@@ -175,5 +195,5 @@ def mock_answer(facts: CoachFacts, question: str, rules: RuleTable) -> ChatOut:
 
     analysis_words = [*keywords.on_topic, *(f.label for f in facts.faults), *(m.label for m in facts.measurements)]
     if _has(question, analysis_words):
-        return _on_topic(facts, rules)
+        return with_why_evidence(_on_topic(facts, rules), facts, question, rules)
     return _refusal("off_topic", refusals.off_topic)

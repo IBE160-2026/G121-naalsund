@@ -561,6 +561,7 @@ SM13_KEYWORDS = {
     "drill_request": "drill",
     "unverified_topic": "hip movement",
     "on_topic": "staying down",
+    "why_feel": "feel",
 }
 
 
