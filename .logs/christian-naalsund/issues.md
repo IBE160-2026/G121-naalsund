@@ -56,9 +56,9 @@
 - [ ] 2026-11-30 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — kontrollstripene i _merking/ viser gamle bilder (impact −1, address 3366/3355); lag dem på nytt hvis de skal brukes igjen
 - [x] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — legg inn OPENROUTER_API_KEY i .env (med utgiftsgrense) før goal-kjøringen (løst 2026-11-30: ny nøkkel, grense $10, verifisert mot OpenRouter)
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — mobilsjekker: lag brannmurregelen «AIcoach 8080» (admin) og koble laptopen til samme Wi-Fi som mobilen (nå Ethernet)
-- [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — Story 8.6: kjøres som generalprøve i goal-kjøringen (D8); etter merge kjører forfatteren sjekken på ren maskin på main-commiten og oppdaterer docs/evaluation/
+- [x] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — Story 8.6: kjøres som generalprøve i goal-kjøringen (D8); etter merge kjører forfatteren sjekken på ren maskin på main-commiten og oppdaterer docs/evaluation/ (generalprøven løst 2026-12-08; sjekken etter merge står under story-8-6)
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — etter kjøringen: gå gjennom manual-checks.md og autonomous-run-summary.md, og merge greinene i rekkefølge
-- [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — start goal-kjøringen (ny økt i AIcoach/, bypass-tillatelser, teksten fra goal-prompt.md)
+- [x] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — start goal-kjøringen (ny økt i AIcoach/, bypass-tillatelser, teksten fra goal-prompt.md) (løst 2026-12-08: kjøringen fullført, 63/63 stories)
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — slett den første OpenRouter-nøkkelen (vist i samtalen) på openrouter.ai
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — C: er 95 % full (13 GB ledig): følg med på plassen under kjøringen
 - [ ] 2026-12-04 [story-3-4-gjenoppretting-og-retry](989-2026-12-04-14-48-56-story-3-4-gjenoppretting-og-retry.md) — slett testkontoen d12-34-1796391961481@example.com fra dev-databasen
@@ -149,3 +149,7 @@
 - [ ] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — kjør ren-maskin-sjekken på nytt på flettet main (helst annen maskin) og oppdater clean-run-recorden
 - [ ] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — «New swing» fra ferdig resultat: slippflaten deaktivert til omlasting — prøv for hånd og avgjør om det skal rettes
 - [ ] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — fjern compose-prosjekt aicoach-clean (containere, volumer, bilder) og mappa D:/aicoach-clean-20261208-2001
+- [ ] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — godkjenn at chat-testen mot ekte modell godtar fallback-avslaget på alle spørsmål (6.3)
+- [ ] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — slette-analyse-arket sier «The swing clip stays in your swing library.» også når klippet alt er slettet (5.6) — avgjør teksten
+- [ ] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — oppfølgingsreview anbefalt: 6.4 (chat-ruter i isolasjonstestene), 6.5 (chat-historikk ved treg lasting), 2.12 (terskler)
+- [ ] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — gå gjennom needs author 1–10 og review-listen i autonomous-run-summary.md
