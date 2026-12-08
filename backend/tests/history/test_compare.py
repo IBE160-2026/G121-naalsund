@@ -1,4 +1,4 @@
-"""Story 7.2: `GET /api/analyses/compare` (FR-17, SM-12, FR-2).
+"""Stories 7.2 and 7.3: `GET /api/analyses/compare` (FR-17, SM-12, FR-2), with `bands_differ`.
 
 Rows are written straight into the database (the `test_library_list` helpers), so the compare logic
 is tested without uploads or the worker.
@@ -80,10 +80,12 @@ async def test_both_sides_with_every_shared_measurement_as_stored(
     for entry, stored in zip(body["measurements"], older_result["measurements"], strict=True):
         assert entry["older"] == stored
         assert entry["newer"] == newer_by_key[entry["key"]]
+        assert entry["bands_differ"] is (stored["band"] != newer_by_key[entry["key"]]["band"])
     # SM-12: at least one measurement with both bands present.
     assert any(m["older"]["band"] and m["newer"]["band"] for m in body["measurements"])
     assert body["measurements"][0]["newer"]["band"] == "low"
-    assert "bands_differ" not in json.dumps(body)
+    assert body["measurements"][0]["older"]["band"] == "high"
+    assert body["measurements"][0]["bands_differ"] is True
 
 
 async def test_only_keys_both_results_share_in_the_older_order(player_client: PlayerClient) -> None:
@@ -127,6 +129,37 @@ async def test_a_created_at_tie_is_broken_by_id(player_client: PlayerClient) -> 
     body = (await _compare(client, high, low)).json()
 
     assert (body["older"]["analysis_id"], body["newer"]["analysis_id"]) == (low, high)
+
+
+# --- Story 7.3: bands_differ ---------------------------------------------------------------------
+
+BANDS = ["high", "medium", "low"]
+
+
+@pytest.mark.parametrize(
+    ("older_band", "newer_band"),
+    [(band, band) for band in BANDS] + [(x, y) for x in BANDS for y in BANDS if x != y],
+)
+async def test_bands_differ_is_true_only_when_the_bands_differ(
+    player_client: PlayerClient, older_band: str, newer_band: str
+) -> None:
+    client = await player_client()
+    user_id = _user_id(client)
+    older_result, newer_result = _fault(), _fault()
+    for result, band in ((older_result, older_band), (newer_result, newer_band)):
+        for measurement in result["measurements"]:
+            measurement["band"] = band
+    _, older = await _add(user_id, at=T0, result=older_result)
+    _, newer = await _add(user_id, at=T0 + timedelta(minutes=1), result=newer_result)
+
+    response = await _compare(client, newer, older)
+
+    assert response.status_code == 200, response.text
+    measurements = response.json()["measurements"]
+    assert measurements
+    for entry in measurements:
+        assert (entry["older"]["band"], entry["newer"]["band"]) == (older_band, newer_band)
+        assert entry["bands_differ"] is (older_band != newer_band)
 
 
 # --- Errors ---------------------------------------------------------------------------------------
@@ -251,4 +284,5 @@ def test_compare_is_in_the_contract() -> None:
     measurement = spec["components"]["schemas"]["CompareMeasurement"]["properties"]
     assert measurement["older"] == {"$ref": "#/components/schemas/MeasurementItem"}
     assert measurement["newer"] == {"$ref": "#/components/schemas/MeasurementItem"}
-    assert "bands_differ" not in json.dumps(spec["components"]["schemas"]["CompareOut"])
+    assert measurement["bands_differ"]["type"] == "boolean"
+    assert "bands_differ" in spec["components"]["schemas"]["CompareMeasurement"]["required"]

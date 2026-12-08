@@ -591,6 +591,8 @@ export interface components {
          * @description One measurement key both stored results have, with each side's stored item as is.
          */
         CompareMeasurement: {
+            /** Bands Differ */
+            bands_differ: boolean;
             /**
              * Key
              * @enum {string}

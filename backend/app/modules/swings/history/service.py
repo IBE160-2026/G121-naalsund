@@ -3,7 +3,7 @@
 Check order: flag (`404 feature_disabled`) -> same ID (`422 compare_same_analysis`) -> ownership of
 both (`404 not_found`, nothing of either side) -> both `result` (`409 compare_not_available`) -> both
 stored under the current `SCHEMA_VERSION` (`409 result_outdated`). Values are copied from the stored
-results, never recomputed or reformatted.
+results, never recomputed or reformatted; `bands_differ` (Story 7.3) is the one derived field.
 """
 
 from uuid import UUID
@@ -50,7 +50,12 @@ async def compare(session: AsyncSession, *, user_id: UUID, a: UUID, b: UUID) -> 
     newer_result = AnalysisResult.model_validate(newer.result)
     newer_by_key = {item.key: item for item in newer_result.measurements}
     measurements = [
-        CompareMeasurement(key=item.key, older=item, newer=newer_by_key[item.key])
+        CompareMeasurement(
+            key=item.key,
+            older=item,
+            newer=newer_by_key[item.key],
+            bands_differ=item.band != newer_by_key[item.key].band,
+        )
         for item in older_result.measurements
         if item.key in newer_by_key
     ]

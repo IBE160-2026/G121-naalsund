@@ -26,6 +26,8 @@ class CompareMeasurement(ApiModel):
     key: MeasurementKey
     older: MeasurementItem
     newer: MeasurementItem
+    # Computed by the service (`older.band != newer.band`, Story 7.3); the frontend reads it as given.
+    bands_differ: bool
 
 
 class CompareOut(ApiModel):

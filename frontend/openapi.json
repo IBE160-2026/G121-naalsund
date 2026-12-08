@@ -771,6 +771,10 @@
       "CompareMeasurement": {
         "description": "One measurement key both stored results have, with each side's stored item as is.",
         "properties": {
+          "bands_differ": {
+            "title": "Bands Differ",
+            "type": "boolean"
+          },
           "key": {
             "enum": [
               "hip_toward_ball",
@@ -791,7 +795,8 @@
         "required": [
           "key",
           "older",
-          "newer"
+          "newer",
+          "bands_differ"
         ],
         "title": "CompareMeasurement",
         "type": "object"

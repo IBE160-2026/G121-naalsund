@@ -45,26 +45,41 @@ function Comparison({ data }: { data: CompareOut }) {
       ) : (
         <ul data-slot="compare-measurements" className="flex flex-col gap-3">
           {/* The server's order and values: nothing is formatted, computed or compared here. */}
-          {data.measurements.map((m) => (
-            <li
-              key={m.key}
-              data-slot="compare-measurement"
-              className="flex flex-col gap-3 rounded-sm border border-hairline bg-card p-3"
-            >
-              <p className="type-row-title break-words text-ink">{m.older.label}</p>
-              <div className={COLUMNS}>
-                {/* A screen reader hears which analysis each value belongs to (the column header text). */}
-                <div data-slot="compare-cell" className="min-w-0">
-                  <span className="sr-only">{sideTitle(data.older)}</span>
-                  <MeasurementValue display={m.older.display} band={m.older.band} size="row" className="min-w-0 break-words" />
+          {data.measurements.map((m) => {
+            const labelId = `compare-label-${m.key}`;
+            const warningId = `compare-warning-${m.key}`;
+            return (
+              <li
+                key={m.key}
+                data-slot="compare-measurement"
+                className="flex flex-col gap-3 rounded-sm border border-hairline bg-card p-3"
+              >
+                <p id={labelId} className="type-row-title break-words text-ink">{m.older.label}</p>
+                <div
+                  role="group"
+                  aria-labelledby={labelId}
+                  aria-describedby={m.bands_differ ? warningId : undefined}
+                  className={COLUMNS}
+                >
+                  {/* A screen reader hears which analysis each value belongs to (the column header text). */}
+                  <div data-slot="compare-cell" className="min-w-0">
+                    <span className="sr-only">{sideTitle(data.older)}</span>
+                    <MeasurementValue display={m.older.display} band={m.older.band} size="row" className="min-w-0 break-words" />
+                  </div>
+                  <div data-slot="compare-cell" className="min-w-0">
+                    <span className="sr-only">{sideTitle(data.newer)}</span>
+                    <MeasurementValue display={m.newer.display} band={m.newer.band} size="row" className="min-w-0 break-words" />
+                  </div>
                 </div>
-                <div data-slot="compare-cell" className="min-w-0">
-                  <span className="sr-only">{sideTitle(data.newer)}</span>
-                  <MeasurementValue display={m.newer.display} band={m.newer.band} size="row" className="min-w-0 break-words" />
-                </div>
-              </div>
-            </li>
-          ))}
+                {/* Story 7.3: the server's `bands_differ`, used as given; the band words are the response's. */}
+                {m.bands_differ ? (
+                  <InlineMessage variant="warning" role={null} id={warningId} className="min-w-0 break-words">
+                    {COPY.bandsDiffer(m.older.band, m.newer.band)}
+                  </InlineMessage>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -106,8 +121,10 @@ function CompareBody() {
  * `/history/compare?a=…&b=…` (Story 7.2, FR-17): two of the player's analyses side by side, the
  * older on the left. Each side header links to its analysis; each measurement both share shows its
  * label once and both stored `display` values with their own band (word + bars). No delta, no
- * arrow, no score and no "better" claim. Behind `FEATURE_HISTORY` like `/history`; a foreign or
- * unknown ID is the not-found view; a 409/422 is one inline line with a link back to `/history`.
+ * arrow, no score and no "better" claim. A row whose bands differ (the server's `bands_differ`,
+ * Story 7.3) carries one inline warning that its value group references with `aria-describedby`.
+ * Behind `FEATURE_HISTORY` like `/history`; a foreign or unknown ID is the not-found view; a
+ * 409/422 is one inline line with a link back to `/history`.
  */
 export function ComparePage() {
   const config = useConfig();

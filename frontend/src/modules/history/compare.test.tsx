@@ -36,11 +36,17 @@ const BODY: CompareOut = {
   older: { analysis_id: "a-old", created_at: `${YEAR}-11-09T12:00:00Z`, main_finding_label: "Early extension", clip_deleted: false },
   newer: { analysis_id: "a-new", created_at: `${YEAR}-11-12T12:00:00Z`, main_finding_label: "No verified fault found", clip_deleted: true },
   measurements: [
-    { key: "hip_toward_ball", older: item({}), newer: item({ display: "2.04% of body height", band: "low", value: 0.0204 }) },
+    {
+      key: "hip_toward_ball",
+      older: item({}),
+      newer: item({ display: "2.04% of body height", band: "low", value: 0.0204 }),
+      bands_differ: true,
+    },
     {
       key: "posture_angle_change",
       older: item({ key: "posture_angle_change", label: "Posture angle change", display: "11°", unit: "deg", band: "medium" }),
       newer: item({ key: "posture_angle_change", label: "Posture angle change", display: "4°", unit: "deg", band: "high" }),
+      bands_differ: true,
     },
   ],
 } as CompareOut;
@@ -141,11 +147,97 @@ describe("ComparePage", () => {
     expect(container.textContent).not.toMatch(/better|worse|improv|→|↑|↓|Δ/i);
   });
 
+  it("a bands_differ row: one static warning line with the response's band words, older first, referenced by the value group (Story 7.3)", async () => {
+    const { container } = renderPage();
+    await screen.findByText("Hip toward the ball");
+    const entries = Array.from(container.querySelectorAll<HTMLElement>("[data-slot='compare-measurement']"));
+    const expected = [
+      "Different confidence (high vs low) — this difference may be noise, not a change.",
+      "Different confidence (medium vs high) — this difference may be noise, not a change.",
+    ];
+    entries.forEach((entry, i) => {
+      const warnings = entry.querySelectorAll<HTMLElement>("[data-slot='inline-message']");
+      expect(warnings).toHaveLength(1);
+      const warning = warnings[0];
+      expect(warning.textContent).toBe(`!${expected[i]}`);
+      expect(warning.getAttribute("data-variant")).toBe("warning");
+      expect(warning.getAttribute("role")).toBeNull();
+      const mark = warning.querySelector("[data-slot='inline-message-mark']")!;
+      expect(mark.textContent).toBe("!");
+      expect(mark.className).toContain("text-confidence-medium");
+      expect(warning.className).toContain("text-ink");
+      expect(warning.id).toBeTruthy();
+
+      const group = within(entry).getByRole("group");
+      expect(group.getAttribute("aria-describedby")).toBe(warning.id);
+      const label = document.getElementById(group.getAttribute("aria-labelledby")!)!;
+      expect(label.textContent).toBe(i === 0 ? "Hip toward the ball" : "Posture angle change");
+      // The bands still show on both sides as word + bars.
+      expect(group.querySelectorAll("[data-slot='confidence-band']")).toHaveLength(2);
+    });
+    expect(new Set(entries.map((e) => e.querySelector("[data-slot='inline-message']")!.id)).size).toBe(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(container.textContent).not.toMatch(/better|worse|improv/i);
+  });
+
+  it("a bands_differ: false row has no warning and no aria-describedby, even with different bands (the flag is used as given)", async () => {
+    compareReply = () =>
+      json({
+        ...BODY,
+        measurements: [
+          { key: "hip_toward_ball", older: item({}), newer: item({ display: "6%", band: "high" }), bands_differ: false },
+          {
+            key: "posture_angle_change",
+            older: item({ key: "posture_angle_change", label: "Posture angle change", display: "11°", band: "medium" }),
+            newer: item({ key: "posture_angle_change", label: "Posture angle change", display: "4°", band: "high" }),
+            bands_differ: false,
+          },
+        ],
+      });
+    const { container } = renderPage();
+    await screen.findByText("Hip toward the ball");
+    expect(container.querySelector("[data-slot='inline-message']")).toBeNull();
+    expect(container.textContent).not.toContain("Different confidence");
+    const groups = screen.getAllByRole("group");
+    expect(groups).toHaveLength(2);
+    for (const group of groups) {
+      expect(group.hasAttribute("aria-describedby")).toBe(false);
+    }
+    const bands = (g: HTMLElement) => Array.from(g.querySelectorAll("[data-slot='confidence-band']")).map((b) => b.textContent);
+    expect(bands(groups[0])).toEqual(["confidence: high", "confidence: high"]);
+    expect(bands(groups[1])).toEqual(["confidence: medium", "confidence: high"]);
+  });
+
+  it("mixed rows: the warning and aria-describedby sit only on the bands_differ: true row", async () => {
+    compareReply = () =>
+      json({
+        ...BODY,
+        measurements: [
+          { key: "hip_toward_ball", older: item({}), newer: item({ display: "6%", band: "high" }), bands_differ: false },
+          {
+            key: "posture_angle_change",
+            older: item({ key: "posture_angle_change", label: "Posture angle change", display: "11°", band: "medium" }),
+            newer: item({ key: "posture_angle_change", label: "Posture angle change", display: "4°", band: "high" }),
+            bands_differ: true,
+          },
+        ],
+      });
+    const { container } = renderPage();
+    await screen.findByText("Hip toward the ball");
+    const entries = Array.from(container.querySelectorAll<HTMLElement>("[data-slot='compare-measurement']"));
+    expect(entries[0].querySelector("[data-slot='inline-message']")).toBeNull();
+    expect(within(entries[0]).getByRole("group").hasAttribute("aria-describedby")).toBe(false);
+    const warning = entries[1].querySelector<HTMLElement>("[data-slot='inline-message']")!;
+    expect(warning.textContent).toBe("!Different confidence (medium vs high) — this difference may be noise, not a change.");
+    expect(within(entries[1]).getByRole("group").getAttribute("aria-describedby")).toBe(warning.id);
+  });
+
   it("no common measurement: the empty line and no columns", async () => {
     compareReply = () => json({ ...BODY, measurements: [] });
     const { container } = renderPage();
     expect(await screen.findByText("These two analyses have no measurement in common.")).toBeTruthy();
     expect(container.querySelector("[data-slot='compare-measurement']")).toBeNull();
+    expect(container.querySelector("[data-slot='inline-message']")).toBeNull();
   });
 
   it.each([

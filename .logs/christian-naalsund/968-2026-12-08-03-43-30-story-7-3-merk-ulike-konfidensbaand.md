@@ -7,7 +7,7 @@ Implementere Story 7.3 etter spec-en `docs/_bmad-output/implementation-artifacts
 
 ### Plan
 - Backend: `bands_differ: bool` på `CompareMeasurement`, beregnet i `swings/history/service.py` (`older.band != newer.band`). Tester og kontrakt (`export_openapi`, `gen:api`).
-- Frontend: `COMPARE_COPY.bandsDiffer`, og i `ComparePage` får verdigridden `role="group"` + `aria-labelledby` (radetiketten) + `aria-describedby` (advarselens id) bare når `bands_differ` er sann; advarselen er delt `InlineMessage` med `variant="warning"`, `role={null}`.
+- Frontend: `COMPARE_COPY.bandsDiffer`, og i `ComparePage` får verdigridden alltid `role="group"` + `aria-labelledby` (radetiketten), og `aria-describedby` (advarselens id) bare når `bands_differ` er sann; advarselen er delt `InlineMessage` med `variant="warning"`, `role={null}`.
 - Vitest, full backend, D12-nettlesersjekk og opprydding.
 
 ### Resultat
