@@ -133,6 +133,9 @@ commands need that folder. **Back that folder up** (for example to a USB drive o
 folder): losing it means losing the evaluation numbers. The thresholds are tuned on the tuning split
 only; the evaluation split is run once, with the thresholds frozen.
 
+The results, SM-1 to SM-13 with one status and an evidence pointer each, are in
+[docs/evaluation/results-sm1-sm13.md](docs/evaluation/results-sm1-sm13.md).
+
 ## Options
 
 All options are set in `.env` and take effect after `docker compose up --build` (or `docker compose up -d`;
@@ -179,7 +182,7 @@ Bundled pose backend and model (from [backend/models/MANIFEST.yaml](backend/mode
 | MediaPipe Pose Landmarker Full (`pose_landmarker_full.task`) | pose estimation (`POSE_BACKEND=mediapipe`) | Apache-2.0 |
 
 - **YOLO-pose** (ultralytics, AGPL) is **not used**.
-- **SwingNet** (CC BY-NC, non-commercial) is an optional event-detector fallback. It is **off by
+- **SwingNet** (CC BY-NC 4.0, non-commercial) is an optional event-detector fallback. It is **off by
   default** (`EVENT_DETECTOR=wrist`) and must be removed before a paid launch.
 - **FFmpeg / x264** are GPL. They are installed in the backend image and used as a separate
   command-line program, not linked into AIcoach.
