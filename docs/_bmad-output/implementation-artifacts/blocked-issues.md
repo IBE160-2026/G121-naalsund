@@ -15,5 +15,6 @@ Issues opened under D11 (`autonomous-build-decisions.md`). Format: see D11.
 - Attempts: 2.
   1. Decision 1 + prompt v1 → grip refusal fixed (verified in tests), SM-13 real regression → prompt v1 reverted.
   2. Prompt v2 → same SM-13 regression → reverted. Final state: decision 1 only. Re-walk of UJ-7 with the real model in the browser: the grip question on the verified result now ends "Keep practising the Pump drill."; on the no-fault result it stays "Ask a coach."; the feel question on the verified result cites [5] (hand path) under "Based on" but no key frame; on the no-fault result it only lists the outcomes. Caveat: (b) is open.
+- Also seen on the re-walk (no change made, **needs author**): the Mock's "feel" answer cites the measurement but not the impact frame either; the approved `not_measured_with_drill` copy ("Keep practising the …") has no "ask a coach about grip" as the PRD's UJ-7 has; and UJ-7 is set on an early-extension result, which since 8.4 is never verified. UJ-7 is recorded as **fail (partly fixed)** in `user-journey-check.md`.
 - Tests: `uv run pytest tests/coach` 488 passed, 6 skipped; full backend suite 1910 passed, 54 skipped; real-model SM-13 3 of 3 passed with the final code (about USD 0.022 for every real-model test run of this issue together).
-- Commits: (see the commit that adds this issue)
+- Commits: 7fa07c9 (fix and tests), and the commit that records the user journey check
