@@ -35,10 +35,11 @@ comes from fixed templates.
 4. Open `http://localhost:8080` in a browser.
 5. Choose **Create account**, enter an email and a password, and tick the box that agrees to keep
    your clips in your swing library. Then press **Create account**.
-6. Choose **New swing**.
+6. Choose **New swing** (after sign-up you land there already; it is also the first item in the menu).
 7. Drop `samples/ee-01.mp4` (in the cloned folder) on the drop area, or choose it with the file picker.
 
-The analysis takes about a minute or two. You then see:
+The analysis runs through five steps ("5 of 5") and usually takes under a minute (up to about three
+minutes on a slower laptop). You then see:
 
 - the **verified fault** "Early extension", with its measurement and confidence band (`confidence: low`);
 - the **key frames** of the swing that the measurement is taken from;

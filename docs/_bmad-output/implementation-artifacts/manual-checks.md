@@ -141,5 +141,7 @@ One line per check that needs a person (D2). Format: story — what to check —
 - 7.3 — Remove verification leftovers when no longer needed — test account `d12-7-3-*@example.com` in the dev database (two clips, two result analyses). Its files were in a scratch `DATA_DIR` on D: that is deleted, so delete the account rows only (Delete account or SQL). The 28 older dev clips were set back to `pending`.
 - 8.1 — Only the author is visible in the bundled samples — watch each clip in `samples/` once (`ee-01`, `clean-01`, `lop-01`, `ott-01`, `speed-10s`, `speed-15s`) and check no other person, face or identifying background is in frame.
 - 8.1 — Remove verification leftovers when no longer needed — test account `d12-8-1-*@example.com` in the Compose database (one clip, one result analysis; Delete account in the app, or SQL).
+- 8.2 — Phone follows the README "Open it from a phone" — with `docker compose up --build` running, follow the README section on a phone on the same Wi-Fi (firewall rule, Wi-Fi set to Private): `http://<laptop-ip>:8080` opens and reaches the sign-in page.
+- 8.2 — Remove the README walkthrough's compose project when no longer needed — the stopped containers and volumes of compose project `aicoach-82` (`docker compose -p aicoach-82 down -v`, run from any folder that has this repo's `docker-compose.yml`). It holds the test account `d12-8-2-*@example.com` (one clip, one result analysis). The clone folder `D:/tmp-aicoach` is already deleted.
 
 ## Blocked

@@ -2,7 +2,7 @@
 title: 'Story 8.2: Write the README so the examiner can run AIcoach'
 type: 'chore'
 created: '2026-12-08'
-status: 'in-progress'
+status: 'done'
 baseline_revision: 'e799d106e0f2d74d4ba0e300e04a2fbee632d441'
 review_loop_iteration: 0
 followup_review_recommended: false
@@ -77,3 +77,19 @@ deferred: []
 **Browser check (D12, story key `8-2-write-readme-examiner-run`):** commit first; `docker compose stop` (dev stack); `git clone <repo path> D:/tmp-aicoach/clean-8-2`, check out `epic-8`; there `copy .env.example .env`; `docker compose -p aicoach-82 up --build -d`; wait for `http://localhost:8080/api/health`; confirm `GET /api/config` `mock_mode: true`. `playwright-cli -s=8-2` at 1344×900: open `http://localhost:8080`, sign up `d12-8-2-…@example.com` with the consent box, "New swing", upload `samples/ee-01.mp4` (from the clone), wait ≤ 180 s; confirm "Verified fault", "Early extension", "confidence:", a key frame, "Likely cause", a drill and a mobility exercise with the medical notice, "Mock mode"; screenshot to `docs/_bmad-output/implementation-artifacts/screenshots/8-2-write-readme-examiner-run/`; console without app errors. Cleanup: `playwright-cli -s=8-2 close`, `docker compose -p aicoach-82 stop`, delete `D:/tmp-aicoach`.
 
 **Manual checks (D2):** phone on the same Wi-Fi opens `http://<laptop-ip>:8080` and reaches the sign-in page; remove the stopped `aicoach-82` compose project (containers + volumes) when no longer needed.
+
+## Spec Change Log
+
+- 2026-12-08 — README wording after the walkthrough (no code, config or setup-guide change): step 6 now says sign-up already lands on "New swing", and the wait is "5 of 5", usually under a minute (21 s analysis, about 30 s from drop to result on this laptop), up to about three minutes on a slower laptop.
+
+## Verification Result (2026-12-08)
+
+- `uv run pytest tests/test_readme.py tests/test_repo_hygiene.py -q` — 48 passed. `uvx ruff check` / `ruff format --check` on `test_readme.py` — clean. `git grep -nE "sk-or-v1-[0-9a-f]{64}"` — no match.
+- Browser check (D12): the dev stack was not running (port 8080 free). Fresh clone of commit `3326a92` (`epic-8`) in `D:/tmp-aicoach/clean-8-2`, `cp .env.example .env` (no edits), `docker compose -p aicoach-82 up --build -d`; `/api/health` ok, `/api/config` `mock_mode: true`. playwright-cli `-s=8-2` at 1344×900: sign-up `d12-8-2-…@example.com` with the consent box → lands on New swing → dropped `samples/ee-01.mp4` from the clone → "5 of 5" after ~30 s. Page shows "Verified fault", "Early extension", "confidence: low", key frames (address 0.12 s, impact 1.23 s with "Hip movement toward the ball: 9% of body height"), "Likely cause", "Feel cue", "Drill · for early extension", "Mobility · for the likely cause", "Generic guidance, not medical advice — see a physiotherapist if you feel pain.", "Mock mode". Console: one expected 401 on `/api/me` before sign-up (signed-out check), no app errors.
+- Screenshots: [01-result-ee-01-mock.png](screenshots/8-2-write-readme-examiner-run/01-result-ee-01-mock.png), [02-result-full.png](screenshots/8-2-write-readme-examiner-run/02-result-full.png).
+- Cleanup: browser closed, `docker compose -p aicoach-82 stop`, `D:/tmp-aicoach` deleted. The stopped `aicoach-82` project is listed in `manual-checks.md`.
+
+## Manual checks pending
+
+- Phone on the same Wi-Fi opens `http://<laptop-ip>:8080` and reaches the sign-in page (D2, `manual-checks.md`).
+- Remove the stopped `aicoach-82` compose project (containers + volumes) when no longer needed.
