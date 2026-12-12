@@ -1,0 +1,160 @@
+AIcoach evaluation report: split evaluation
+Date: 2026-12-08T14:01:42+00:00
+Rules hash: 78cc83117e70b0e80cc39c4475ce8a36e8026520ed8f364e22a3281c84ecb70b
+Pose backend: mediapipe
+EVENT_DETECTOR: wrist
+Schema version: 1
+Clips: 18
+
+Per clip (event errors in frames, detected - labelled)
+- evaluering/annen-feil/kort-sving.MOV
+    labelled: short_backswing
+    faults: early_extension possible (medium), loss_of_posture possible (low), over_the_top absent
+    main_finding: no_fault
+    events: address -12, top +1, impact +1
+- evaluering/annen-feil/under-plan.MOV
+    labelled: under_plane
+    faults: early_extension possible (low), loss_of_posture possible (low), over_the_top verified (medium)
+    main_finding: over_the_top
+    events: address -10, top +3, impact +0
+- evaluering/early-extension/IMG_3360.MOV
+    labelled: early_extension
+    faults: early_extension verified (low), loss_of_posture possible (medium), over_the_top possible (low)
+    main_finding: early_extension
+    events: address -5, top +2, impact +1
+- evaluering/early-extension/IMG_3361.MOV
+    labelled: early_extension
+    faults: early_extension possible (low), loss_of_posture possible (low), over_the_top absent
+    main_finding: no_fault
+    events: address +0, top +0, impact +2
+- evaluering/early-extension/IMG_3363.MOV
+    labelled: early_extension
+    faults: early_extension possible (medium), loss_of_posture possible (medium), over_the_top absent
+    main_finding: no_fault
+    events: address -6, top +0, impact +2
+- evaluering/loss-of-posture/IMG_3364.MOV
+    labelled: loss_of_posture
+    faults: early_extension possible (medium), loss_of_posture possible (low), over_the_top possible (low)
+    main_finding: no_fault
+    events: address +1, top +3, impact +0
+- evaluering/loss-of-posture/IMG_3367.MOV
+    labelled: loss_of_posture
+    faults: early_extension possible (low), loss_of_posture possible (low), over_the_top possible (low)
+    main_finding: no_fault
+    events: address -12, top +1, impact +0
+- evaluering/loss-of-posture/IMG_3368.MOV
+    labelled: loss_of_posture
+    faults: early_extension possible (low), loss_of_posture possible (low), over_the_top absent
+    main_finding: no_fault
+    events: address -32, top +0, impact -1
+- evaluering/over-the-top/IMG_3354.MOV
+    labelled: over_the_top
+    faults: early_extension possible (low), loss_of_posture possible (medium), over_the_top verified (medium)
+    main_finding: over_the_top
+    events: address -11, top +2, impact +2
+- evaluering/over-the-top/IMG_3355.MOV
+    labelled: over_the_top
+    faults: early_extension absent, loss_of_posture possible (low), over_the_top verified (medium)
+    main_finding: over_the_top
+    events: address -3, top +4, impact +2
+- evaluering/over-the-top/IMG_3358.MOV
+    labelled: over_the_top
+    faults: early_extension possible (low), loss_of_posture possible (medium), over_the_top verified (medium)
+    main_finding: over_the_top
+    events: address +1, top +3, impact +2
+- evaluering/ren/IMG_3374.MOV
+    labelled: clean
+    faults: early_extension absent, loss_of_posture possible (medium), over_the_top absent
+    main_finding: no_fault
+    events: address +1, top +2, impact +1
+- evaluering/ren/IMG_3375.MOV
+    labelled: clean
+    faults: early_extension possible (low), loss_of_posture possible (low), over_the_top absent
+    main_finding: no_fault
+    events: address -20, top +2, impact +1
+- evaluering/ren/lang-demo-sving.MP4
+    labelled: clean
+    faults: early_extension possible (medium), loss_of_posture possible (medium), over_the_top verified (medium)
+    main_finding: over_the_top
+    events: address +6, top +1, impact +1
+- evaluering/sway/IMG_3369.MOV
+    labelled: sway
+    faults: early_extension absent, loss_of_posture possible (low), over_the_top possible (low)
+    main_finding: no_fault
+    events: address -5, top +2, impact +0
+    observation: trail_hip_sway (low, unverified): Your hips appear to move away from the target in the backswing.
+- evaluering/sway/IMG_3370.MOV
+    labelled: sway
+    faults: early_extension absent, loss_of_posture absent, over_the_top absent
+    main_finding: no_fault
+    events: address -1, top +0, impact +1
+    observation: trail_hip_sway (low, unverified): Your hips appear to move away from the target in the backswing.
+- evaluering/face-on/face-on.MP4
+    labelled: rejection
+    faults: -
+    main_finding: cannot_analyse
+    events: -
+- evaluering/utenfor-bildet/IMG_3380.MP4
+    labelled: rejection
+    faults: -
+    main_finding: cannot_analyse
+    events: -
+
+Missing
+- none
+
+Errors
+- none
+
+Events (FR-6)
+- impact within ±1 and top within ±2 frames: 9 of 16 clips with detected events
+- address (described only, 15 clips, labelled address 0 left out): median |error| 6, max |error| 32
+
+SM-1 detection (verified of labelled; possible does not count): not met
+- early_extension: 1 of 3, not met
+- loss_of_posture: 0 of 3, not met
+- over_the_top: 3 of 3, met
+
+SM-2 clean clips with main_finding no_fault: 2 of 3, met
+
+SM-3 no forced fit (faults outside the decided ones): 3 of 4 clean, not met
+- evaluering/annen-feil/kort-sving.MOV (short_backswing): pass
+- evaluering/annen-feil/under-plan.MOV (under_plane): fail: over_the_top
+- evaluering/sway/IMG_3369.MOV (sway): pass
+- evaluering/sway/IMG_3370.MOV (sway): pass
+
+SM-4 complete early-extension result: 1 of 3 complete, met
+- evaluering/early-extension/IMG_3360.MOV: fault verified present, measurement hip_toward_ball present, fault band present, chain (3 links) present, key frames present, drill present, mobility present
+    fault: verified (low)
+    measurement hip_toward_ball: 10% of body height (low)
+    chain: Restricted hip rotation -> Hips move toward the ball -> Early extension
+    key frames: address, top, impact
+    drill: Wall drill
+    mobility: 90/90 hip rotation
+- evaluering/early-extension/IMG_3361.MOV: fault verified absent, measurement hip_toward_ball present, fault band present, chain (3 links) absent, key frames present, drill absent, mobility absent
+    fault: possible (low)
+    measurement hip_toward_ball: 9% of body height (low)
+    chain: none
+    key frames: address, top, impact
+    drill: none
+    mobility: none
+- evaluering/early-extension/IMG_3363.MOV: fault verified absent, measurement hip_toward_ball present, fault band present, chain (3 links) absent, key frames present, drill absent, mobility absent
+    fault: possible (medium)
+    measurement hip_toward_ball: 8% of body height (medium)
+    chain: none
+    key frames: address, top, impact
+    drill: none
+    mobility: none
+  Note: explanation is filled by the app (Epic 4), not the engine.
+
+SM-5 band calibration (correct of verified): counts only
+- high: 0 of 0
+- medium: 3 of 5
+- low: 1 of 1
+
+SM-6 rejections: 2 of 2 pass, met
+- evaluering/face-on/face-on.MP4: pass
+    reason not_dtl: Face-on view detected — view
+- evaluering/utenfor-bildet/IMG_3380.MP4: pass
+    reason body_out_of_frame: Body out of frame — framing
+    reason club_out_of_frame: Club out of frame — framing

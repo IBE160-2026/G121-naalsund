@@ -56,8 +56,103 @@
 - [ ] 2026-11-30 [svingvideoer-testsett](991-2026-11-29-16-43-53-svingvideoer-testsett.md) — kontrollstripene i _merking/ viser gamle bilder (impact −1, address 3366/3355); lag dem på nytt hvis de skal brukes igjen
 - [x] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — legg inn OPENROUTER_API_KEY i .env (med utgiftsgrense) før goal-kjøringen (løst 2026-11-30: ny nøkkel, grense $10, verifisert mot OpenRouter)
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — mobilsjekker: lag brannmurregelen «AIcoach 8080» (admin) og koble laptopen til samme Wi-Fi som mobilen (nå Ethernet)
-- [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — Story 8.6: kjøres som generalprøve i goal-kjøringen (D8); etter merge kjører forfatteren sjekken på ren maskin på main-commiten og oppdaterer docs/evaluation/
+- [x] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — Story 8.6: kjøres som generalprøve i goal-kjøringen (D8); etter merge kjører forfatteren sjekken på ren maskin på main-commiten og oppdaterer docs/evaluation/ (generalprøven løst 2026-12-08; sjekken etter merge står under story-8-6)
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — etter kjøringen: gå gjennom manual-checks.md og autonomous-run-summary.md, og merge greinene i rekkefølge
-- [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — start goal-kjøringen (ny økt i AIcoach/, bypass-tillatelser, teksten fra goal-prompt.md)
+- [x] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — start goal-kjøringen (ny økt i AIcoach/, bypass-tillatelser, teksten fra goal-prompt.md) (løst 2026-12-08: kjøringen fullført, 63/63 stories)
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — slett den første OpenRouter-nøkkelen (vist i samtalen) på openrouter.ai
 - [ ] 2026-11-30 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — C: er 95 % full (13 GB ledig): følg med på plassen under kjøringen
+- [ ] 2026-12-04 [story-3-4-gjenoppretting-og-retry](989-2026-12-04-14-48-56-story-3-4-gjenoppretting-og-retry.md) — slett testkontoen d12-34-1796391961481@example.com fra dev-databasen
+- [ ] 2026-12-04 [story-3-5-svingtraad](988-2026-12-04-15-45-39-story-3-5-svingtraad.md) — slett testkontoen d12-35-…@example.com (med klipp og analyser) fra dev-databasen
+- [ ] 2026-12-04 [story-3-5-svingtraad](988-2026-12-04-15-45-39-story-3-5-svingtraad.md) — se «taking longer»-linja i en ekte treg kjøring (bare enhetstestet)
+- [ ] 2026-12-04 [story-3-5-svingtraad](988-2026-12-04-15-45-39-story-3-5-svingtraad.md) — lytt til steg-opplesningene i svingtråden med skjermleser
+- [ ] 2026-12-04 [story-3-6-new-swing-opplasting](987-2026-12-04-19-23-49-story-3-6-new-swing-opplasting.md) — send et klipp fra en ekte telefon på samme Wi-Fi (native filvelger, HEVC .mov fra iPhone)
+- [ ] 2026-12-04 [story-3-6-new-swing-opplasting](987-2026-12-04-19-23-49-story-3-6-new-swing-opplasting.md) — sjekk bibliotek fullt-tilstanden med 50 ekte klipp
+- [ ] 2026-12-04 [story-3-6-new-swing-opplasting](987-2026-12-04-19-23-49-story-3-6-new-swing-opplasting.md) — slett testkontoen d12-36-…@example.com fra dev-databasen
+- [ ] 2026-12-04 [story-3-7-evidence-panel](986-2026-12-04-20-13-39-story-3-7-evidence-panel.md) — sjekk Evidence-peek, -brett og sveip ned på en ekte telefon
+- [ ] 2026-12-04 [story-3-7-evidence-panel](986-2026-12-04-20-13-39-story-3-7-evidence-panel.md) — sjekk Evidence-pinner, dialoger og konfidensord med skjermleser
+- [ ] 2026-12-04 [story-3-7-evidence-panel](986-2026-12-04-20-13-39-story-3-7-evidence-panel.md) — se pinnene fylles inn live i en tregere ekte kjøring, og godkjenn visuelt
+- [ ] 2026-12-04 [story-3-7-evidence-panel](986-2026-12-04-20-13-39-story-3-7-evidence-panel.md) — slett testkontoen d12-37-…@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-3-9-proev-igjen-ved-feil](985-2026-12-05-00-39-35-story-3-9-proev-igjen-ved-feil.md) — sjekk feilmelding, fokus etter «Try again» og ny feil etter retry med skjermleser
+- [ ] 2026-12-05 [story-3-9-proev-igjen-ved-feil](985-2026-12-05-00-39-35-story-3-9-proev-igjen-ved-feil.md) — godkjenn feiltråden visuelt (knappehøyder 52/44 px) og se 409-linja i nettleseren
+- [ ] 2026-12-05 [story-3-9-proev-igjen-ved-feil](985-2026-12-05-00-39-35-story-3-9-proev-igjen-ved-feil.md) — slett testkontoen d12-39-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-2-llm-gateway-mock-mode](984-2026-12-05-01-32-17-story-4-2-llm-gateway-mock-mode.md) — kjør `pytest -m llm` mot ekte modell når Story 6.1 har valgt OPENROUTER_MODEL
+- [ ] 2026-12-05 [story-4-2-llm-gateway-mock-mode](984-2026-12-05-01-32-17-story-4-2-llm-gateway-mock-mode.md) — godkjenn ordlyden i de nye mock-tekstene (coach.mock_explanations i rules.yaml)
+- [ ] 2026-12-05 [story-4-4-key-frames](983-2026-12-05-06-34-23-story-4-4-key-frames.md) — godkjenn nøkkelbildene visuelt mot mockups/04-result.svg (køllelinje/ball/gulvbånd utelatt, pil-etikett)
+- [ ] 2026-12-05 [story-4-4-key-frames](983-2026-12-05-06-34-23-story-4-4-key-frames.md) — sjekk nøkkelbilder og arket med skjermleser
+- [ ] 2026-12-05 [story-4-4-key-frames](983-2026-12-05-06-34-23-story-4-4-key-frames.md) — sjekk sveip ned på arket på en ekte telefon
+- [ ] 2026-12-05 [story-4-4-key-frames](983-2026-12-05-06-34-23-story-4-4-key-frames.md) — slett testkontoen d12-44-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-5-maalinger-mot-regelen](982-2026-12-05-10-48-18-story-4-5-maalinger-mot-regelen.md) — godkjenn Evidence-resultatseksjonen visuelt mot mockups/04-result.svg og [review]-punktene i specen
+- [ ] 2026-12-05 [story-4-5-maalinger-mot-regelen](982-2026-12-05-10-48-18-story-4-5-maalinger-mot-regelen.md) — sjekk resultatseksjonen (kort, linjal, disclosure-rader) med skjermleser
+- [ ] 2026-12-05 [story-4-5-maalinger-mot-regelen](982-2026-12-05-10-48-18-story-4-5-maalinger-mot-regelen.md) — sjekk 200 % tekst i Evidence-panel, skuff og brett
+- [ ] 2026-12-05 [story-4-5-maalinger-mot-regelen](982-2026-12-05-10-48-18-story-4-5-maalinger-mot-regelen.md) — slett testkontoen d12-45-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-6-pins-og-sitater](981-2026-12-05-11-26-13-story-4-6-pins-og-sitater.md) — sjekk pins og sitater med skjermleser og ta stilling til [review]-punktene i specen
+- [ ] 2026-12-05 [story-4-6-pins-og-sitater](981-2026-12-05-11-26-13-story-4-6-pins-og-sitater.md) — test sitering på ekte telefon (44px treffflate, fokusring)
+- [ ] 2026-12-05 [story-4-6-pins-og-sitater](981-2026-12-05-11-26-13-story-4-6-pins-og-sitater.md) — sjekk redusert bevegelse på en enhet
+- [ ] 2026-12-05 [story-4-6-pins-og-sitater](981-2026-12-05-11-26-13-story-4-6-pins-og-sitater.md) — slett testkontoen d12-46-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-7-verdict-og-forklaring](980-2026-12-05-19-58-30-story-4-7-verdict-og-forklaring.md) — gå gjennom verdict-seksjonen med skjermleser
+- [ ] 2026-12-05 [story-4-7-verdict-og-forklaring](980-2026-12-05-19-58-30-story-4-7-verdict-og-forklaring.md) — godkjenn verdict-kortet visuelt og de tre nye lead-linjene i rules.yaml ([review] i specen)
+- [ ] 2026-12-05 [story-4-7-verdict-og-forklaring](980-2026-12-05-19-58-30-story-4-7-verdict-og-forklaring.md) — slett testkontoen d12-47-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-8-aarsakskjede-og-oevelser](979-2026-12-05-20-17-43-story-4-8-aarsakskjede-og-oevelser.md) — gå gjennom Why- og Practise-seksjonene med skjermleser
+- [ ] 2026-12-05 [story-4-8-aarsakskjede-og-oevelser](979-2026-12-05-20-17-43-story-4-8-aarsakskjede-og-oevelser.md) — godkjenn kjede- og øvelseskortet visuelt og de to intro-linjene fra mockupen ([review] i specen)
+- [ ] 2026-12-05 [story-4-8-aarsakskjede-og-oevelser](979-2026-12-05-20-17-43-story-4-8-aarsakskjede-og-oevelser.md) — slett testkontoen d12-48-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-9-ogsaa-sjekket-observasjon-ingen-feil](978-2026-12-05-20-31-07-story-4-9-ogsaa-sjekket-observasjon-ingen-feil.md) — observasjonskortet er bare dekket av Vitest (ingen tuning-klipp ga observasjon); godkjenn det visuelt i et ekte resultat
+- [ ] 2026-12-05 [story-4-9-ogsaa-sjekket-observasjon-ingen-feil](978-2026-12-05-20-31-07-story-4-9-ogsaa-sjekket-observasjon-ingen-feil.md) — gå gjennom Also checked og ingen-feil-meldingen med skjermleser
+- [ ] 2026-12-05 [story-4-9-ogsaa-sjekket-observasjon-ingen-feil](978-2026-12-05-20-31-07-story-4-9-ogsaa-sjekket-observasjon-ingen-feil.md) — slett testkontoen d12-49-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — sjekk hoppebrikkene og overskriftene med skjermleser
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — sjekk hopp med redusert bevegelse slått på i OS-et
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — sjekk i ekte nettleser at klikket brikke forblir mørk etter litt rulling
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — godkjenn visuelt klebrig «Jump to»-rad og [review]-valgene i specen
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — Epic 6: skjul chatboksen på /swing/new når chat_enabled er false
+- [ ] 2026-12-05 [story-4-10-hoppebrikker-og-chatplass](977-2026-12-05-21-21-21-story-4-10-hoppebrikker-og-chatplass.md) — slett testkontoen d12-410-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — test på ekte mobil på Wi-Fi (Safari/Chrome), inkludert å lukke skuffen ved å sveipe ned
+- [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — sjekk mobilresultatet med tekst på 200 %
+- [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — sjekk mobilresultatet med skjermleser (skjult h1, «Next»-raden)
+- [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — godkjenn visuelt mobil verdict-kort, «Next»-rad og rekkefølge mot mockup 03 [review]
+- [ ] 2026-12-05 [story-4-11-resultat-paa-mobil-og-smal-laptop](976-2026-12-05-22-52-25-story-4-11-resultat-paa-mobil-og-smal-laptop.md) — slett testkontoen d12-411-a@example.com fra dev-databasen
+- [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — test avspilling på ekte mobil (iOS Safari, Android Chrome) når Story 5.4s klippside finnes
+- [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — mål transkodingstid for et fullt 15 s 4K 120 fps HEVC-klipp (ikke timeout)
+- [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — sjekk at de 28 dev-klippene satt tilbake til pending transkodes ved neste ekte oppstart
+- [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — utsatt: mulig åpent filhåndtak ved frakobling midt i videostrømmen
+- [ ] 2026-12-05 [story-5-1-avspilling-av-klipp](975-2026-12-05-23-36-44-story-5-1-avspilling-av-klipp.md) — slett testkontoen d12-51-a@example.com fra dev-databasen
+- [ ] 2026-12-06 [story-5-3-nylige-sving-i-rail](974-2026-12-06-03-57-00-story-5-3-nylige-sving-i-rail.md) — sjekk rail og menyark med 200 % tekst på ekte mobil
+- [ ] 2026-12-06 [story-5-3-nylige-sving-i-rail](974-2026-12-06-03-57-00-story-5-3-nylige-sving-i-rail.md) — slett testkontoen d12-53-a@example.com fra dev-databasen
+- [ ] 2026-12-06 [story-5-4-se-klipp-paa-nytt](973-2026-12-06-14-54-34-story-5-4-se-klipp-paa-nytt.md) — spill av klipp på ekte iPhone Safari og Android Chrome via /library/{clipId}
+- [ ] 2026-12-06 [story-5-4-se-klipp-paa-nytt](973-2026-12-06-14-54-34-story-5-4-se-klipp-paa-nytt.md) — sjekk klippsiden med 200 % tekst og fokusring
+- [ ] 2026-12-06 [story-5-4-se-klipp-paa-nytt](973-2026-12-06-14-54-34-story-5-4-se-klipp-paa-nytt.md) — slett testkontoene d12-5-4-*@example.com (filer i dev-DATA_DIR på D:)
+- [ ] 2026-12-06 [story-5-4-se-klipp-paa-nytt](973-2026-12-06-14-54-34-story-5-4-se-klipp-paa-nytt.md) — frigjør plass på C: (rundt 50 MB ledig)
+- [x] 2026-12-06 [story-5-5-slett-klipp](972-2026-12-06-15-31-28-story-5-5-slett-klipp.md) — kjør `pytest -m pg` for de nye slette-kappløpstestene (Docker hang) (løst 2026-12-06)
+- [x] 2026-12-06 [story-5-5-slett-klipp](972-2026-12-06-15-31-28-story-5-5-slett-klipp.md) — kjør D12-nettlesersjekken for Story 5.5 (Docker hang) (løst 2026-12-06)
+- [ ] 2026-12-06 [story-5-5-slett-klipp](972-2026-12-06-15-31-28-story-5-5-slett-klipp.md) — sjekk slettearket på ekte mobil (swipe ned, fokusretur) og med 200 % tekst
+- [ ] 2026-12-06 [story-5-6-slett-analyse](971-2026-12-06-17-12-43-story-5-6-slett-analyse.md) — sjekk slette-analyse-arket på ekte mobil (sveip/scrim, fokusretur) og med 200 % tekst
+- [ ] 2026-12-06 [story-5-6-slett-analyse](971-2026-12-06-17-12-43-story-5-6-slett-analyse.md) — slett testkontoen d12-5-6-*@example.com fra dev-databasen
+- [x] 2026-12-07 [story-6-1-velg-modell-og-logg-kostnad](970-2026-12-07-02-10-20-story-6-1-velg-modell-og-logg-kostnad.md) — mål kostnad per analyse/chat-spørsmål og latens med ekte modell i Story 6.3 (`pytest -m llm`) og oppdater beslutningsnotatet (løst 2026-12-08)
+- [ ] 2026-12-08 [story-7-1-analysehistorikk](969-2026-12-08-00-30-25-story-7-1-analysehistorikk.md) — sjekk historikkradene på ekte mobil over Wi-Fi (FEATURE_HISTORY=true)
+- [ ] 2026-12-08 [story-7-1-analysehistorikk](969-2026-12-08-00-30-25-story-7-1-analysehistorikk.md) — slett testkontoen d12-7-1-*@example.com fra dev-databasen
+- [ ] 2026-12-08 [story-7-3-merk-ulike-konfidensbaand](968-2026-12-08-03-43-30-story-7-3-merk-ulike-konfidensbaand.md) — sjekk med skjermleser at ulikt-bånd-advarselen leses med verdiene (aria-describedby, ikke alert)
+- [ ] 2026-12-08 [story-7-3-merk-ulike-konfidensbaand](968-2026-12-08-03-43-30-story-7-3-merk-ulike-konfidensbaand.md) — slett testkontoen d12-7-3-*@example.com fra dev-databasen
+- [ ] 2026-12-08 [story-8-1-eksempelklipp](967-2026-12-08-13-03-46-story-8-1-eksempelklipp.md) — se gjennom hvert klipp i samples/ og bekreft at bare forfatteren er synlig
+- [ ] 2026-12-08 [story-8-1-eksempelklipp](967-2026-12-08-13-03-46-story-8-1-eksempelklipp.md) — slett testkontoen d12-8-1-*@example.com fra Compose-databasen
+- [ ] 2026-12-08 [story-8-2-readme-eksaminator](966-2026-12-08-14-00-23-story-8-2-readme-eksaminator.md) — mobil på samme Wi-Fi når innloggingssiden via README "Open it from a phone"
+- [ ] 2026-12-08 [story-8-2-readme-eksaminator](966-2026-12-08-14-00-23-story-8-2-readme-eksaminator.md) — fjern stoppet compose-prosjekt aicoach-82 (containere + volumer)
+- [ ] 2026-12-08 [story-8-3-playwright-royktest](965-2026-12-08-14-22-04-story-8-3-playwright-royktest.md) — fjern stoppet compose-prosjekt aicoach-83 (containere + volumer)
+- [x] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — review: bekreft FR-9-nedgraderingen av early extension og loss of posture (løst 2026-12-12)
+- [x] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — review: skal eksaminatorstien bruke ott-01.mp4 i stedet for ee-01.mp4 (ee-01 gir ikke lenger verifisert feil) (løst 2026-12-12)
+- [ ] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — kjør ruff check/format på evaluation.py og test_evaluation.py (ruff manglet i miljøet)
+- [ ] 2026-12-08 [story-8-5-hastighet-og-grounding](963-2026-12-08-18-51-55-story-8-5-hastighet-og-grounding.md) — samples/README.md sier speed-15s er over the top low bånd, appen viste medium bånd: avklar og rett
+- [x] 2026-12-08 [story-8-5-hastighet-og-grounding](963-2026-12-08-18-51-55-story-8-5-hastighet-og-grounding.md) — review: SM-7 mot ekte modell 2 av 5 (6.3: 4 av 5); vurder forklaringsinstruksjonene før resultattabellen i 8.6 (løst 2026-12-12)
+- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — UJ-1 på ekte mobil på samme Wi-Fi (filme, sende fra mobilnettleser, lese resultat og chat)
+- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — ekte lavt-bånd-verifisert feil med «film bedre»-lenken (bare sett på modifisert respons)
+- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — spill to klipp fra svingbiblioteket på mobil
+- [x] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — review BI-1: «why does it feel…» siterer aldri impact-frame; not_measured_with_drill mangler «ask a coach» (løst 2026-12-12)
+- [x] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — review: UJ-1 og UJ-7 i PRD forutsetter verifisert early extension (umulig etter 8.4) — omformuler eller re-verifiser (løst 2026-12-12)
+- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — fjern stoppet compose-prosjekt aicoach-uj5 (containere + volumer)
+- [ ] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — kjør ren-maskin-sjekken på nytt på flettet main (helst annen maskin) og oppdater clean-run-recorden
+- [x] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — «New swing» fra ferdig resultat: slippflaten deaktivert til omlasting — prøv for hånd og avgjør om det skal rettes (løst 2026-12-12)
+- [ ] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — fjern compose-prosjekt aicoach-clean (containere, volumer, bilder) og mappa D:/aicoach-clean-20261208-2001
+- [x] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — godkjenn at chat-testen mot ekte modell godtar fallback-avslaget på alle spørsmål (6.3) (løst 2026-12-12)
+- [x] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — slette-analyse-arket sier «The swing clip stays in your swing library.» også når klippet alt er slettet (5.6) — avgjør teksten (løst 2026-12-12)
+- [ ] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — oppfølgingsreview anbefalt: 6.4 (chat-ruter i isolasjonstestene), 6.5 (chat-historikk ved treg lasting), 2.12 (terskler)
+- [ ] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — gå gjennom needs author 1–10 og review-listen i autonomous-run-summary.md
+- [ ] 2026-12-12 [needs-author-beslutninger](960-2026-12-12-18-41-44-needs-author-beslutninger.md) — slette-analyse-arket: vis «The swing clip stays in your swing library.» bare når klippet fortsatt finnes (bygg i eget vindu)
+- [ ] 2026-12-12 [needs-author-beslutninger](960-2026-12-12-18-41-44-needs-author-beslutninger.md) — kursrapporten: forklar FR-9-nedgraderingen, at UJ-1/UJ-7 i PRD bygger på verifisert early extension, og SM-7 fail på ekte modell (pass i mock, maltekst-fallback)
+- [ ] 2026-12-12 [cr-eksaminator-ott-01-og-new-swing](959-2026-12-12-19-04-33-cr-eksaminator-ott-01-og-new-swing.md) — New swing: coachens klokkeslett viser første besøks tid etter retur (kosmetisk)
