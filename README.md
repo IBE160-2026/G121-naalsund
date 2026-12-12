@@ -37,22 +37,23 @@ comes from fixed templates.
 5. Choose **Create account**, enter an email and a password, and tick the box that agrees to keep
    your clips in your swing library. Then press **Create account**.
 6. Choose **New swing** (after sign-up you land there already; it is also the first item in the menu).
-7. Drop `samples/ee-01.mp4` (in the cloned folder) on the drop area, or choose it with the file picker.
+7. Drop `samples/ott-01.mp4` (in the cloned folder) on the drop area, or choose it with the file picker.
 
 The analysis runs through five steps ("5 of 5") and usually takes under a minute (up to about three
 minutes on a slower laptop). You then see:
 
-- **"No verified fault found"**, with early extension and loss of posture listed as checked and
-  **possible** (since the evaluation run in Story 8.4, early extension and loss of posture are
-  reported at most as "possible"; see [docs/evaluation/summary-sm1-sm6.md](docs/evaluation/summary-sm1-sm6.md));
-- the **key frames** of the swing and the hip measurement with its confidence band (`confidence: low`);
-- the **template explanation** (labelled "Mock mode");
+- **"Verified fault"** · **Over the top**, with its hand-path measurement and confidence band;
+- the **fault chain**, from the cause marked "Likely cause" to the fault you see;
+- the **key frames** of the swing;
+- the **template explanation** with a **feel cue**;
+- **one drill** and **one mobility exercise**, with the notice
+  "Generic guidance, not medical advice — see a physiotherapist if you feel pain.";
 - the **"Mock mode"** label, which shows that no language model was used.
 
-To see a **verified fault**, drop `samples/ott-01.mp4` the same way. It shows "Over the top" with its
-measurement and confidence band, the **fault chain** with the cause marked "Likely cause", the
-template explanation with a **feel cue**, and **one drill** and **one mobility exercise**, with the
-notice "Generic guidance, not medical advice — see a physiotherapist if you feel pain."
+As an optional second example, choose **New swing** again (no reload needed) and drop
+`samples/ee-01.mp4`. It shows **"No verified fault found"**, with early extension listed as checked and
+**possible**: since the evaluation run in Story 8.4, early extension and loss of posture are reported
+at most as "possible" (see [docs/evaluation/summary-sm1-sm6.md](docs/evaluation/summary-sm1-sm6.md)).
 
 The other clips in `samples/` are described in [samples/README.md](samples/README.md). To stop the app,
 press `Ctrl+C` in the terminal, or run `docker compose stop`.
@@ -168,8 +169,9 @@ cd frontend; npx playwright install chromium; npm run test:e2e; cd ..
 ```
 
 `npm run test:e2e` runs the single Playwright test, the UJ-5 smoke test
-(`frontend/e2e/uj5-smoke.spec.ts`): it signs up a new account, sends `samples/ee-01.mp4`, checks
-the mock result ("No verified fault found", early extension possible) (and one chat answer when chat is on), then deletes the account. It needs the
+(`frontend/e2e/uj5-smoke.spec.ts`): it signs up a new account, sends `samples/ott-01.mp4`, checks
+the verified mock result (Verified fault · Over the top, fault chain, drill and mobility exercise)
+(and one chat answer when chat is on), then deletes the account. It needs the
 stack running first: `docker compose up --build` in mock mode (an unchanged copy of
 `.env.example`). It uses `http://localhost:8080`; set `PLAYWRIGHT_BASE_URL` to test another URL.
 

@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
+import { type ChangeEvent, useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
   ApiError,
@@ -99,6 +99,7 @@ export function NewSwing() {
   const phaseRef = useRef<Phase>(phase);
   const controllerRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(false);
+  const visitRef = useRef(0);
   const messageId = useId();
 
   const setPhase = (next: Phase) => {
@@ -108,11 +109,22 @@ export function NewSwing() {
 
   // Leaving the page mid-upload cancels it: nothing half-sent keeps running behind the player.
   // A clip still being read when the page goes is dropped too (see `take`).
-  useEffect(() => {
+  // With `cacheComponents`, Next keeps a visited page in React `<Activity>` and only hides it, so
+  // this cleanup also runs when the player navigates away, and the state survives to the next
+  // visit. Reset the transient upload state here, so every visit to `/swing/new` starts fresh
+  // (no old echo, no disabled drop zone, no stale message). `useLayoutEffect` runs the reset
+  // synchronously as the page is hidden, so no stale frame shows on return. `visitRef` changes on
+  // every hide, so a clip read that finishes after the player came back is still ignored.
+  useLayoutEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      visitRef.current += 1;
       controllerRef.current?.abort();
+      controllerRef.current = null;
+      setPhase({ kind: "idle" });
+      setProblem(null);
+      setServerFull(false);
     };
   }, []);
 
@@ -165,6 +177,7 @@ export function NewSwing() {
           if (current.kind === "sending" && current.clip === clip) setPhase({ ...current, progress });
         },
       });
+      if (controller.signal.aborted) return; // The page was left (or hidden) as the answer came in.
       setPhase({ kind: "sent", clip, time });
       void queryClient.invalidateQueries({ queryKey: queryKeys.me });
       router.replace(`/swing/${out.analysis_id}`);
@@ -189,9 +202,10 @@ export function NewSwing() {
     const byName = precheckClip({ name: file.name, size: 0, durationS: null }, limits);
     if (byName) return refuse(byName);
     const wasDesktop = isDesktop;
+    const visit = visitRef.current;
     setPhase({ kind: "checking" });
     const info = await readClipInfo(file);
-    if (!mountedRef.current) return;
+    if (!mountedRef.current || visitRef.current !== visit) return;
     const refusal = precheckClip({ name: file.name, size: file.size, durationS: info.durationS }, limits);
     if (refusal) return refuse(refusal);
     const clip: ChosenClip = { file, durationS: info.durationS, thumbnailUrl: info.thumbnailUrl };

@@ -3,12 +3,13 @@ import path from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 
 // The one end-to-end test (AR-32): the examiner path UJ-5 through Caddy on :8080 against a stack
-// started from an unchanged `.env.example` (mock mode). Sign up → New swing → drop ee-01.mp4 →
-// the mock result. Chat is exercised only when GET /api/config says it is on.
-// Since Story 8.4 early extension is `possible_only` (FR-9: it failed SM-1 on the evaluation set),
-// so ee-01.mp4 renders "No verified fault found" with early extension listed as possible.
+// started from an unchanged `.env.example` (mock mode). Sign up → New swing → drop ott-01.mp4 →
+// the full verified mock result. Chat is exercised only when GET /api/config says it is on.
+// The examiner starts with ott-01.mp4 (decided by the author 2026-12-12): since Story 8.4 early
+// extension is `possible_only` (FR-9), so ee-01.mp4 only shows "No verified fault found", while
+// ott-01.mp4 shows the verified result with its fault chain, drill and mobility exercise.
 
-const CLIP = process.env.UJ5_CLIP ?? path.resolve(__dirname, "../../samples/ee-01.mp4");
+const CLIP = process.env.UJ5_CLIP ?? path.resolve(__dirname, "../../samples/ott-01.mp4");
 const ANALYSIS_TIMEOUT_MS = 180_000;
 const CSRF = { "X-Requested-With": "aicoach" };
 
@@ -19,7 +20,7 @@ type Config = { chat_enabled: boolean; consent: { text: string; version: string 
 /** The first visible match (the phone header repeats some lines, hidden on desktop). */
 const shown = (locator: Locator) => locator.filter({ visible: true }).first();
 
-test("UJ-5: sign up, send ee-01.mp4 and get the mock result", async ({ page }) => {
+test("UJ-5: sign up, send ott-01.mp4 and get the verified mock result", async ({ page }) => {
   let signedUp = false;
   try {
     // Open the landing page and reach sign-up through its "Create account" link.
@@ -52,14 +53,23 @@ test("UJ-5: sign up, send ee-01.mp4 and get the mock result", async ({ page }) =
     if (await shown(rejected).isVisible()) throw new Error('Analysis ended as "Cannot analyse"');
     if (await shown(failed).isVisible()) throw new Error('Analysis ended as "Not analysed"');
 
-    // The result surface (no band level or measurement number is assumed): no verified fault, early
-    // extension checked and reported as possible only, with its measurement band and key frames.
-    await expect(shown(page.getByText("No verified fault found", { exact: true }))).toBeVisible();
-    await expect(page.getByText("Verified fault", { exact: true })).toHaveCount(0);
-    await expect(shown(page.getByText(/Checked: .*early extension \(possible\)/))).toBeVisible();
+    // The verified result surface (no band level or measurement number is assumed): over the top
+    // with its confidence band, the fault chain's likely cause, key frames, the template explanation
+    // with its feel cue, one drill and one mobility exercise with the medical notice.
+    await expect(shown(page.getByText("Verified fault", { exact: true }))).toBeVisible();
+    // Visible only: the landing page, kept hidden in <Activity>, has its own "No verified fault found".
+    await expect(page.getByText("No verified fault found", { exact: true }).filter({ visible: true })).toHaveCount(0);
+    await expect(shown(page.getByText("Verdict · Over the top", { exact: true }))).toBeVisible();
     await expect(shown(page.getByText(/confidence: (high|medium|low)/))).toBeVisible();
+    await expect(shown(page.getByText("Likely cause", { exact: true }))).toBeVisible();
     await expect(shown(page.getByAltText(/\d+(\.\d+)? s/))).toBeVisible();
     await expect(shown(page.getByText("Read my full explanation"))).toBeVisible();
+    await expect(shown(page.getByText(/^Feel cue/))).toBeVisible();
+    await expect(shown(page.getByText("Drill · for over the top", { exact: true }))).toBeVisible();
+    await expect(shown(page.getByText("Mobility · for the likely cause", { exact: true }))).toBeVisible();
+    await expect(
+      shown(page.getByText("Generic guidance, not medical advice — see a physiotherapist if you feel pain.")),
+    ).toBeVisible();
     await expect(shown(page.getByText("In your swing library"))).toBeVisible();
     await expect(shown(page.getByText("Mock mode", { exact: true }))).toBeVisible();
 

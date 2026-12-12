@@ -31,6 +31,7 @@ REQUIRED = [
     "docker compose up --build",
     "http://localhost:8080",
     "samples/ee-01.mp4",
+    "samples/ott-01.mp4",
     "New swing",
     "Mock mode",
     "Likely cause",
@@ -114,6 +115,17 @@ def test_examiner_section_has_seven_steps_and_no_keys_statement() -> None:
     assert "no API keys" in section
     assert "Git LFS is not needed" in section
     assert "several minutes" in section
+
+
+def test_examiner_step_7_drops_ott_01() -> None:
+    """The examiner starts with ott-01.mp4, the clip with the full verified result (author, 2026-12-12)."""
+    text = _text()
+    start = text.index("## Run AIcoach (examiner, mock mode)")
+    section = text[start : text.index("\n## ", start + 1)]
+    step_7 = re.search(r"^7\. (.+)$", section, re.MULTILINE)
+    assert step_7 is not None
+    assert "samples/ott-01.mp4" in step_7.group(1)
+    assert "samples/ee-01.mp4" not in step_7.group(1)
 
 
 def test_relative_links_and_anchors_resolve() -> None:

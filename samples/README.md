@@ -1,9 +1,9 @@
 # Sample clips
 
-Swing clips for trying AIcoach without filming anything. Drop `ee-01.mp4` on **New swing** for a
-complete mock-mode result. Since Story 8.4 it shows early extension as a **possible** fault, not a
-verified one; drop `ott-01.mp4` to see a verified fault with its fault chain, drill and mobility
-exercise.
+Swing clips for trying AIcoach without filming anything. Drop `ott-01.mp4` on **New swing** first
+for the full verified mock-mode result: over the top with its fault chain, drill and mobility
+exercise. As an optional second example, drop `ee-01.mp4`: since Story 8.4 it shows early extension
+as a **possible** fault, not a verified one ("No verified fault found").
 
 ## Author and consent
 

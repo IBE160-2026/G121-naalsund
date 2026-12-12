@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type ConfigOut, type MeOut, queryKeys } from "@/shared/api";
@@ -424,5 +425,116 @@ describe("NewSwing", () => {
     expect(lastXhr().file?.name).toBe("7-iron_dtl.mov");
     await act(async () => lastXhr().respond(201, { analysis_id: ANALYSIS, clip_id: "c1" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`/swing/${ANALYSIS}`));
+  });
+});
+
+// With `cacheComponents`, Next keeps a visited page in React `<Activity>` and hides it instead of
+// unmounting it. Every visit to `/swing/new` must still start like a fresh load (CR 2026-12-12).
+describe("NewSwing kept in <Activity> across navigations", () => {
+  function Page({ visible }: { visible: boolean }) {
+    return (
+      <QueryClientProvider client={client}>
+        <Activity mode={visible ? "visible" : "hidden"}>
+          <NewSwing />
+        </Activity>
+      </QueryClientProvider>
+    );
+  }
+
+  async function renderInActivity() {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(<Page visible />);
+    await screen.findByText("Drop your swing clip here");
+    const hide = () => act(() => view.rerender(<Page visible={false} />));
+    const show = () => act(() => view.rerender(<Page visible />));
+    return { hide, show };
+  }
+
+  function expectFreshDropZone() {
+    expect(dropZone().getAttribute("data-disabled")).toBeNull();
+    expect(dropZone().getAttribute("data-full")).toBeNull();
+    expect(chooseButton().getAttribute("aria-disabled")).toBeNull();
+    expect(input().disabled).toBe(false);
+    expect(document.querySelector("[data-slot='player-message']")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(document.querySelector("[data-slot='upload-message']")).toBeNull();
+  }
+
+  it("after a finished upload, coming back shows an enabled drop zone with no echo, and a second clip uploads", async () => {
+    const { hide, show } = await renderInActivity();
+    await choose(fileOf("swing.MOV"));
+    await waitFor(() => expect(Xhr.instances).toHaveLength(1));
+    await act(async () => lastXhr().respond(201, { analysis_id: ANALYSIS, clip_id: "c1" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(`/swing/${ANALYSIS}`));
+    expect(dropZone().getAttribute("data-disabled")).toBe("true");
+
+    hide();
+    show();
+    expectFreshDropZone();
+    expect(screen.queryByText("swing.MOV")).toBeNull();
+
+    await choose(fileOf("second.mp4"));
+    await waitFor(() => expect(Xhr.instances).toHaveLength(2));
+    expect(lastXhr().file?.name).toBe("second.mp4");
+    expect(screen.getByText("second.mp4")).toBeTruthy();
+  });
+
+  it("hidden mid-upload: the upload is aborted, never moves to the thread, and the page is idle on return", async () => {
+    const { hide, show } = await renderInActivity();
+    await choose(fileOf("swing.mp4"));
+    await waitFor(() => expect(Xhr.instances).toHaveLength(1));
+    hide();
+    expect(lastXhr().aborted).toBe(true);
+    show();
+    expectFreshDropZone();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("hidden while the clip is read: no upload starts, even if the read finishes after the return", async () => {
+    let resolveInfo: (info: BrowserClipInfo) => void = () => {};
+    readClipInfo.mockReturnValueOnce(new Promise<BrowserClipInfo>((resolve) => (resolveInfo = resolve)));
+    const { hide, show } = await renderInActivity();
+    await choose(fileOf("swing.mp4"));
+    expect(dropZone().getAttribute("data-disabled")).toBe("true");
+    hide();
+    show();
+    expectFreshDropZone();
+    await act(async () => resolveInfo({ durationS: 3.8, thumbnailUrl: THUMB }));
+    expect(Xhr.instances).toHaveLength(0);
+    expectFreshDropZone();
+  });
+
+  it("an inline refusal is gone after leaving and coming back", async () => {
+    const { hide, show } = await renderInActivity();
+    await choose(fileOf("clip.avi"));
+    expect(await screen.findByText("I read mp4 or mov files.")).toBeTruthy();
+    hide();
+    show();
+    expect(screen.queryByText("I read mp4 or mov files.")).toBeNull();
+    expectFreshDropZone();
+  });
+
+  it("phone: the ready-to-send preview is gone after leaving and coming back", async () => {
+    stubMatchMedia(false);
+    const { hide, show } = await renderInActivity();
+    await choose(fileOf("7-iron_dtl.mov"));
+    expect(await screen.findByRole("button", { name: "Send to the coach" })).toBeTruthy();
+    hide();
+    show();
+    expect(screen.queryByRole("button", { name: "Send to the coach" })).toBeNull();
+    expect(screen.queryByText("7-iron_dtl.mov")).toBeNull();
+    expectFreshDropZone();
+  });
+
+  it("a full library stays disabled with the full message after the reset", async () => {
+    me = { ...me, clips_count: 50 };
+    const { hide, show } = await renderInActivity();
+    hide();
+    show();
+    expect(dropZone().getAttribute("data-full")).toBe("true");
+    expect(chooseButton().getAttribute("aria-disabled")).toBe("true");
+    expect(
+      screen.getByText("Your swing library is full (50 clips). Delete a clip before sending a new one."),
+    ).toBeTruthy();
   });
 });
