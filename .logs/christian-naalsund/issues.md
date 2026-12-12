@@ -135,21 +135,23 @@
 - [ ] 2026-12-08 [story-8-2-readme-eksaminator](966-2026-12-08-14-00-23-story-8-2-readme-eksaminator.md) — mobil på samme Wi-Fi når innloggingssiden via README "Open it from a phone"
 - [ ] 2026-12-08 [story-8-2-readme-eksaminator](966-2026-12-08-14-00-23-story-8-2-readme-eksaminator.md) — fjern stoppet compose-prosjekt aicoach-82 (containere + volumer)
 - [ ] 2026-12-08 [story-8-3-playwright-royktest](965-2026-12-08-14-22-04-story-8-3-playwright-royktest.md) — fjern stoppet compose-prosjekt aicoach-83 (containere + volumer)
-- [ ] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — review: bekreft FR-9-nedgraderingen av early extension og loss of posture
+- [x] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — review: bekreft FR-9-nedgraderingen av early extension og loss of posture (løst 2026-12-12)
 - [ ] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — review: skal eksaminatorstien bruke ott-01.mp4 i stedet for ee-01.mp4 (ee-01 gir ikke lenger verifisert feil)
 - [ ] 2026-12-08 [story-8-4-evaluering-sm1-sm6](964-2026-12-08-18-23-23-story-8-4-evaluering-sm1-sm6.md) — kjør ruff check/format på evaluation.py og test_evaluation.py (ruff manglet i miljøet)
 - [ ] 2026-12-08 [story-8-5-hastighet-og-grounding](963-2026-12-08-18-51-55-story-8-5-hastighet-og-grounding.md) — samples/README.md sier speed-15s er over the top low bånd, appen viste medium bånd: avklar og rett
-- [ ] 2026-12-08 [story-8-5-hastighet-og-grounding](963-2026-12-08-18-51-55-story-8-5-hastighet-og-grounding.md) — review: SM-7 mot ekte modell 2 av 5 (6.3: 4 av 5); vurder forklaringsinstruksjonene før resultattabellen i 8.6
+- [x] 2026-12-08 [story-8-5-hastighet-og-grounding](963-2026-12-08-18-51-55-story-8-5-hastighet-og-grounding.md) — review: SM-7 mot ekte modell 2 av 5 (6.3: 4 av 5); vurder forklaringsinstruksjonene før resultattabellen i 8.6 (løst 2026-12-12)
 - [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — UJ-1 på ekte mobil på samme Wi-Fi (filme, sende fra mobilnettleser, lese resultat og chat)
 - [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — ekte lavt-bånd-verifisert feil med «film bedre»-lenken (bare sett på modifisert respons)
 - [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — spill to klipp fra svingbiblioteket på mobil
-- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — review BI-1: «why does it feel…» siterer aldri impact-frame; not_measured_with_drill mangler «ask a coach»
-- [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — review: UJ-1 og UJ-7 i PRD forutsetter verifisert early extension (umulig etter 8.4) — omformuler eller re-verifiser
+- [x] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — review BI-1: «why does it feel…» siterer aldri impact-frame; not_measured_with_drill mangler «ask a coach» (løst 2026-12-12)
+- [x] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — review: UJ-1 og UJ-7 i PRD forutsetter verifisert early extension (umulig etter 8.4) — omformuler eller re-verifiser (løst 2026-12-12)
 - [ ] 2026-12-08 [brukerreise-sjekk-uj1-uj7](962-2026-12-08-19-53-31-brukerreise-sjekk-uj1-uj7.md) — fjern stoppet compose-prosjekt aicoach-uj5 (containere + volumer)
 - [ ] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — kjør ren-maskin-sjekken på nytt på flettet main (helst annen maskin) og oppdater clean-run-recorden
 - [ ] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — «New swing» fra ferdig resultat: slippflaten deaktivert til omlasting — prøv for hånd og avgjør om det skal rettes
 - [ ] 2026-12-08 [story-8-6-innlevering-generalproeve](961-2026-12-08-22-08-13-story-8-6-innlevering-generalproeve.md) — fjern compose-prosjekt aicoach-clean (containere, volumer, bilder) og mappa D:/aicoach-clean-20261208-2001
-- [ ] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — godkjenn at chat-testen mot ekte modell godtar fallback-avslaget på alle spørsmål (6.3)
-- [ ] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — slette-analyse-arket sier «The swing clip stays in your swing library.» også når klippet alt er slettet (5.6) — avgjør teksten
+- [x] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — godkjenn at chat-testen mot ekte modell godtar fallback-avslaget på alle spørsmål (6.3) (løst 2026-12-12)
+- [x] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — slette-analyse-arket sier «The swing clip stays in your swing library.» også når klippet alt er slettet (5.6) — avgjør teksten (løst 2026-12-12)
 - [ ] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — oppfølgingsreview anbefalt: 6.4 (chat-ruter i isolasjonstestene), 6.5 (chat-historikk ved treg lasting), 2.12 (terskler)
 - [ ] 2026-12-08 [autonom-bygging](990-2026-11-30-18-40-37-autonom-bygging.md) — gå gjennom needs author 1–10 og review-listen i autonomous-run-summary.md
+- [ ] 2026-12-12 [needs-author-beslutninger](960-2026-12-12-18-41-44-needs-author-beslutninger.md) — slette-analyse-arket: vis «The swing clip stays in your swing library.» bare når klippet fortsatt finnes (bygg i eget vindu)
+- [ ] 2026-12-12 [needs-author-beslutninger](960-2026-12-12-18-41-44-needs-author-beslutninger.md) — kursrapporten: forklar FR-9-nedgraderingen, at UJ-1/UJ-7 i PRD bygger på verifisert early extension, og SM-7 fail på ekte modell (pass i mock, maltekst-fallback)
