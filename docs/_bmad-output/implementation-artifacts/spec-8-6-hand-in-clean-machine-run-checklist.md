@@ -18,6 +18,8 @@ deferred:
     location: >-
       frontend New swing page (/swing/new), client-side navigation from a result
     severity: medium
+    resolution: >-
+      Resolved 2026-12-12 in commit 9b305dd (spec-cr-2026-12-12-examiner-ott-01-and-new-swing-reset.md). Cause: cacheComponents keeps the visited page in React Activity, so NewSwing kept its sent state; a useLayoutEffect cleanup now resets the upload state when the page is hidden. Vitest regression tests and a browser check (screenshots/cr-2026-12-12/).
 ---
 
 <intent-contract>

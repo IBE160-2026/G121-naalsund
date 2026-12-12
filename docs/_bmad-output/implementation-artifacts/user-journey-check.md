@@ -217,6 +217,14 @@ deleted.
 Screenshots (`screenshots/uj-5/`): `01-landing-fresh-clone-desktop.png`,
 `02-ee-01-result-desktop.png`, `03-ott-01-verified-result-desktop.png`.
 
+**Update 2026-12-12 (change request, commit `9b305dd`).** The author decided that the examiner starts
+with `samples/ott-01.mp4`: README step 7 and the UJ-5 smoke test now send ott-01 and check the full
+verified result (Verified fault · Over the top, confidence band, Likely cause, key frames, feel cue,
+drill, mobility exercise with the medical notice, Mock mode); `ee-01.mp4` is the optional second
+example. Re-run on the dev compose stack in mock mode: `npm run test:e2e` **1 passed** (17.3 s) with `ott-01.mp4`. The **New swing** reset after a
+result is fixed in the same commit, so the second example works without a reload. The result above
+(ee-01 first, commit `7fa07c9`) is left as recorded.
+
 ## UJ-7 — Rory asks the coach about his result
 
 **Mock mode (`LLM_MODE=mock`, `FEATURE_CHAT=true`).**

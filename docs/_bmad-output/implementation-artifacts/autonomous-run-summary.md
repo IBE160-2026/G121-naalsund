@@ -40,15 +40,15 @@ Run: 2026-12-01 → 2026-12-08, orchestrated from `goal-prompt.md` under `planni
 
 ## Decisions marked needs author
 
-1. **FR-9 demotion** (8.4): accept that early extension and loss of posture are reported only as "possible" for the hand-in.
-2. **Examiner path** (8.4): `ee-01` now gives "No verified fault found"; the README points to `ott-01` for a verified fault. Confirm, or change the path.
-3. **BI-1 / UJ-7** (user journey check): resolved by decision 3 (review it); open wording notes only — the approved grip refusal lacks "ask a coach about grip", and the real model's answer can run to four sentences.
-4. **PRD wording** of UJ-1 and UJ-7 (both set on an early-extension result, which is no longer verified since 8.4). D10 kept the PRD untouched.
-5. **SM-7 on the real model** (6.3, 8.5): whether to tighten the explanation instructions (the player sees the template text when the real explanation fails grounding).
-6. **Lenient real-model chat test** (6.3): approve that it accepts the fallback refusal for any question.
-7. **Delete-analysis sheet copy** (5.6): "The swing clip stays in your swing library." shows even when the clip is already deleted (approved copy, unchanged).
-8. **"New swing" right after a result** (8.6): drop area disabled until reload — try it by hand and decide whether to fix (deferred medium finding).
-9. **`speed-15s` band** (8.5): `samples/README.md` says low, the app shows medium.
+1. **FR-9 demotion** (8.4): accept that early extension and loss of posture are reported only as "possible" for the hand-in. — **Accepted by the author 2026-12-12.**
+2. **Examiner path** (8.4): `ee-01` now gives "No verified fault found"; the README points to `ott-01` for a verified fault. Confirm, or change the path. — **Decided by the author 2026-12-12: examiner starts with ott-01** (README step 7, `samples/README.md` and the UJ-5 smoke test changed in commit `9b305dd`; `ee-01` is the optional second example).
+3. **BI-1 / UJ-7** (user journey check): resolved by decision 3 (review it); open wording notes only — the approved grip refusal lacks "ask a coach about grip", and the real model's answer can run to four sentences. — **Accepted by the author 2026-12-12** (both wording notes stay as they are).
+4. **PRD wording** of UJ-1 and UJ-7 (both set on an early-extension result, which is no longer verified since 8.4). D10 kept the PRD untouched. — **Decided by the author 2026-12-12:** the PRD stays as written; the gap is explained in the course report (§4.4 fallback rule covers it).
+5. **SM-7 on the real model** (6.3, 8.5): whether to tighten the explanation instructions (the player sees the template text when the real explanation fails grounding). — **Accepted by the author 2026-12-12:** no change; SM-7 is reported as fail on the real model, pass in mock, with the template fallback as the safety net.
+6. **Lenient real-model chat test** (6.3): approve that it accepts the fallback refusal for any question. — **Accepted by the author 2026-12-12** (SM-13 is the strict check).
+7. **Delete-analysis sheet copy** (5.6): "The swing clip stays in your swing library." shows even when the clip is already deleted (approved copy, unchanged). — **Decided by the author 2026-12-12: fix it** — show the line only while the clip still exists (to be built in its own window).
+8. **"New swing" right after a result** (8.6): drop area disabled until reload — try it by hand and decide whether to fix (deferred medium finding). — **Fixed 2026-12-12** in commit `9b305dd`: the New swing page resets its upload state when Next's `<Activity>` hides it (cause: `cacheComponents` keeps visited pages mounted); Vitest regression tests and a browser check (`screenshots/cr-2026-12-12/`).
+9. **`speed-15s` band** (8.5): `samples/README.md` says low, the app shows medium. — **Decided by the author 2026-12-12:** correct `samples/README.md` to medium (done in the window that is already editing that file).
 10. **Low-band edge case of UJ-1** was only seen on a modified response; no real clip gives a low band.
 
 ## Decisions marked review
