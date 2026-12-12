@@ -126,6 +126,9 @@ def test_examiner_step_7_drops_ott_01() -> None:
     assert step_7 is not None
     assert "samples/ott-01.mp4" in step_7.group(1)
     assert "samples/ee-01.mp4" not in step_7.group(1)
+    # "What you will see" describes the ott-01 result, not the ee-01 one.
+    for needle in ("Verified fault", "Over the top", "Likely cause"):
+        assert needle in section
 
 
 def test_relative_links_and_anchors_resolve() -> None:

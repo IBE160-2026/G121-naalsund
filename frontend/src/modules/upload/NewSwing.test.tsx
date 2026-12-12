@@ -490,6 +490,39 @@ describe("NewSwing kept in <Activity> across navigations", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it("hidden as the 201 comes in: no move to the thread, the library count is refreshed, and the page is fresh on return", async () => {
+    const { hide, show } = await renderInActivity();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    await choose(fileOf("swing.MOV"));
+    await waitFor(() => expect(Xhr.instances).toHaveLength(1));
+    // A synchronous act commits the hide before the upload's promise continuation (a microtask) runs.
+    act(() => {
+      lastXhr().respond(201, { analysis_id: ANALYSIS, clip_id: "c1" });
+      hide();
+    });
+    await act(async () => {});
+    expect(replace).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.me });
+    show();
+    expectFreshDropZone();
+    expect(screen.queryByText("swing.MOV")).toBeNull();
+  });
+
+  it("a 409 library_full refreshes /api/me, so the drop zone is still full after leaving and coming back", async () => {
+    const { hide, show } = await renderInActivity();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    await choose(fileOf("swing.mp4"));
+    await waitFor(() => expect(Xhr.instances).toHaveLength(1));
+    me = { ...me, clips_count: 50 };
+    await act(async () => lastXhr().respond(409, { error: { code: "library_full", message: "x" } }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.me });
+    await waitFor(() => expect(client.getQueryData<MeOut>(queryKeys.me)?.clips_count).toBe(50));
+    hide();
+    show();
+    expect(dropZone().getAttribute("data-full")).toBe("true");
+    expect(chooseButton().getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("hidden while the clip is read: no upload starts, even if the read finishes after the return", async () => {
     let resolveInfo: (info: BrowserClipInfo) => void = () => {};
     readClipInfo.mockReturnValueOnce(new Promise<BrowserClipInfo>((resolve) => (resolveInfo = resolve)));

@@ -5,11 +5,25 @@ created: '2026-12-12'
 status: 'done'
 baseline_revision: 'd42a2bcc4059c0b4696a88ad03918e72de5d5f7c'
 review_loop_iteration: 0
-followup_review_recommended: false
+followup_review_recommended: true
 context:
   - '{project-root}/G121-naalsund/docs/_bmad-output/planning-artifacts/autonomous-build-decisions.md'
 warnings: ['multiple-goals', 'oversized']
-deferred: []
+deferred:
+  - summary: >-
+      No automated end-to-end check presses New swing after a result; the Activity wiring in the real Next app and the README's "no reload needed" ee-01 step are covered only by Vitest (hand-built Activity) and the manual browser check.
+    evidence: |-
+      The UJ-5 smoke test does one upload (AR-32 keeps a single minimal e2e test). A Next upgrade that changes how cached pages are hidden would bring the bug back with every unit test green. Settle by appending to the UJ-5 test: rail New swing -> "choose a file" not aria-disabled, no echo -> drop ee-01.mp4 -> "No verified fault found" with early extension possible (also restores e2e coverage of the possible-only path). Scope decision for the author.
+    location: >-
+      frontend/e2e/uj5-smoke.spec.ts
+    severity: medium
+  - summary: >-
+      Leaving /swing/new mid-upload aborts only the client side; if the server already received the clip, an analysis is created that the player is not told about and the cached /api/me count is stale until the next refetch.
+    evidence: |-
+      Pre-existing behaviour from Story 3.6 (the abort on unmount existed before); with Activity the hide is the same event as leaving. Settle by checking the backend for a stored clip after an abort late in the upload, and invalidating queryKeys.me (and the rail clips) on hide while sending.
+    location: >-
+      frontend/src/modules/upload/NewSwing.tsx (useLayoutEffect cleanup)
+    severity: low
 ---
 
 <intent-contract>
@@ -80,6 +94,39 @@ deferred: []
 
 ## Review Triage Log
 
+### 2026-12-12 — Review pass
+- verdicts: 29 findings — high 0, medium 6, low 11, false 12, maybe-false 0
+- findings:
+  - `[false]` `[reject]` (blind) Records cite their own commit hash — the records are in `7b2c3b2` and cite the earlier fix commit `9b305dd`.
+  - `[false]` `[reject]` (blind) Spec status `in-review` contradicts "closed" records — status is set to `done` at finalize in the same pass.
+  - `[medium]` `[patch]` (blind) Run summary item 9 claims the `speed-15s` band was corrected, but `samples/README.md` still said low — row changed to `over_the_top (verified, medium band)` (app showed medium in the 2026-12-08 user journey check; author decision 2026-12-12); the UJ-check manual line moved to Closed.
+  - `[false]` `[reject]` (blind) Decision 7 (delete-sheet copy) has no tracking entry — the author's own session log puts it in `.logs/christian-naalsund/issues.md` as an open point.
+  - `[false]` `[reject]` (blind) Item 10 left without a decision — the author left items 2, 8 and 10 open on purpose (session log 19a207c); only 2 and 8 are this change.
+  - `[low]` `[patch]` (blind) `clean-run-2026-12-08.md` still lists FR-9, BI-1 and UJ-1/UJ-7 as pending though decided — "Decided by the author 2026-12-12" appended to each.
+  - `[low]` `[patch]` (blind) FR-9 manual-check line "confirmed" but left under Pending — moved to Closed, text unchanged.
+  - `[false]` `[reject]` (blind) Screenshots referenced but missing — the review diff excluded PNGs; the seven PNGs are in `7b2c3b2` under `implementation-artifacts/screenshots/cr-2026-12-12/`, where the relative link points.
+  - `[medium]` `[defer]` (blind) No e2e test presses New swing after a result — pre-existing gap; AR-32 keeps one minimal e2e test, scope for the author; deferred with what would settle it.
+  - `[low]` `[defer]` (blind) The possible-only (ee-01) path lost e2e coverage — the README now makes ee-01 optional; Vitest covers the no-fault rendering; folded into the same deferred e2e item.
+  - `[low]` `[patch]` (blind) README test checks only the step-7 line — `test_examiner_step_7_drops_ott_01` now also asserts "Verified fault", "Over the top", "Likely cause" in the examiner section.
+  - `[false]` `[reject]` (blind) An aborted upload's catch could set a stale message after the reset — the catch already returns on `controller.signal.aborted` (NewSwing.tsx, catch block).
+  - `[low]` `[reject]` (blind) `mountedRef` redundant next to `visitRef` in `take` — harmless double guard; removing it is churn with no user effect.
+  - `[low]` `[patch]` (blind) No blank line before the clean-run "Update 2026-12-12" line, so it renders inside the SM-10 paragraph — blank line added.
+  - `[false]` `[reject]` (blind) Spec Code Map uses a node_modules path and `{project-root}` — fix would edit this spec; rejected by rule.
+  - `[low]` `[reject]` (blind) Dev-DB reset of the 28 clips not on record — the reset is a standing orchestrator instruction, dev data only, recorded in the verification result; no user impact.
+  - `[medium]` `[patch]` (verification-gap) The aborted-return after a 201 is untested — test added (201 then hide in one act: no `replace`, `me` invalidated, fresh drop zone on return).
+  - `[medium]` `[patch]` (verification-gap) `serverFull` reset on hide is untested and drops a server 409 while `/api/me` is stale — grouped with edge-case #3; `library_full` now also invalidates `queryKeys.me`, test added (409 → hide/show → full from `/api/me`).
+  - `[medium]` `[defer]` (verification-gap) Real-app trigger checked only by hand — same deferred e2e item as the blind finding above.
+  - `[low]` `[patch]` (edge-case) Hidden after the 201 resolved: `me` not invalidated — `invalidateQueries(queryKeys.me)` moved before the aborted return.
+  - `[low]` `[defer]` (edge-case) Hidden mid-upload after the server got the bytes: orphaned analysis, stale count — pre-existing abort-on-leave behaviour (Story 3.6); deferred.
+  - `[medium]` `[patch]` (edge-case) `serverFull` cleared on hide re-enables the drop zone while the library is full — fixed with the verification-gap finding above (`me` invalidated on `library_full`).
+  - `[low]` `[reject]` (edge-case) `UJ5_CLIP` override with a non-OTT clip fails every assertion — the override always required a clip matching the asserted result (the ee-01 version had the same property).
+  - `[low]` `[reject]` (edge-case) `str.index` raises ValueError instead of an assertion message — the test still fails loudly with a clear traceback; not worth a guard.
+  - `[false]` `[reject]` (intent) Tests sit at component level, not real navigation — the intent asks for a Vitest regression test; the real navigation was checked in the browser (D12); e2e gap deferred above.
+  - `[false]` `[reject]` (intent) Rejection/failed flows not in Vitest — the reset does not depend on which page the player came from; those flows were checked in the browser (server rejection with a generated clip, failure routed).
+  - `[false]` `[reject]` (intent) Closures in a separate commit citing the hash — "close with the fix commit" read as citing it; a commit cannot cite its own hash.
+  - `[false]` `[reject]` (intent) Records carry author decisions beyond the intent (items 1, 3–7, 9) — those are the author's own edits from their 2026-12-12 session (log commit 19a207c), uncommitted in the tree and swept into `7b2c3b2`; content is the author's, not invented.
+  - `[false]` `[reject]` (intent) e2e ran on the dev stack with overrides, not an unchanged `.env.example` — disclosed in the verification result; the D3 rule keeps `.env` untouched; the clean-machine re-run stays pending with the author.
+
 ## Design Notes
 
 `useLayoutEffect` (not `useEffect`) so the reset runs synchronously as Activity hides the page; no stale frame shows on return. `coachTime` is left as is (cosmetic). State-on-hide reset rather than a remount key keeps React Query caches and the shell untouched. The reset runs on true unmount too, where setting state is a harmless no-op.
@@ -105,3 +152,13 @@ deferred: []
 - Screenshots: [`screenshots/cr-2026-12-12/`](screenshots/cr-2026-12-12/) — `01-ott-01-verified-result-desktop.png`, `02-new-swing-after-result-desktop.png`, `03-ee-01-second-example-no-reload-desktop.png`, `04-rejected-no-person-desktop.png`, `05-failed-routed-desktop.png`, `06-new-swing-after-result-phone.png`, `07-ready-to-send-phone.png`.
 - Cleanup: account deleted (`DELETE /api/me` → 204; no `cr-2026-12-12-*` or `uj5-smoke-*` users left), session closed, `docker compose stop` (nothing was running before), the 28 older dev clips set back from `failed` to `pending` (by the ids saved before start), `D:\tmp-aicoach` deleted.
 - Not done: the coach's greeting time (`coachTime`) still shows the first visit's time after a return (cosmetic, left as designed).
+
+## Auto Run Result
+
+- **Summary:** (A) the examiner path starts with `samples/ott-01.mp4` (README step 7 and "You then see", `samples/README.md`, the UJ-5 smoke test, `test_readme.py`); `ee-01.mp4` stays as the optional second example. (B) Cause of the disabled drop area: `cacheComponents: true` makes Next 16 keep `/swing/new` in React `<Activity>`, so `NewSwing` kept its `sent` state. A `useLayoutEffect` cleanup now aborts and resets the upload state when the page is hidden (plus a `visitRef` guard for a late clip read and an aborted-return after a late `201`); `/api/me` is invalidated on a late `201` and on `library_full`.
+- **Commits:** `9b305dd8b925dfbf462a8572fa593dc048bec8ee` (fix + examiner path), `7b2c3b25771a0ce4189616e9bae556c62e08654f` (records, screenshots, spec; also carried the author's own uncommitted 2026-12-12 decisions on run-summary items 1, 3–7, 9), session-log commits `61f3e13`, `9c8badb`, and the review-patch commit that holds this result.
+- **Files:** `frontend/src/modules/upload/NewSwing.tsx` (reset on hide), `NewSwing.test.tsx` (8 Activity regression tests), `frontend/e2e/uj5-smoke.spec.ts` (ott-01, full verified result), `README.md`, `samples/README.md` (examiner order; speed-15s band → medium), `backend/tests/test_readme.py` (ott-01 pinned, step 7 + result words), records: `clean-run-2026-12-08.md`, `user-journey-check.md`, `autonomous-run-summary.md`, `manual-checks.md` (8.4 examiner path, 8.4 FR-9, 8.6 New swing and the speed-15s line moved to Closed), `spec-8-6` (deferred finding resolved), screenshots `screenshots/cr-2026-12-12/`.
+- **Review:** 29 findings: 9 patched (4 medium as 3 entries: speed-15s record, late-201 test, library-full reset; 5 low: clean-run pending notes, FR-9 line moved, README test words, blank line, `me` invalidated after a late 201), 4 deferred (e2e New swing step, medium; possible-only e2e coverage, low; real-app trigger, same item; orphaned analysis on mid-upload leave, low, pre-existing), 16 rejected (12 false, 4 low; reasons in the triage log).
+- **Follow-up review recommended:** true — two or more medium entries were patched (3). Unverified risk: the review patches (`me` invalidation on a late `201` and on `library_full`) were checked by Vitest only; the browser check and `npm run test:e2e` ran on `9b305dd` before them.
+- **Verification:** after the review patches: `npm test` ESLint clean, 71 files / 1379 tests pass; `uv run pytest tests/test_readme.py` 42 passed. Before them (on `9b305dd`): `npm run test:e2e` 1 passed with ott-01 on the compose stack in mock mode; browser check passed (see Verification Result).
+- **Residual risks:** no automated e2e test of New swing after a result (deferred); the coach greeting time on New swing shows the first visit's time; the clean-machine re-run on merged `main` stays pending with the author.

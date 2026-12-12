@@ -177,16 +177,21 @@ export function NewSwing() {
           if (current.kind === "sending" && current.clip === clip) setPhase({ ...current, progress });
         },
       });
+      // The clip is stored either way, so the library count is refreshed even if the page has gone.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
       if (controller.signal.aborted) return; // The page was left (or hidden) as the answer came in.
       setPhase({ kind: "sent", clip, time });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
       router.replace(`/swing/${out.analysis_id}`);
     } catch (error) {
       if (controller.signal.aborted) return;
       setPhase({ kind: "idle" });
       if (isSignedOutError(error)) return; // The registered handler is taking the player to sign in.
       const failure = problemFor(error);
-      if (failure.kind === "server" && failure.code === "library_full") setServerFull(true);
+      if (failure.kind === "server" && failure.code === "library_full") {
+        setServerFull(true);
+        // The reset on hide clears `serverFull`, so `/api/me` must carry the full state after a return.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      }
       setProblem({ message: refusalMessage(failure, { browserSeconds: clip.durationS, limits }), clip });
     }
   };
